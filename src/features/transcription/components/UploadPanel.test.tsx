@@ -49,7 +49,23 @@ vi.mock('@/features/transcription/lib/liveSession', () => ({
   refreshLiveLabels: vi.fn(),
 }))
 
+// The engine choice and the cloud estimate: local by default, so the
+// estimate stays hidden unless a test picks the cloud engine.
+vi.mock('@/features/transcription/lib/transcriptionEngineClient', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getEngineStatus: vi.fn(async () => ({
+    config: { version: 1, engine: 'local', cutSilence: false, cloudConcurrency: 8, cloudModel: 'openai/whisper-large-v3' },
+    key: { state: 'unchecked', message: '' },
+    models: [],
+    cloudGpu: false,
+    modelsFallback: false,
+  })),
+  getSpeechMeasure: vi.fn(),
+}))
+
 import { getLiveSession } from '@/features/transcription/lib/liveSession'
+import { getEngineStatus, getSpeechMeasure } from '@/features/transcription/lib/transcriptionEngineClient'
+import { DEFAULT_TRANSCRIPTION_ENGINE, type TranscriptionEngineStatus } from '@shared/contracts/transcriptionEngine'
 import { LS_UPLOAD_SESSION } from '@/features/providers'
 import { UploadPanel } from './UploadPanel'
 
@@ -183,5 +199,113 @@ describe('UploadPanel — restoring a session across a reload', () => {
     render(<UploadPanel />)
     expect(screen.queryByTestId('live-transcript')).not.toBeInTheDocument()
     expect(getLiveSession).not.toHaveBeenCalled()
+  })
+})
+
+// The label box used to start empty even though the header above already
+// named the campaign and session. It now starts from those two boxes, keeps
+// following them until the user types their own label, and is frozen once
+// Part 1 is saved.
+describe('UploadPanel — session label starts from the header', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.mocked(getLiveSession).mockReset()
+  })
+  afterEach(() => cleanup())
+
+  const labelBox = () => screen.getByLabelText('Session label (optional)') as HTMLInputElement
+
+  it('prefills the campaign and session number from the header', () => {
+    localStorage.setItem('campaign', JSON.stringify('The Sunken Keep'))
+    localStorage.setItem('sessionNumber', JSON.stringify(42))
+    render(<UploadPanel />)
+    expect(labelBox().value).toBe('The Sunken Keep — Session 42')
+  })
+
+  it('uses the session number alone when no campaign is named', () => {
+    localStorage.setItem('sessionNumber', JSON.stringify(7))
+    render(<UploadPanel />)
+    expect(labelBox().value).toBe('Session 7')
+  })
+
+  it('keeps what the user typed', async () => {
+    localStorage.setItem('campaign', JSON.stringify('The Sunken Keep'))
+    localStorage.setItem('sessionNumber', JSON.stringify(42))
+    const user = userEvent.setup()
+    render(<UploadPanel />)
+    await user.clear(labelBox())
+    await user.type(labelBox(), 'Drow ambush')
+    expect(labelBox().value).toBe('Drow ambush')
+  })
+
+  it('shows the restored label, not the header, for a session already saved', () => {
+    localStorage.setItem('campaign', JSON.stringify('The Sunken Keep'))
+    seedRecord('committed')
+    vi.mocked(getLiveSession).mockResolvedValue({ ...liveDone, finalized: false, processed: 0 })
+    render(<UploadPanel />)
+    expect(screen.getByText('Night one')).toBeInTheDocument()
+  })
+})
+
+describe('UploadPanel — cloud engine cost before Start', () => {
+  const status = (engine: 'local' | 'openrouter', keyOk: boolean): TranscriptionEngineStatus => ({
+    config: { ...DEFAULT_TRANSCRIPTION_ENGINE, engine },
+    key: keyOk
+      ? { state: 'ok', message: 'Key works.' }
+      : { state: 'no-credit', message: 'Your OpenRouter key has no credit left.' },
+    models: [
+      {
+        id: 'openai/whisper-large-v3',
+        name: 'Whisper Large V3',
+        rates: [
+          { provider: 'DeepInfra', usdPerHour: 0.027, minBilledSeconds: 0 },
+          { provider: 'Groq', usdPerHour: 0.111, minBilledSeconds: 10 },
+        ],
+      },
+    ],
+    cloudGpu: false,
+    modelsFallback: false,
+  } as TranscriptionEngineStatus)
+
+  beforeEach(() => {
+    localStorage.clear()
+    vi.mocked(getLiveSession).mockReset()
+    vi.mocked(getLiveSession).mockResolvedValue({ ...liveDone, finalized: false, processed: 0 })
+    vi.mocked(getSpeechMeasure).mockResolvedValue({
+      tracks: 2,
+      trackMs: 7_200_000,
+      sentMs: 1_800_000,
+      pieces: 200,
+      billedMsAtMinimum: { '10': 2_500_000 },
+    })
+  })
+  afterEach(cleanup)
+
+  it('with the local engine, shows no estimate and measures nothing', async () => {
+    vi.mocked(getEngineStatus).mockResolvedValue(status('local', false))
+    seedRecord('committed')
+    render(<UploadPanel />)
+    const start = screen.getByRole('button', { name: /start transcription/ })
+    await waitFor(() => expect(getEngineStatus).toHaveBeenCalled())
+    expect(start).toBeEnabled()
+    expect(getSpeechMeasure).not.toHaveBeenCalled()
+  })
+
+  it('with the cloud engine, prices the measured speech and keeps Start open', async () => {
+    vi.mocked(getEngineStatus).mockResolvedValue(status('openrouter', true))
+    seedRecord('committed')
+    render(<UploadPanel />)
+    // 0.5 h of speech: $0.0135 at DeepInfra; Groq bills 2,500 s at its minimum.
+    expect(await screen.findByText(/0\.5 h of speech in 2\.0 h of track audio/)).toBeInTheDocument()
+    expect(screen.getByText(/Estimated cost/)).toHaveTextContent(/\$0\.01.*\$0\.08/)
+    expect(screen.getByRole('button', { name: /start transcription/ })).toBeEnabled()
+  })
+
+  it('with the cloud engine and a key that cannot pay, Start waits', async () => {
+    vi.mocked(getEngineStatus).mockResolvedValue(status('openrouter', false))
+    seedRecord('committed')
+    render(<UploadPanel />)
+    expect(await screen.findByText(/no credit left/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: /start transcription/ })).toBeDisabled())
   })
 })

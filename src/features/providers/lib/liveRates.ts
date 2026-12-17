@@ -23,6 +23,8 @@
 //   - a FLOATING alias (gemini-pro-latest) maps to the NEWEST catalogue
 //     version of its family, preferring a non-preview id at that version.
 //   - image / batch / customtools variants are never candidates.
+//   - an id the catalogue lists verbatim as google/<id> takes that entry's
+//     rate before any of the rules above run.
 
 import type { ModelRate } from './pricing'
 import type { OpenRouterModelInfo } from './openrouterModelsClient'
@@ -109,6 +111,12 @@ export function buildLiveRateResolver(
       return byId.get(modelId) ?? null
     },
     gemini(modelId) {
+      // The catalogue lists most native ids verbatim under google/. An exact
+      // hit is the best evidence there is, and it is the only route for ids
+      // the family rules cannot parse — Gemini 4's element names
+      // (gemini-4-hydrogen) carry no pro/flash word at all.
+      const exact = byId.get(`google/${modelId.toLowerCase().trim()}`)
+      if (exact) return exact
       const parsed = parseNativeGemini(modelId)
       if (!parsed) return null
       return pick(parsed.family, parsed.version)

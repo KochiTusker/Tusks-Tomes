@@ -19,11 +19,11 @@ function doc(id: string, relPath: string, text: string): KBDocument {
 // different folder names, to prove nothing is hardcoded to one structure.
 const DOCS: KBDocument[] = [
   doc('d1', 'people/Aveline.md', 'The Lady of the Gleaming Abyss. A deity of ledgers.'),
-  doc('d2', 'people/Maeve Osk.md', 'A paladin. Serves Aveline reluctantly.'),
+  doc('d2', 'people/Lucian Osk.md', 'A paladin. Serves Aveline reluctantly.'),
   doc('d3', 'places/Crimson Cathedral.md', 'A ruined cathedral. Aveline is worshipped here.'),
   doc('d4', 'craft/How To Write A Villain.md', 'Generic advice about villains. '.repeat(400)),
-  doc('d5', 'logs/Session 27.md', 'Aveline appeared. Maeve Osk knelt.'),
-  doc('d6', 'logs/Session 28.md', 'Maeve Osk fled the Crimson Cathedral.'),
+  doc('d5', 'logs/Session 27.md', 'Aveline appeared. Lucian Osk knelt.'),
+  doc('d6', 'logs/Session 28.md', 'Lucian Osk fled the Crimson Cathedral.'),
   doc('d7', 'retired/Old Villain Idea.md', 'A scrapped idea involving Aveline.'),
 ]
 
@@ -36,16 +36,16 @@ const INDEX: AliasIndex = {
       aliases: ['Aveline', 'Lady of the Gleaming Abyss', 'The Pale Ledger'],
       affiliations: [], section: 'Aveline', file: 'people/Aveline.md',
     },
-    'Maeve Osk': {
-      name: 'Maeve Osk', type: 'character', aliases: ['Maeve'],
-      affiliations: [], section: 'Maeve', file: 'people/Maeve Osk.md',
+    'Lucian Osk': {
+      name: 'Lucian Osk', type: 'character', aliases: ['Lucian'],
+      affiliations: [], section: 'Lucian', file: 'people/Lucian Osk.md',
     },
   },
   aliases: {
     daraksha: 'Aveline', 'the pale ledger': 'Aveline',
-    'lady of the gleaming abyss': 'Aveline', brugo: 'Maeve Osk',
+    'lady of the gleaming abyss': 'Aveline', brugo: 'Lucian Osk',
   },
-  byType: { character: ['Maeve Osk'], country: [], deity: ['Aveline'], faction: [], patron: [], location: [], other: [] },
+  byType: { character: ['Lucian Osk'], country: [], deity: ['Aveline'], faction: [], patron: [], location: [], other: [] },
   filesWithFrontmatter: [], filesWithoutFrontmatter: [],
 } as unknown as AliasIndex
 
@@ -63,7 +63,7 @@ describe('noteTitle', () => {
 
 describe('retrieveForText — Tier 0 (no profile, any vault layout)', () => {
   it('retrieves notes whose title appears in the text', () => {
-    const r = retrieveForText('Maeve Osk swung his hammer.', DOCS, { index: INDEX })
+    const r = retrieveForText('Lucian Osk swung his hammer.', DOCS, { index: INDEX })
     expect(r.docs.map((d) => d.id)).toContain('d2')
   })
 
@@ -85,7 +85,7 @@ describe('retrieveForText — Tier 0 (no profile, any vault layout)', () => {
   })
 
   it('carries the previous chunk forward so pronoun-only follow-ups stay grounded', () => {
-    const first = retrieveForText('Maeve Osk arrived.', DOCS, { index: INDEX })
+    const first = retrieveForText('Lucian Osk arrived.', DOCS, { index: INDEX })
     const second = retrieveForText('He said nothing at all.', DOCS, {
       index: INDEX, previousSelection: first.selection,
     })
@@ -94,14 +94,14 @@ describe('retrieveForText — Tier 0 (no profile, any vault layout)', () => {
   })
 
   it('reduces payload substantially versus sending everything', () => {
-    const r = retrieveForText('Maeve Osk knelt.', DOCS, { index: INDEX })
+    const r = retrieveForText('Lucian Osk knelt.', DOCS, { index: INDEX })
     expect(r.stats.selectedChars).toBeLessThan(r.stats.totalChars / 2)
   })
 })
 
 describe('retrieveForText — profile is advisory, never lossy', () => {
   it('demotes reference material when a profile marks it', () => {
-    const withProfile = retrieveForText('Maeve Osk knelt.', DOCS, { index: INDEX, profile: PROFILE })
+    const withProfile = retrieveForText('Lucian Osk knelt.', DOCS, { index: INDEX, profile: PROFILE })
     expect(withProfile.docs.map((d) => d.id)).not.toContain('d4')
   })
 
@@ -121,7 +121,7 @@ describe('retrieveForText — profile is advisory, never lossy', () => {
   })
 
   it('SAFETY: a literal match survives an exhausted budget', () => {
-    const r = retrieveForText('Maeve Osk and Aveline and the Crimson Cathedral.', DOCS, {
+    const r = retrieveForText('Lucian Osk and Aveline and the Crimson Cathedral.', DOCS, {
       index: INDEX, profile: PROFILE, maxChars: 1,
     })
     for (const id of ['d1', 'd2', 'd3']) expect(r.docs.map((d) => d.id)).toContain(id)
@@ -138,7 +138,7 @@ describe('retrieveForText — profile is advisory, never lossy', () => {
   })
 
   it('drops only non-literal notes to satisfy the budget', () => {
-    const r = retrieveForText('Maeve Osk knelt.', DOCS, {
+    const r = retrieveForText('Lucian Osk knelt.', DOCS, {
       index: INDEX, maxChars: 100,
     })
     // Whatever was dropped, the literal match is still present.
@@ -149,7 +149,7 @@ describe('retrieveForText — profile is advisory, never lossy', () => {
 
 describe('computeCoreNotes', () => {
   it('ranks the most-referenced notes without knowing any folder names', () => {
-    // Aveline is mentioned by Maeve, the Cathedral, both logs and the retired note.
+    // Aveline is mentioned by Lucian, the Cathedral, both logs and the retired note.
     const core = computeCoreNotes(DOCS, 1)
     expect([...core]).toEqual(['d1'])
   })
@@ -157,5 +157,51 @@ describe('computeCoreNotes', () => {
   it('never returns notes nothing references', () => {
     const isolated = [doc('x1', 'a/Alpha.md', 'nothing'), doc('x2', 'b/Beta.md', 'nothing')]
     expect(computeCoreNotes(isolated, 5).size).toBe(0)
+  })
+})
+
+describe('retrieveForText — roles from the vault layout file', () => {
+  // Nested folders, the way a vault map pass sees them (two segments deep).
+  const NESTED: KBDocument[] = [
+    doc('n1', 'Lore/People/Aveline.md', 'The Lady of the Gleaming Abyss.'),
+    doc('n2', 'Lore/People/Lucian Osk.md', 'A paladin who serves Aveline.'),
+    doc('n3', 'Lore/Advice/How To Write A Villain.md', 'Generic advice about Aveline and villains.'),
+    doc('n4', 'Play/Sessions/Session 27.md', 'Aveline appeared. Lucian Osk knelt.'),
+    doc('n5', 'Play/Sessions/Session 28.md', 'Lucian Osk fled.'),
+    doc('n6', 'Play/Party.md', 'Lucian Osk and Aveline, again.'),
+  ]
+  const ids = (r: { docs: KBDocument[] }) => r.docs.map((d) => d.id)
+
+  it('a layout that only names canon folders selects what no layout selects', () => {
+    // The layout a map pass writes for a vault the built-in list already
+    // reads correctly: its lore folders canon, the rest walked out before
+    // retrieval ever sees them.
+    const layout: RetrievalProfile = { roles: { Lore: 'canon', 'Lore/People': 'canon', Play: 'canon' } }
+    for (const text of ['A quiet morning.', 'Lucian Osk knelt.', 'The Pale Ledger stirred.']) {
+      const none = retrieveForText(text, NESTED, { index: INDEX })
+      const withLayout = retrieveForText(text, NESTED, { index: INDEX, profile: layout })
+      expect(ids(withLayout)).toEqual(ids(none))
+      expect(withLayout.stats).toEqual(none.stats)
+    }
+  })
+
+  it('gives a nested folder its own role, by the longest folder that covers it', () => {
+    const layout: RetrievalProfile = {
+      roles: { Lore: 'canon', 'Lore/Advice': 'reference', Play: 'canon', 'Play/Sessions': 'session-log' },
+    }
+    const r = retrieveForText('A quiet morning.', NESTED, { index: INDEX, profile: layout })
+    // Reference material and the older session log are not core; the newest
+    // session log is kept for continuity.
+    expect(ids(r)).not.toContain('n3')
+    expect(ids(r)).not.toContain('n4')
+    expect(ids(r)).toContain('n5')
+  })
+
+  it('takes core notes from the layout when it lists them', () => {
+    const r = retrieveForText('A quiet morning.', NESTED, {
+      index: INDEX,
+      profile: { roles: {}, coreNotes: ['Play/Party.md'] },
+    })
+    expect(ids(r)).toEqual(['n6'])
   })
 })

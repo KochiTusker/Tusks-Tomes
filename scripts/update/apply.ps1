@@ -55,11 +55,13 @@ if ($currentBranch -ne 'main') {
     Fail "Currently on branch '$currentBranch', not 'main'. The updater only updates the main branch -- switch with: git checkout main"
 }
 
-# Step 3 -- working tree clean?
-$dirty = & git status --porcelain
+# Step 3 -- tracked files clean? Untracked files can't be lost: the pull
+# refuses to overwrite one, so a stray file the update never touches
+# doesn't block it.
+$dirty = & git status --porcelain --untracked-files=no
 if ($dirty) {
     Write-Warn "Working tree has uncommitted changes:"
-    & git status --short
+    & git status --short --untracked-files=no
     Fail "Refusing to update -- commit or stash these changes first so they're not lost."
 }
 
@@ -125,21 +127,21 @@ $depFiles = & git diff --name-only "$preHead..$postHead" 2>$null | Where-Object 
 }
 if (-not $depFiles) {
     Write-Step "No dependency changes -- npm install not required."
-    Write-NodeAdvice "Install it, then restart the dev server from a new terminal window."
+    Write-NodeAdvice "Install it, then start Tusk's Tomes again from a new terminal window."
 } else {
     Write-Warn "DEPENDENCY_CHANGES_DETECTED"
     Write-Warn "package.json or package-lock.json changed in this update."
     Write-Warn "The in-app updater does NOT run npm install for you when deps change --"
-    Write-Warn "the dev server holds file handles in node_modules and the install would"
+    Write-Warn "the running app holds file handles in node_modules and the install would"
     Write-Warn "collide. After this update completes, do the following manually:"
     Write-Warn ""
-    Write-Warn "  1. Stop the dev server (Ctrl+C in the npm run dev window)."
+    Write-Warn "  1. Stop Tusk's Tomes (Ctrl+C in its window)."
     Write-Warn "  2. In that same window run: cmd /c npm install --no-audit --no-fund"
-    Write-Warn "  3. Restart the dev server (Start_Tusks_Tomes.bat or npm run dev)."
+    Write-Warn "  3. Start it again (Start_Tusks_Tomes.bat)."
     Write-Warn ""
     Write-NodeAdvice "Install it between steps 1 and 2, then run steps 2 and 3 in a new terminal window."
 }
 
 $updatedCount = (& git log --oneline "$preHead..$postHead" | Measure-Object -Line).Lines
 Write-Ok "Update complete -- pulled $updatedCount new commit(s). HEAD is now $($postHead.Substring(0,7))."
-Write-Warn "Restart the dev server (Ctrl+C in the npm run dev window, then re-run) to load the new server code."
+Write-Warn "Restart Tusk's Tomes (Ctrl+C in its window, then start it again) to load the new version; the first start rebuilds the app."

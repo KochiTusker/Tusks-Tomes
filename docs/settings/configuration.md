@@ -10,15 +10,35 @@ Two sources of config, in priority order:
 <div class="docs-section-body">
 
 
-![Three places Tusk's Tomes keeps files. The program folder holds the program code and is replaced by an update, but your Sessions folder and .env file inside it are left alone. Your profile, outside the program folder, holds settings, keys, recordings and saved chronicles, and survives an update. Next to the program folder, Tusks-Lore holds lore notes and .docx exports, and also survives an update.](../assets/diagrams/where-files-live.svg)
+![Three places Tusk's Tomes keeps files. The program folder holds the program code and is replaced by an update, but your Sessions folder and .env file inside it are left alone. Your profile, outside the program folder, holds settings, keys, recordings and saved chronicles, and survives an update. Your lore folder, any folder you pick, holds lore notes and .docx exports, and also survives an update.](../assets/diagrams/where-files-live.svg)
 
-Paths under `<repo>` are inside the program folder; `<repo>/Sessions/`, `<repo>/vendor/` and `<repo>/.env` are gitignored. `{configDir}`, `{dataDir}`, `{cacheDir}` and the Hugging Face cache are per-user and outside the repo. `<parent>/Tusks-Lore/` sits beside the repo and is shared with Tusk's Vault. Everything under `{cacheDir}` is safe to delete.
+Paths under `<repo>` are inside the program folder; `<repo>/Sessions/`, `<repo>/vendor/` and `<repo>/.env` are gitignored. `{configDir}`, `{dataDir}`, `{cacheDir}` and the Hugging Face cache are per-user and outside the repo. `<lore>` is your lore folder, shared with Tusk's Vault: any folder you pick, with any name, a Google Drive or other synced folder included, from **Tome of Lore → Tusk's Lore → Where your lore folder lives**. Everything under `{cacheDir}` is safe to delete.
+
+### Choosing your lore folder
+
+Press **Choose folder…** (or **Type a path** where no folder dialog is available) and pick a folder. The folder you pick is the lore folder, whatever it is called:
+
+- If Tomes has set it up before (it holds `tusks-lore.json`), Tomes uses it as it is.
+- Otherwise Tomes sets it up in place: it adds a `tusks-lore.json` marker and a `Sessions/` folder, and leaves everything already in the folder alone.
+
+To move lore you already have, move the whole folder first (for example into Google Drive), then choose it. The choice is saved in `{configDir}/lore-location.json`; **Forget this folder** forgets it and changes nothing on disk. `TUSKS_LORE_DIR`, when set, wins, and Tomes sets that folder up the first time it sees it. Tusk's Vault on the same computer reads the folder you chose here. If the chosen folder can't be reached (a synced drive that isn't connected), Tomes says so on the card and saves nothing to Tusk's Lore until it is back.
+
+An install from before the folder was picked keeps its `Tusks-Lore` folder beside the repo: the first time Tomes starts, it records that folder as your choice, once. After that it is a choice like any other.
+
+With a lore folder in place, everything a run produces is saved inside it:
+
+| Path | Contents |
+|---|---|
+| `<lore>/Sessions/<campaign>/` | Chronicle `.docx` files from **Save to Tusk's Lore** |
+| `<lore>/Transcripts/<campaign>/Session-NN-YYYY-MM-DD-transcript.md` | Each finished run's cleaned transcript, written automatically. The folder carries a `.tusks-not-lore` marker so a lore indexer can leave raw transcripts out of its corpus |
+| `<lore>/.tomes/chronicle-library/<id>.json` | Saved chronicles (the library). Records already in `{dataDir}/chronicle-library/` move here the first time a lore folder is found |
 
 | Path | Contents |
 |---|---|
 | `<repo>/Sessions/<campaign>/*.md` | Auto-saved chronicles in Markdown |
 | `{dataDir}/sessions/<id>/` | Per-session audio + manifest + SBV (only used by the Audio Transcription add-on) |
-| `{dataDir}/chronicle-library/<id>.json` | Saved chronicles: each finished run's chronicle, extras and condensed version |
+| `{dataDir}/chronicle-library/<id>.json` | Saved chronicles: each finished run's chronicle, extras, condensed version and cleaned transcript. Used only when there is no Tusk's Lore folder; otherwise they live in `<lore>/.tomes/chronicle-library/` |
+| `{configDir}/lore-location.json` | The Tusk's Lore folder you chose in the app, if any |
 | `{configDir}/runs/<runId>.json` | Paused-run checkpoints |
 | `{configDir}/.salt` | The per-machine value the keystore key is derived from |
 | `{configDir}/providers.enc` | Encrypted API keys (AES-256-GCM, machine-bound scrypt key) |
@@ -32,8 +52,9 @@ Paths under `<repo>` are inside the program folder; `<repo>/Sessions/`, `<repo>/
 | `{cacheDir}/capability.json` | Local-model capability probe results |
 | `{cacheDir}/obsidian-vault/<hash>.index.json` | The entity index derived from your Obsidian vault, written when you save the vault settings or press **Reindex vault**. Never written into the vault itself |
 | `{configDir}/obsidian-vault.json` | Obsidian vault path and its switches |
-| `<parent>/Tusks-Lore/tusks-lore.json` | Marker file for the shared sibling Tusk's Lore folder (auto-detected; created by the **Create Tusk's Lore** button under Tome of Lore → Lore source) |
-| `<parent>/Tusks-Lore/Sessions/<campaign>/Session-NN-YYYY-MM-DD-<full\|condensed>.docx` | Structured `.docx` chronicle exports written by the in-app "Save to Tusk's Lore" buttons |
+| `<lore>/tusks-lore.json` | Marker file for the lore folder, added when you choose it (or when Tomes first sees the folder `TUSKS_LORE_DIR` names) |
+| `<lore>/.tusks-vault-layout.json` | The role of each Obsidian vault folder (canon, session log, reference, exclude), written when the vault map is written and read by Tusk's Vault too. See [Folder roles](../extras/obsidian-vault.md#folder-roles-any-vault-layout) |
+| `<lore>/Sessions/<campaign>/Session-NN-YYYY-MM-DD-<full\|condensed>.docx` | Structured `.docx` chronicle exports written by the in-app "Save to Tusk's Lore" buttons |
 | `~/.cache/huggingface/hub` (`%USERPROFILE%\.cache\huggingface\hub` on Windows; `HF_HOME` moves it) | Whisper model weights (about 3 GB), downloaded on your first transcription (safe to delete: they download again) |
 | `<repo>/vendor/python-venv/` | Whisper sidecar (faster-whisper + torch) — only present when Audio Transcription is installed |
 | `<repo>/.env` | Optional `VITE_` / `PAID_` keys and model overrides for the browser build |
@@ -68,7 +89,7 @@ The keystore being machine-bound means a leaked `providers.enc` does not decrypt
 | `TUSKS_LAN_WRITES` | When set with `TUSKS_HOST=0.0.0.0`: also allow **writes** (uploads, settings edits, saves) from other LAN devices. Default OFF — LAN visitors can only READ. Set to `1` to enable. See the callout below |
 | `TUSKS_SESSIONS_DIR` | Override where multi-GB session audio lives |
 | `TUSKS_VAULT_DIR` | Override sister-Vault auto-detect path (see [vault.md](../extras/tusks-vault.md)) |
-| `TUSKS_LORE_DIR` | Override the sibling `Tusks-Lore/` auto-detect path. The folder holds `tusks-lore.json` (marker) + `Sessions/<campaign>/*.docx` (chronicle archive); same folder is read by Tusk's Vault for the shared lore base |
+| `TUSKS_LORE_DIR` | Name the lore folder in advance (the Docker image names its mount), ahead of a folder chosen in the app. Tomes sets it up the first time it sees it and never creates it. The folder holds `tusks-lore.json` (marker) + `Sessions/<campaign>/*.docx` (chronicle archive); same folder is read by Tusk's Vault for the shared lore base |
 
 Variables prefixed with `VITE_` or `PAID_` are read from `.env` and inlined into the browser bundle by Vite (configured via `envPrefix` in `vite.config.ts`); keys saved in Settings are not part of the bundle. Every other variable is read by the server from your real environment, not from `.env`, and plain-named ones (like `OPENROUTER_API_KEY`) are not placed in the bundle.
 

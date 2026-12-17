@@ -5,9 +5,11 @@
 // (Pro/Max) as the LLM, with NO API key. The browser can't spawn processes,
 // so Express does it — same shape as the local-LLM proxy.
 //
-// Auth model: the app NEVER handles login. The user runs `claude login`
-// themselves; we only invoke their already-authenticated binary. We also
-// strip ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN from the child env so the
+// Auth model: the app never handles a credential. Settings → Claude Code can
+// start Claude Code's OWN sign-in and relay its link and code
+// (services/claudeCodeSignIn.ts); Claude Code saves the login itself, where it
+// always does. Otherwise we only invoke the already-authenticated binary. We
+// also strip ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN from the child env so the
 // CLI always resolves to the SUBSCRIPTION credentials — a stray key in the
 // environment otherwise silently takes precedence and bills the API.
 //
@@ -32,6 +34,7 @@ import {
   superviseCliChild,
   type ProbeOutcome,
 } from '../../../platform/cliSubscription.js'
+import { createSignInSession, signInArgv, validCode } from '../services/claudeCodeSignIn.js'
 
 const CLI_COMMAND = 'claude'
 
@@ -58,11 +61,16 @@ export type ClaudeCodeStatus = {
    *  that could not start). `installed: false` then means "unknown", not
    *  "absent" (see platform/cliSubscription). */
   probeFailed?: string
-  /** Best-effort: a credentials file exists on disk. Advisory only — on
+  /** Best-effort: a credentials file exists on disk, or a long-lived token
+   *  (`claude setup-token`) is in CLAUDE_CODE_OAUTH_TOKEN. Advisory only — on
    *  macOS credentials may live in the Keychain with no file, so a `false`
    *  here doesn't necessarily mean "not logged in". The generate route
-   *  surfaces a clear "run `claude login`" error if auth actually fails. */
+   *  surfaces a clear "sign in" error if auth actually fails. */
   authenticated: boolean
+  /** Present when CLAUDE_CODE_OAUTH_TOKEN is set: that token, not a sign-in
+   *  from Settings, is what Claude Code uses, so Settings' sign-in and
+   *  sign-out would change nothing. */
+  tokenFromEnvironment?: true
   models: string[]
 }
 
@@ -87,7 +95,7 @@ export function claudeCodeStatus(force = false): Promise<ClaudeCodeStatus> {
   return cachedStatus(force, async () => {
     const [probe, authenticated, catalogue] = await Promise.all([
       probeVersion(),
-      credentialsFileExists(),
+      credentialsFileExists().then((file) => file || !!process.env.CLAUDE_CODE_OAUTH_TOKEN?.trim()),
       readCachedCatalogue().catch(() => null),
     ])
     return {
@@ -97,6 +105,7 @@ export function claudeCodeStatus(force = false): Promise<ClaudeCodeStatus> {
       // exactly as before; the UI uses it to say "couldn't check".
       probeFailed: probe.kind === 'unknown' ? probe.reason : undefined,
       authenticated,
+      ...(process.env.CLAUDE_CODE_OAUTH_TOKEN?.trim() ? { tokenFromEnvironment: true as const } : {}),
       models: claudeCodeModelsFrom(catalogue),
     }
   })
@@ -270,7 +279,7 @@ export function cliErrorMessage(stdout: string): string | null {
   const msg = typeof parsed.result === 'string' ? parsed.result.trim() : ''
   if (!msg) return parsed.terminal_reason ? `the CLI stopped with "${parsed.terminal_reason}" and no message.` : null
   if (/authenticat|oauth|log ?in|credentials/i.test(msg)) {
-    return `${msg}. Run \`claude\` in a terminal and sign in again (/login), then resume the run.`
+    return `${msg}. Sign in again under Settings → Claude Code, then resume the run.`
   }
   return msg.slice(0, 600)
 }
@@ -310,11 +319,86 @@ export function isUnknownCliOption(stderr: string): boolean {
 export const OUTDATED_CLI_MESSAGE =
   'Your Claude Code is older than Tusk’s Tomes needs: it does not recognise an option the app uses. Update it (run `claude update`), then run again.'
 
+/** The environment for sign-in and sign-out: no API keys, and no
+ *  CLAUDE_CODE_OAUTH_TOKEN, which would otherwise stand in for the account
+ *  the user is signing in or out of. */
+function signInChildEnv(): NodeJS.ProcessEnv {
+  return stripEnvKeys(childEnvWithoutApiKeys(process.env), ['CLAUDE_CODE_OAUTH_TOKEN'])
+}
+
+/** Settings' sign-in. One per process: there is one Claude Code login per
+ *  user account, and this server runs as that one user. */
+const signIn = createSignInSession({
+  command: async () => ({
+    ...signInArgv(process.env, process.platform),
+    env: signInChildEnv(),
+    cwd: await ensureSandboxDir(CLI_SANDBOX_DIR),
+  }),
+  onSignedIn: () => void claudeCodeStatus(true).catch(() => {}),
+  notFound:
+    'Claude Code was not found on this computer. Install it (docs.claude.com/en/docs/claude-code), then press Sign in again.',
+})
+
+/** `claude auth logout`, for someone moving to another account. Resolves with
+ *  null on success, or what went wrong. */
+function signOut(): Promise<string | null> {
+  return new Promise((resolve) => {
+    let child
+    try {
+      // AUDIT: shell:true on Windows only, for the claude.cmd shim; argv is literal.
+      child = spawn(CLI_COMMAND, ['auth', 'logout'], {
+        shell: process.platform === 'win32',
+        stdio: ['ignore', 'ignore', 'ignore'],
+        env: signInChildEnv(),
+        cwd: os.tmpdir(),
+      })
+    } catch (err) {
+      return resolve((err as Error).message)
+    }
+    const timer = setTimeout(() => {
+      try { child.kill() } catch { /* already gone */ }
+      resolve('Claude Code did not answer.')
+    }, 20_000)
+    child.on('error', (err) => {
+      clearTimeout(timer)
+      resolve(err.message)
+    })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      resolve(code === 0 ? null : `Claude Code exited with code ${code}.`)
+    })
+  })
+}
+
 export function claudeCodeRouter(): Router {
   const router = express.Router()
 
   router.get('/status', asyncRoute('claude-code/status', async (_req, res) => {
     res.json(await claudeCodeStatus())
+  }))
+
+  // The sign-in routes are loopback-only: they start a process on the HOST,
+  // and the link they return carries the sign-in's one-time state.
+  router.get('/sign-in', loopbackOnly(), (_req, res) => {
+    res.json(signIn.state())
+  })
+  router.post('/sign-in', loopbackOnly(), asyncRoute('claude-code/sign-in', async (_req, res) => {
+    res.json(await signIn.start())
+  }))
+  router.post('/sign-in/code', loopbackOnly(), (req, res) => {
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : req.body?.code
+    if (!validCode(code)) return res.status(400).json({ error: 'Paste the whole code Claude Code showed you.' })
+    res.json(signIn.sendCode(code))
+  })
+  router.delete('/sign-in', loopbackOnly(), (_req, res) => {
+    res.json(signIn.cancel())
+  })
+  router.post('/sign-out', loopbackOnly(), asyncRoute('claude-code/sign-out', async (_req, res) => {
+    signIn.cancel()
+    const error = await signOut()
+    await claudeCodeStatus(true).catch(() => null)
+    if (error) return res.status(502).json({ error: `Couldn't sign Claude Code out: ${error}` })
+    res.json({ ok: true })
   }))
 
   // loopback-only: this spawns a process on the HOST machine. LAN visitors
@@ -367,7 +451,7 @@ export function claudeCodeRouter(): Router {
 
     const { done, stdout: getStdout, stderr: getStderr } = superviseCliChild(res, child, {
       errorLabel: 'Claude Code CLI',
-      notFound: 'Claude Code CLI not found. Install it and run `claude login` with your Pro/Max plan.',
+      notFound: 'Claude Code CLI not found. Install it, then sign in under Settings → Claude Code with your Pro/Max plan.',
     })
 
     child.on('close', (code, signal) => {

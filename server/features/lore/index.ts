@@ -6,6 +6,7 @@
 export { loreRouter } from './routes/lore.js'
 export { registerObsidianRoutes } from './routes/obsidian.js'
 export { vaultRouter } from './routes/vault.js'
+export { clearBrowserCopies } from './services/browserCopy.js'
 export { initAliasIndexManager } from './services/aliasIndexManager.js'
 export { detectLore } from './services/detection.js'
 export { docxBufferToMarkdown } from './services/docxToMarkdown.js'

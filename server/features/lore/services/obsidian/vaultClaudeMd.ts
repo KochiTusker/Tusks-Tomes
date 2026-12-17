@@ -19,68 +19,32 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import {
   buildObsidianAliasIndex,
-  walkVaultNotes,
   VAULT_EXCLUDE_DIRS,
   VAULT_EXCLUDE_FILES,
 } from './vaultAdapter.js'
+import { scanVaultStructure } from './vaultStructure.js'
 
 export const VAULT_CLAUDE_MD_FILENAME = 'CLAUDE.md'
 
-const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/
-
-type VaultStructure = {
-  noteCount: number
-  /** Top-level folder → note count, sorted by name. `(root)` for vault-root notes. */
-  folders: Array<{ name: string; count: number }>
-  /** Frontmatter keys observed across notes, most-common first. */
-  frontmatterKeys: string[]
-  /** How many notes declare an `aliases:` field. */
-  aliasNoteCount: number
-}
-
-/** One read-only walk gathering the structural stats the guide reports.
- *  Reads only frontmatter fences — never note bodies. */
-async function scanVaultStructure(vaultPath: string): Promise<VaultStructure> {
-  const folderCounts = new Map<string, number>()
-  const keyCounts = new Map<string, number>()
-  let noteCount = 0
-  let aliasNoteCount = 0
-  for await (const { absPath, relPath } of walkVaultNotes(vaultPath)) {
-    noteCount++
-    const top = relPath.includes('/') ? relPath.slice(0, relPath.indexOf('/')) : '(root)'
-    folderCounts.set(top, (folderCounts.get(top) ?? 0) + 1)
-    let raw: string
-    try {
-      raw = await fs.readFile(absPath, 'utf8')
-    } catch {
-      continue
-    }
-    const fm = raw.match(FRONTMATTER_RE)
-    if (!fm) continue
-    let hasAlias = false
-    for (const line of fm[1].split(/\r?\n/)) {
-      const m = line.match(/^([A-Za-z_][\w-]*):/)
-      if (!m) continue
-      const key = m[1].toLowerCase()
-      keyCounts.set(key, (keyCounts.get(key) ?? 0) + 1)
-      if (key === 'aliases') hasAlias = true
-    }
-    if (hasAlias) aliasNoteCount++
-  }
-  const folders = [...folderCounts.entries()]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => a.name.localeCompare(b.name))
-  const frontmatterKeys = [...keyCounts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k)
-  return { noteCount, folders, frontmatterKeys, aliasNoteCount }
-}
-
 /** Build the CLAUDE.md navigation guide for a vault. Pure read — returns the
  *  markdown string; the caller decides whether/where to write it. */
-export async function buildVaultClaudeMd(vaultPath: string): Promise<string> {
+export async function buildVaultClaudeMd(
+  vaultPath: string,
+  excludeDirs: readonly string[] = VAULT_EXCLUDE_DIRS,
+): Promise<string> {
   const [idx, struct] = await Promise.all([
-    buildObsidianAliasIndex(vaultPath),
-    scanVaultStructure(vaultPath),
+    buildObsidianAliasIndex(vaultPath, excludeDirs),
+    scanVaultStructure(vaultPath, excludeDirs),
   ])
+  // The guide lists top-level folders only; the scan reports two levels.
+  const topLevel = new Map<string, number>()
+  for (const f of struct.folders) {
+    const top = f.path.split('/')[0]
+    topLevel.set(top, (topLevel.get(top) ?? 0) + f.noteCount)
+  }
+  const folders = [...topLevel.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => a.name.localeCompare(b.name))
   const entityTotal = Object.keys(idx.index.byEntity).length
   const sourceLabel =
     idx.source === 'entity-index'
@@ -107,7 +71,7 @@ export async function buildVaultClaudeMd(vaultPath: string): Promise<string> {
         'YAML frontmatter (`type:` and `aliases:`) so grounding can map names.',
     )
     lines.push('')
-    appendUsageSection(lines)
+    appendUsageSection(lines, excludeDirs)
     return lines.join('\n') + '\n'
   }
 
@@ -118,10 +82,10 @@ export async function buildVaultClaudeMd(vaultPath: string): Promise<string> {
   lines.push(`- Notes declaring \`aliases:\`: **${struct.aliasNoteCount}** of ${struct.noteCount}`)
   lines.push('')
 
-  if (struct.folders.length > 0) {
+  if (folders.length > 0) {
     lines.push('## Folders')
     lines.push('')
-    for (const f of struct.folders) {
+    for (const f of folders) {
       const label = f.name === '(root)' ? '`/` (vault root)' : `\`${f.name}/\``
       lines.push(`- ${label} — ${f.count} note${f.count === 1 ? '' : 's'}`)
     }
@@ -145,7 +109,7 @@ export async function buildVaultClaudeMd(vaultPath: string): Promise<string> {
     lines.push('')
     lines.push('Notes carry top-level YAML frontmatter. Observed keys (most common first):')
     lines.push('')
-    lines.push(struct.frontmatterKeys.map((k) => `\`${k}\``).join(', '))
+    lines.push(struct.frontmatterKeys.map(({ key }) => `\`${key}\``).join(', '))
     lines.push('')
     lines.push(
       'The highest-value field for grounding is `aliases:` — list each entity\'s ' +
@@ -155,18 +119,18 @@ export async function buildVaultClaudeMd(vaultPath: string): Promise<string> {
     lines.push('')
   }
 
-  appendUsageSection(lines)
+  appendUsageSection(lines, excludeDirs)
   return lines.join('\n') + '\n'
 }
 
-function appendUsageSection(lines: string[]): void {
+function appendUsageSection(lines: string[], excludeDirs: readonly string[]): void {
   lines.push('## How Tusk\'s Tomes reads this vault')
   lines.push('')
   lines.push('- Canonical names come from note titles (filenames).')
   lines.push('- Aliases come from each note\'s `aliases:` frontmatter.')
   lines.push('- Note bodies become the chronicle Knowledge Base (wikilinks flattened to text).')
   lines.push(
-    `- Ignored when indexing: ${[...VAULT_EXCLUDE_DIRS]
+    `- Ignored when indexing: ${[...excludeDirs]
       .map((d) => `\`${d}/\``)
       .join(', ')}, and root files like ${[...VAULT_EXCLUDE_FILES]
       .map((f) => `\`${f}\``)

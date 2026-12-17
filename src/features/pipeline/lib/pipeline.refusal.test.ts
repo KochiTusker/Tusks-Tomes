@@ -52,6 +52,7 @@ vi.mock('../../corrections/lib/glossary', () => ({
 
 vi.mock('../../lore/lib/aliasIndexClient', () => ({
   getAliasIndex: vi.fn(async () => null),
+  getRetrievalProfile: vi.fn(async () => null),
 }))
 
 // Failsafe OFF → no in-run Gemini restore; every refusal stays unrepaired.
@@ -85,8 +86,8 @@ function refusalEvents(events: PipelineEvent[]) {
 }
 
 const RAW =
-  '[Eamon (Aurelio)] We march on the Crimson Cathedral at dawn, blades drawn.\n' +
-  '[Ingrid (Almira)] Aye, and the Sun Blade hums for blood this morning.\n'.repeat(40)
+  '[Emeka (Baptiste)] We march on the Crimson Cathedral at dawn, blades drawn.\n' +
+  '[Janus (Amara)] Aye, and the Sun Blade hums for blood this morning.\n'.repeat(40)
 
 describe('Claude Code refusal tracking (failsafe OFF)', () => {
   beforeEach(() => {
@@ -150,7 +151,7 @@ describe('Claude Code refusal tracking (failsafe OFF)', () => {
     // chunk (no provider call → no refusal).
     const grounded = RAW.replace(/Crimson Cathedral/g, 'Obsidian Spire')
 
-    const questions = await runPhase2({
+    const { questions } = await runPhase2({
       kb: [],
       rawTranscript: RAW,
       groundedTranscript: grounded,
@@ -191,12 +192,12 @@ describe('Claude Code refusal tracking — JSON phases answer short by design', 
 
     const raw = Array.from({ length: 260 }, (_, i) =>
       i % 2
-        ? `[Eamon (Player 1)] Line ${i}: we spin the reward wheel under the Crimson Cathedral.`
+        ? `[Emeka (Player 1)] Line ${i}: we spin the reward wheel under the Crimson Cathedral.`
         : `[Dungeon Master (DM)] Line ${i}: the wheel clicks past the Sun Blade and slows.`,
     ).join('\n')
     const grounded = raw.replace(/Crimson Cathedral/g, 'Obsidian Spire')
 
-    const questions = await runPhase2({
+    const { questions } = await runPhase2({
       kb: [],
       rawTranscript: raw,
       groundedTranscript: grounded,

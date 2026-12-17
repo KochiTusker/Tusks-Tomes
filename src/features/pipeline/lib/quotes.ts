@@ -17,6 +17,7 @@
 // the flat shape degrades to readable text rather than blanks.
 
 import type { Quote, QuoteKind, QuoteTurn } from '@/features/pipeline/lib/types'
+import { stripTranscriptMarkers } from '@shared/contracts/transcriptMarkers'
 
 const KINDS: readonly QuoteKind[] = ['funny', 'stupid', 'dark']
 
@@ -38,7 +39,8 @@ function normalizeTurns(raw: unknown): QuoteTurn[] {
     if (!entry || typeof entry !== 'object') continue
     const rec = entry as Record<string, unknown>
     const speaker = typeof rec.speaker === 'string' ? rec.speaker.trim() : ''
-    const line = typeof rec.line === 'string' ? rec.line.trim() : ''
+    // A `[loud]` hint the model copied along with the words is not speech.
+    const line = typeof rec.line === 'string' ? stripTranscriptMarkers(rec.line) : ''
     if (!speaker || !line) continue
     turns.push({ speaker, line })
     if (turns.length === MAX_EXCHANGE_TURNS) break
@@ -47,7 +49,7 @@ function normalizeTurns(raw: unknown): QuoteTurn[] {
 }
 
 /** Participant list for an exchange: unique speakers in order of first
- *  appearance, e.g. `Eamon, Maeve & Verity`. */
+ *  appearance, e.g. `Emeka, Lucian & Vesna`. */
 export function exchangeSpeakers(turns: QuoteTurn[]): string {
   const seen: string[] = []
   for (const t of turns) if (!seen.includes(t.speaker)) seen.push(t.speaker)
@@ -83,7 +85,7 @@ export function normalizeQuote(raw: unknown): Quote | null {
   // A one-turn "exchange" is not an exchange — fold it back to the flat
   // shape rather than dropping it or rendering a degenerate list.
   const speaker = turns[0]?.speaker ?? (typeof rec.speaker === 'string' ? rec.speaker.trim() : '')
-  const line = turns[0]?.line ?? (typeof rec.line === 'string' ? rec.line.trim() : '')
+  const line = turns[0]?.line ?? (typeof rec.line === 'string' ? stripTranscriptMarkers(rec.line) : '')
   if (!speaker || !line) return null
   return { speaker, line, kind, ...context }
 }
@@ -108,15 +110,40 @@ export function quoteKeys(q: Quote): string[] {
   return keys
 }
 
-/** Append only the entries that don't overlap what's already accumulated. */
+/** The lines an entry actually quotes: one per turn for an exchange, the
+ *  entry's own key for a single line. Unlike `quoteKeys` this leaves out an
+ *  exchange's flattened key, so two entries can be compared line by line. */
+function spokenKeys(q: Quote): string[] {
+  return q.exchange?.length ? q.exchange.map((t) => `${t.speaker}::${t.line.trim()}`) : [quoteKey(q)]
+}
+
+/** Append only the entries that don't overlap what's already accumulated.
+ *
+ *  One exception to "first one wins": an incoming entry that quotes every
+ *  line of each entry it overlaps, and more besides, replaces them. That is
+ *  the same moment captured more completely, which is what happens when a
+ *  neighbouring chunk sees the setup or the follow-up that this chunk's
+ *  boundary cut off, or when a lone line turns out to be the payoff of an
+ *  exchange. Keeping the first, shorter copy would keep the cut-off one.
+ *  Anything short of a strict superset still loses to what is already there,
+ *  so a merge never drops a quoted line. */
 export function appendNovelQuotes(existing: Quote[], incoming: Quote[]): Quote[] {
-  const seen = new Set(existing.flatMap(quoteKeys))
-  const out = [...existing]
+  let out = [...existing]
   for (const q of incoming) {
     const keys = quoteKeys(q)
-    if (keys.some((k) => seen.has(k))) continue
-    for (const k of keys) seen.add(k)
-    out.push(q)
+    const overlapped = out.filter((e) => quoteKeys(e).some((k) => keys.includes(k)))
+    if (overlapped.length === 0) {
+      out.push(q)
+      continue
+    }
+    const incomingSpoken = new Set(spokenKeys(q))
+    const covered = overlapped.flatMap(spokenKeys)
+    const supersedes =
+      covered.every((k) => incomingSpoken.has(k)) && incomingSpoken.size > new Set(covered).size
+    if (!supersedes) continue
+    const at = out.indexOf(overlapped[0])
+    out = out.filter((e) => !overlapped.includes(e))
+    out.splice(at, 0, q)
   }
   return out
 }

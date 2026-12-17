@@ -86,7 +86,13 @@ async function walk(dir) {
 
 async function main() {
   const args = process.argv.slice(2)
-  const loreRoot = path.resolve(args.find((a) => !a.startsWith('--')) ?? 'D:/Tusks-Lore')
+  const loreRootArg = args.find((a) => !a.startsWith('--'))
+  if (!loreRootArg) {
+    console.error('Usage: node scripts/lore/restructure-headings.mjs <loreRoot> [--apply]')
+    console.error('<loreRoot> is your lore folder, the one chosen in Tome of Lore.')
+    process.exit(2)
+  }
+  const loreRoot = path.resolve(loreRootArg)
   const apply = args.includes('--apply')
   const files = await walk(loreRoot)
   let restructured = 0

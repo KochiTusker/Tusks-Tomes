@@ -17,6 +17,15 @@ import type { WhisperCppStatus } from '../../routes/whisperCpp.js'
 import { activeEngine, chooseEngine, invalidateWhisperCppStatus } from './invoke.js'
 
 const statusMock = vi.hoisted(() => vi.fn<() => Promise<WhisperCppStatus>>())
+const engineConfig = vi.hoisted(() => ({ engine: 'local' as 'local' | 'openrouter', fail: false }))
+
+vi.mock('../../routes/transcriptionEngine.js', () => ({
+  readEngineConfig: async () => {
+    if (engineConfig.fail) throw new Error('unreadable')
+    return { version: 1, engine: engineConfig.engine, cutSilence: false, cloudConcurrency: 8 }
+  },
+  openRouterKey: async () => null,
+}))
 
 vi.mock('../../routes/whisperCpp.js', () => ({
   whisperCppStatus: statusMock,
@@ -100,6 +109,18 @@ describe('chooseEngine', () => {
     }
   })
 
+  it('uses OpenRouter only when the user chose it, over a working bridge too', () => {
+    expect(chooseEngine({ ...ready, cloudChosen: true })).toBe('openrouter')
+    expect(chooseEngine({ ...ready, cloudChosen: false })).toBe('whisper-cpp')
+    expect(chooseEngine({ ...ready, cppConfigured: false })).toBe('faster-whisper')
+  })
+
+  it('in the cloud, uses the GPU job unless the user chose OpenRouter', () => {
+    expect(chooseEngine({ ...ready, cloudGpu: true })).toBe('cloud-gpu')
+    expect(chooseEngine({ ...ready, cloudGpu: true, cloudChosen: true })).toBe('openrouter')
+    expect(chooseEngine({ ...ready, cloudGpu: false })).toBe('whisper-cpp')
+  })
+
   it('is deterministic and side-effect free', () => {
     const input = { ...ready }
     expect(chooseEngine(input)).toBe(chooseEngine(input))
@@ -111,6 +132,22 @@ describe('activeEngine', () => {
   beforeEach(() => {
     statusMock.mockReset()
     invalidateWhisperCppStatus()
+    engineConfig.engine = 'local'
+    engineConfig.fail = false
+  })
+
+  it('answers openrouter when the user chose it, without probing the bridge', async () => {
+    engineConfig.engine = 'openrouter'
+    statusMock.mockResolvedValue(configuredAndWorking)
+    expect(await activeEngine()).toBe('openrouter')
+    expect(statusMock).not.toHaveBeenCalled()
+  })
+
+  it('stays local when the engine settings cannot be read', async () => {
+    engineConfig.engine = 'openrouter'
+    engineConfig.fail = true
+    statusMock.mockResolvedValue(unconfigured)
+    expect(await activeEngine()).toBe('faster-whisper')
   })
 
   afterEach(() => {

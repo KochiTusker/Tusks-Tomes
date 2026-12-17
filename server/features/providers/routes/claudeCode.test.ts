@@ -426,7 +426,7 @@ describe('cliErrorMessage', () => {
       wrapper('Failed to authenticate: OAuth session expired and could not be refreshed'),
     )
     expect(msg).toContain('OAuth session expired')
-    expect(msg).toContain('/login')
+    expect(msg).toContain('Sign in again under Settings')
   })
 
   it('returns null for output that is not an error wrapper', async () => {
@@ -450,5 +450,53 @@ describe('claudeCodeArgs', () => {
   })
   it('passes a literal pair of quotes on Windows so cmd.exe keeps the empty value', () => {
     expect(claudeCodeArgs('sonnet', 'win32')).toEqual(flags('""'))
+  })
+})
+
+describe('sign-in and sign-out from Settings', () => {
+  it('sign-in starts `claude auth login` without API keys, and a bad code is refused before Claude Code sees it', async () => {
+    process.env.ANTHROPIC_API_KEY = 'sk-ant-should-be-stripped'
+    try {
+      whenCommand('claude', () => ({ code: 0, stdout: 'Login successful.' }))
+      const { claudeCodeRouter } = await import('./claudeCode.js')
+      await withRouter('/api/claude-code', claudeCodeRouter(), async (baseUrl) => {
+        expect(await (await fetch(`${baseUrl}/sign-in`)).json()).toEqual({ state: 'idle' })
+        const started = await fetch(`${baseUrl}/sign-in`, { method: 'POST' })
+        expect(started.status).toBe(200)
+        const bad = await fetch(`${baseUrl}/sign-in/code`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: 'two\nlines' }),
+        })
+        expect(bad.status).toBe(400)
+        expect(await (await fetch(`${baseUrl}/sign-in`, { method: 'DELETE' })).json()).toEqual({ state: 'idle' })
+      })
+      const call = spawnCalls().find((c) => c.command === 'claude' && c.args.join(' ') === 'auth login')
+      expect(call).toBeTruthy()
+      expect(call?.options.env?.ANTHROPIC_API_KEY).toBeUndefined()
+    } finally {
+      delete process.env.ANTHROPIC_API_KEY
+    }
+  })
+
+  it('sign-out runs `claude auth logout`', async () => {
+    whenCommand('claude', () => ({ code: 0, stdout: '' }))
+    const { claudeCodeRouter } = await import('./claudeCode.js')
+    await withRouter('/api/claude-code', claudeCodeRouter(), async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/sign-out`, { method: 'POST' })
+      expect(res.status).toBe(200)
+    })
+    expect(spawnCalls().some((c) => c.command === 'claude' && c.args.join(' ') === 'auth logout')).toBe(true)
+  })
+
+  it('counts a long-lived token in CLAUDE_CODE_OAUTH_TOKEN as signed in', async () => {
+    whenCommand('claude', () => ({ code: 0, stdout: '2.1.330 (Claude Code)' }))
+    const { claudeCodeStatus } = await import('./claudeCode.js')
+    process.env.CLAUDE_CODE_OAUTH_TOKEN = 'sk-ant-oat01-test'
+    try {
+      expect((await claudeCodeStatus(true)).authenticated).toBe(true)
+    } finally {
+      delete process.env.CLAUDE_CODE_OAUTH_TOKEN
+    }
   })
 })

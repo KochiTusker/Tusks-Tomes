@@ -17,7 +17,7 @@ quiet.
 
 The existing options didn't fit. Meeting transcribers are built for standups:
 you get a transcript and a bulleted summary, for $15 a month, forever, in
-somebody else's cloud. And none of them have the faintest idea who Eamon is —
+somebody else's cloud. And none of them have the faintest idea who Emeka is —
 they'd hear the name, invent a spelling, and confidently use the wrong one for
 three hours straight.
 
@@ -136,7 +136,7 @@ isn't true. Every one of them happens because you asked for it.
 | Recordings, transcripts, saved chronicles | `%LOCALAPPDATA%\tusks-tomes` | When you upload audio or finish a run. |
 | Cached probe results | the platform cache folder | Throwaway; safe to delete any time. |
 | Whisper model weights (about 3 GB) | `%USERPROFILE%\.cache\huggingface\hub`, or wherever `HF_HOME` points | The first time you transcribe audio. The uninstaller leaves them. |
-| A `Tusks-Lore` folder **beside** the program folder | your chosen location | Only if you click "Create Tusk's Lore". |
+| A `tusks-lore.json` marker and a `Sessions` folder **in the lore folder you pick** | the folder you chose | When you choose the folder (Tome of Lore → **Choose folder…**). Nothing already in it is changed. |
 | Files into a paired **Tusk's Vault** install | wherever you put Vault | Only if you pair them and send a chronicle across. |
 | **Into your Obsidian vault** | the folder you picked | Only via three specific, opt-in buttons — see below. |
 

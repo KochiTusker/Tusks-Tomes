@@ -25,13 +25,23 @@ import {
   type EntityRecord,
   type EntityType,
 } from '../../../../../shared/contracts/aliasIndex.js'
+import { excludedFolders, type VaultLayout } from '../../../../../shared/contracts/vaultLayout.js'
 import { parseInlineList } from '../inlineList.js'
 
 export const ENTITY_INDEX_RELPATH = '_system/entity-index.json'
 
-/** Folders that hold meta/scaffolding, not lore entities. Excluded from the
- *  fallback note walk. Vault-relative path prefixes (POSIX separators). */
-export const VAULT_EXCLUDE_DIRS = [
+/** Folders never read as lore, whatever the vault layout file says: graphify
+ *  writes its derived graph here when the user runs a build into the vault,
+ *  which is tooling output, not lore. Dot folders (`.obsidian`, `.trash`) are
+ *  always skipped by the walk itself. */
+export const VAULT_ALWAYS_SKIP_DIRS: readonly string[] = ['graphify-out']
+
+/** Folders that hold meta/scaffolding, not lore entities, in the vault this
+ *  app was first built against. Excluded from the note walk until the lore
+ *  folder's vault layout file (shared/contracts/vaultLayout.ts) names at
+ *  least one excluded folder; from then on its `exclude` roles take their place.
+ *  Vault-relative path prefixes (POSIX separators). */
+export const VAULT_EXCLUDE_DIRS: readonly string[] = [
   '_system',
   'Templates',
   '.obsidian',
@@ -39,10 +49,18 @@ export const VAULT_EXCLUDE_DIRS = [
   '_MOCs',
   '13 - Planning',
   '14 - Ideas',
-  // graphify writes its derived graph here when the user runs a build into the
-  // vault — it's tooling output, not lore, so never index/concat it.
-  'graphify-out',
+  ...VAULT_ALWAYS_SKIP_DIRS,
 ]
+
+/** The folders the note walk skips: the layout's excluded folders when the
+ *  layout names at least one, the built-in list otherwise. A layout with no
+ *  exclude folder (the model gave none, or every one was malformed) keeps the
+ *  built-in list, so template and planning notes never start grounding by
+ *  accident. Tusk's Vault applies the same rule. */
+export function vaultExcludeDirs(layout: VaultLayout | null): readonly string[] {
+  const excluded = layout ? excludedFolders(layout) : []
+  return excluded.length ? [...excluded, ...VAULT_ALWAYS_SKIP_DIRS] : VAULT_EXCLUDE_DIRS
+}
 
 /** Dev / non-lore files that may sit in a vault root but must never be indexed
  *  as lore entities or concatenated into the KB. Compared case-insensitively on
@@ -193,9 +211,11 @@ function stripQuotes(s: string): string {
 }
 
 /** Recursively yield every `.md` note's vault-relative POSIX path, skipping
- *  the meta folders in VAULT_EXCLUDE_DIRS and any dot-directory. Read-only. */
+ *  the folders in `excludeDirs` (and everything beneath them, whatever role a
+ *  sub-folder has) and any dot-directory. Read-only. */
 export async function* walkVaultNotes(
   vaultPath: string,
+  excludeDirs: readonly string[] = VAULT_EXCLUDE_DIRS,
   rel = '',
 ): AsyncGenerator<{ absPath: string; relPath: string }> {
   const dirAbs = path.join(vaultPath, rel)
@@ -209,8 +229,8 @@ export async function* walkVaultNotes(
     const relChild = rel ? `${rel}/${entry.name}` : entry.name
     if (entry.isDirectory()) {
       if (entry.name.startsWith('.')) continue
-      if (VAULT_EXCLUDE_DIRS.some((d) => relChild === d || relChild.startsWith(`${d}/`))) continue
-      yield* walkVaultNotes(vaultPath, relChild)
+      if (excludeDirs.some((d) => relChild === d || relChild.startsWith(`${d}/`))) continue
+      yield* walkVaultNotes(vaultPath, excludeDirs, relChild)
     } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
       // Skip dotfiles (symmetry with the dot-directory skip above) and the
       // dev/non-lore files in VAULT_EXCLUDE_FILES so a generated CLAUDE.md,
@@ -233,7 +253,10 @@ export type VaultIndexResult = {
 /** Build a canonical AliasIndex from an Obsidian vault. Prefers the curated
  *  `_system/entity-index.json`; falls back to walking note frontmatter.
  *  Pure read — never writes into the vault. */
-export async function buildObsidianAliasIndex(vaultPath: string): Promise<VaultIndexResult> {
+export async function buildObsidianAliasIndex(
+  vaultPath: string,
+  excludeDirs: readonly string[] = VAULT_EXCLUDE_DIRS,
+): Promise<VaultIndexResult> {
   const fromIndex = await readEntityIndex(vaultPath)
   if (fromIndex) {
     return {
@@ -251,7 +274,7 @@ export async function buildObsidianAliasIndex(vaultPath: string): Promise<VaultI
   const withFrontmatter: string[] = []
   const withoutFrontmatter: string[] = []
   let notesScanned = 0
-  for await (const { absPath, relPath } of walkVaultNotes(vaultPath)) {
+  for await (const { absPath, relPath } of walkVaultNotes(vaultPath, excludeDirs)) {
     notesScanned++
     let content: string
     try {

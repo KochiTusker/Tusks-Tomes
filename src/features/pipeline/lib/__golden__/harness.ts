@@ -940,6 +940,12 @@ export async function createWorld(opts: WorldOptions = {}): Promise<World> {
   }
 
   const mods = await loadModules()
+  // The cloud SDKs load on demand (sdkLoader.ts). In the app they are
+  // fetched while the page is still opening, long before a run; here the
+  // run starts at once, and a module load inside drive() would let the fake
+  // clock run on while it resolves. Load them now, outside the clock, as the
+  // app has by the time anyone presses Start.
+  await Promise.all([mods.providers.loadGeminiSdk(), mods.providers.loadOpenAiSdk()])
   return { rec, fx, mods }
 }
 
@@ -1130,13 +1136,14 @@ export async function runFullRun(world: World, cfg: RunConfig): Promise<RunResul
       phase1AliasHints: rs.phase1AliasHints,
       onInputSnapshot: () => {},
     })
-    const questions = await pipeline.runPhase2({
+    const audit = await pipeline.runPhase2({
       kb,
       rawTranscript: raw,
       groundedTranscript: grounded,
       callbacks,
       ...route('phase2'),
     })
+    const questions = audit.questions
     const dmAnswers: Record<string, string> = {}
     questions.slice(0, 2).forEach((q: any, i: number) => {
       dmAnswers[q.id] = `Golden answer ${i + 1} for ${q.id}.`
@@ -1150,7 +1157,7 @@ export async function runFullRun(world: World, cfg: RunConfig): Promise<RunResul
     let polished = ''
     if (outputs.chronicle) {
       chronicle = await pipeline.runPhase3({
-        groundedTranscript: grounded,
+        groundedTranscript: audit.groundedTranscript,
         dmQuestions: questions,
         dmAnswers,
         kb,
@@ -1172,7 +1179,7 @@ export async function runFullRun(world: World, cfg: RunConfig): Promise<RunResul
     if (outputs.extras) {
       extras = await pipeline.runPhase4({
         kb,
-        groundedTranscript: grounded,
+        groundedTranscript: audit.groundedTranscript,
         dmAnswers,
         callbacks,
         ...route('phase4'),

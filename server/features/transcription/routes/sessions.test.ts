@@ -49,6 +49,7 @@ beforeEach(async () => {
   transcribeStub = vi.fn<(opts: TranscribeOptions) => Promise<TranscribeResult>>()
   vi.doMock('../services/whisper/invoke.js', () => ({
     transcribeFile: transcribeStub,
+    activeEngine: async () => 'faster-whisper',
     resetGpuWorker: async () => {},
     getEngineInfo: () => undefined,
     isCudaClassError: () => false,

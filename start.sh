@@ -46,7 +46,7 @@ open_url() {
 # short for the slow case or too long for every other. The app's health
 # endpoint says when it is actually ready, so ask that instead.
 #
-# Runs in the background while npm run dev holds the foreground. It stops
+# Runs in the background while the app holds the foreground. It stops
 # on its own if the launcher shell goes away, so a start that fails does
 # not leave it polling until the cap.
 wait_then_open() {
@@ -98,8 +98,8 @@ echo "  This window IS Tusk's Tomes. The app runs on your own computer and"
 echo "  shows its display in your web browser. A browser tab opens by itself"
 echo "  as soon as the app says READY below."
 echo
-echo "  The first start after setup or an update can take 15–30 seconds"
-echo "  while the app prepares its files. Later starts take a few seconds."
+echo "  The first start after setup or an update takes up to a minute"
+echo "  while the app prepares its files. Later starts take a second or two."
 echo
 echo "  The first lines below are the app's own numbered start-up steps."
 echo "  After that, text keeps scrolling past: that is the app telling you"
@@ -110,4 +110,7 @@ echo
 echo "Starting on $URL"
 echo "Press Ctrl+C to stop."
 echo
-npm run dev
+# Starts from a production build, making it first when the app has changed
+# since the last one (scripts/launch/start-app.mjs). Set TUSKS_DEV_SERVER=1
+# to run the development server instead.
+node scripts/launch/start-app.mjs

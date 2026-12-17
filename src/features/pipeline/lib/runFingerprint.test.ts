@@ -12,18 +12,18 @@ const EMPTY_GLOSSARY: GlossaryDocument = {
 
 const SIMPLE_GLOSSARY: GlossaryDocument = {
   version: 1,
-  safeReplacements: [{ from: 'broady', to: 'Ingrid' }],
+  safeReplacements: [{ from: 'broady', to: 'Janus' }],
   contextualHints: [],
 }
 
 const RICHER_GLOSSARY: GlossaryDocument = {
   version: 1,
   safeReplacements: [
-    { from: 'broady', to: 'Ingrid' },
-    { from: 'kazle', to: 'Eamon' },
+    { from: 'broady', to: 'Janus' },
+    { from: 'kazle', to: 'Emeka' },
   ],
   contextualHints: [
-    { canonical: 'Ingrid', commonMishears: ['Broady'], notes: 'Halfling rogue.' },
+    { canonical: 'Janus', commonMishears: ['Broady'], notes: 'Halfling rogue.' },
   ],
 }
 
@@ -104,10 +104,10 @@ describe('computeRunFingerprint', () => {
       schema: 1,
       builtAt: '2026-05-01T00:00:00Z',
       byEntity: {
-        Ingrid: { name: 'Ingrid', type: 'character', aliases: ['broady'], affiliations: [], section: 'Ingrid', file: 'Characters.md' },
+        Janus: { name: 'Janus', type: 'character', aliases: ['broady'], affiliations: [], section: 'Janus', file: 'Characters.md' },
       },
-      aliases: { brody: 'Ingrid', broady: 'Ingrid' },
-      byType: { character: ['Ingrid'], country: [], deity: [], faction: [], patron: [], location: [], other: [] },
+      aliases: { brody: 'Janus', broady: 'Janus' },
+      byType: { character: ['Janus'], country: [], deity: [], faction: [], patron: [], location: [], other: [] },
       filesWithFrontmatter: ['Characters.md'],
       filesWithoutFrontmatter: [],
     }
@@ -115,10 +115,10 @@ describe('computeRunFingerprint', () => {
       ...indexA,
       byEntity: {
         ...indexA.byEntity,
-        Eamon: { name: 'Eamon', type: 'character', aliases: ['kazle'], affiliations: [], section: 'Eamon', file: 'Characters.md' },
+        Emeka: { name: 'Emeka', type: 'character', aliases: ['kazle'], affiliations: [], section: 'Emeka', file: 'Characters.md' },
       },
-      aliases: { ...indexA.aliases, kaziel: 'Eamon', kazle: 'Eamon' },
-      byType: { ...indexA.byType, character: ['Ingrid', 'Eamon'] },
+      aliases: { ...indexA.aliases, kaziel: 'Emeka', kazle: 'Emeka' },
+      byType: { ...indexA.byType, character: ['Janus', 'Emeka'] },
     }
     const a = await computeRunFingerprint({ ...base, aliasIndex: indexA })
     const b = await computeRunFingerprint({ ...base, aliasIndex: indexB })
@@ -132,11 +132,11 @@ describe('computeRunFingerprint', () => {
       phase1AliasHints: true,
     }
     const sharedEntities = {
-      Ingrid: { name: 'Ingrid', type: 'character' as const, aliases: ['broady'], affiliations: [], section: 'Ingrid', file: 'Characters.md' },
+      Janus: { name: 'Janus', type: 'character' as const, aliases: ['broady'], affiliations: [], section: 'Janus', file: 'Characters.md' },
     }
-    const sharedAliases = { brody: 'Ingrid', broady: 'Ingrid' }
+    const sharedAliases = { brody: 'Janus', broady: 'Janus' }
     const sharedByType = {
-      character: ['Ingrid'], country: [], deity: [], faction: [], patron: [], location: [], other: [],
+      character: ['Janus'], country: [], deity: [], faction: [], patron: [], location: [], other: [],
     }
     const indexA: AliasIndex = {
       schema: 1,

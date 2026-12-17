@@ -8,6 +8,8 @@ just makes things better.
 model**. Everything else on this page is optional, and you can add any of it
 later without reinstalling.
 
+> **Using Docker (recommended)?** You need only Docker Desktop (or Docker Engine with Compose on Linux) and one way to talk to a model; for transcription on an NVIDIA card, a driver that supports CUDA 12.4 or newer, and on Linux the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). Node.js, Git, Python and ffmpeg are not needed: they are inside the image. This page describes the install without Docker.
+
 | Tier | Meaning |
 |---|---|
 | **Critical** | Nothing works without these. |
@@ -163,7 +165,7 @@ Genuinely optional. Add them if they appeal.
 
 None of this is in the repo — it's all made at runtime.
 
-![Three places Tusk's Tomes keeps files. The program folder holds the program code and is replaced by an update, but your Sessions folder and .env file inside it are left alone. Your profile, outside the program folder, holds settings, keys, recordings and saved chronicles, and survives an update. Next to the program folder, Tusks-Lore holds lore notes and .docx exports, and also survives an update.](../assets/diagrams/where-files-live.svg)
+![Three places Tusk's Tomes keeps files. The program folder holds the program code and is replaced by an update, but your Sessions folder and .env file inside it are left alone. Your profile, outside the program folder, holds settings, keys, recordings and saved chronicles, and survives an update. Your lore folder, any folder you pick, holds lore notes and .docx exports, and also survives an update.](../assets/diagrams/where-files-live.svg)
 
 | Path | What | Created by |
 |---|---|---|

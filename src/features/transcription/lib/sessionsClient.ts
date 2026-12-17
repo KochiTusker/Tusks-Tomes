@@ -109,8 +109,12 @@ export function sbvDownloadUrl(id: string): string {
   return `/api/sessions/${id}/sbv`
 }
 
-export async function downloadSbv(id: string): Promise<string> {
-  const res = await fetch(sbvDownloadUrl(id))
+/** The transcript as handed to the chronicle: the session's SBV with a
+ *  `[loud]` tag on cues a player said well above their own normal level.
+ *  Measured on the server the first time, then cached. */
+export async function sbvForChronicle(id: string): Promise<string> {
+  const res = await fetch(`${sbvDownloadUrl(id)}?tag=loud`)
   if (!res.ok) throw new Error(`SBV not available (HTTP ${res.status})`)
   return await res.text()
 }
+

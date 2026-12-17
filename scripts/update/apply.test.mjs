@@ -44,7 +44,17 @@ describe.each(['apply.sh', 'apply.ps1'])('%s', (name) => {
     }
   })
 
+  it('lets untracked files through and blocks only on tracked edits', () => {
+    // A stray screenshot in the checkout once blocked every update. The
+    // clean-tree check, and the list it prints, cover tracked files only.
+    // engineering/tests/updater-untracked-files.test.ts pins why that's safe.
+    const checks = [...script.matchAll(/git status --(porcelain|short)[^\n]*/g)].map((m) => m[0])
+    expect(checks).toHaveLength(2)
+    for (const check of checks) expect(check).toContain('--untracked-files=no')
+  })
+
   it('does not name a Node version of its own', () => {
     expect(script).not.toMatch(/Node(\.js)? ?(>= ?)?\d{2}/)
   })
 })
+

@@ -329,10 +329,9 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
           sessionsDir: '<lore-root>/Sessions',
           sessionsCount: 2,
           writable: true,
-          source: 'sibling',
-          defaultPath: '<default-lore-path>',
+          source: 'chosen',
         }
-      : { found: false, source: 'none', notes: ['No lore folder found.'], defaultPath: '<default-lore-path>' },
+      : { found: false, source: 'none', notes: ['No lore folder found.'] },
   )
   get(
     '/api/lore/index',
@@ -417,6 +416,7 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
       ? { installed: true, version: '1.2.3', authenticated: true }
       : { installed: false, version: null, authenticated: false },
   )
+  get('/api/claude-code/sign-in', { state: 'idle' })
   get('/api/codex/status', { installed: false, version: null, authenticated: false })
   get('/api/local-llm/detect', {
     backends: [
@@ -501,6 +501,13 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
       ready: true,
       device: 'cpu',
       model: 'base',
+    })
+    get('/api/transcription-engine', {
+      config: { version: 1, engine: 'local', cutSilence: false, cloudConcurrency: 8, cloudModel: 'openai/whisper-large-v3' },
+      key: { state: 'unchecked', message: 'Not checked yet. Nothing is sent to OpenRouter until you ask.' },
+      models: [],
+      cloudGpu: false,
+      modelsFallback: false,
     })
   }
 

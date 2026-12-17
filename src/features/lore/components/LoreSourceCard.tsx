@@ -11,6 +11,7 @@ import { BookMarked, FolderTree } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/platform/ui/card'
 import { refreshLoreDocuments, useLoreDocuments } from '@/features/lore/hooks/useLoreDocuments'
+import { startVaultMapPass } from '@/features/lore/lib/vaultMap'
 import { SWITCH_TAB_EVENT } from '@/platform/lib/appEvents'
 
 export function LoreSourceCard() {
@@ -41,7 +42,7 @@ export function LoreSourceCard() {
             return
           }
           const ok = window.confirm(
-            'Use your Obsidian vault for grounding instead of the Tusks-Lore folder?\n\nYour Tusks-Lore folder stays on disk, untouched — switch back anytime.',
+            'Use your Obsidian vault for grounding instead of the lore folder?\n\nYour lore folder stays on disk, untouched — switch back anytime.',
           )
           if (!ok) return
         }
@@ -58,10 +59,11 @@ export function LoreSourceCard() {
         const body = await res.json()
         if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
         await refreshLoreDocuments()
+        if (next === 'obsidian-vault') startVaultMapPass()
         toast.success(
           next === 'obsidian-vault'
             ? 'Lore source: Obsidian Vault (read-only).'
-            : 'Lore source: Tusks-Lore folder.',
+            : 'Lore source: lore folder.',
         )
       } catch (err) {
         toast.error(`Couldn't switch lore source: ${(err as Error).message}`)
@@ -100,7 +102,7 @@ export function LoreSourceCard() {
               !onObsidian ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <FolderTree className="h-3.5 w-3.5" /> Tusks-Lore folder
+            <FolderTree className="h-3.5 w-3.5" /> Lore folder
           </button>
           <button
             type="button"
@@ -118,12 +120,12 @@ export function LoreSourceCard() {
         <p className="text-xs text-muted-foreground">
           {onObsidian ? (
             <>
-              Active: <strong>Obsidian Vault</strong> (read-only). The Tusks-Lore folder is on standby
+              Active: <strong>Obsidian Vault</strong> (read-only). The lore folder is on standby
               and not used for grounding or processing.
             </>
           ) : (
             <>
-              Active: <strong>Tusks-Lore folder</strong>. Your Obsidian vault is configured but not in
+              Active: <strong>Lore folder</strong>. Your Obsidian vault is configured but not in
               use.
             </>
           )}

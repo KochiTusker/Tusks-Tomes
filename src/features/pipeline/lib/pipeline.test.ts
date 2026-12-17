@@ -80,6 +80,7 @@ vi.mock('../../corrections/lib/glossary', () => ({
 
 vi.mock('../../lore/lib/aliasIndexClient', () => ({
   getAliasIndex: vi.fn(async () => null),
+  getRetrievalProfile: vi.fn(async () => null),
 }))
 
 // Imports below this line run after vi.mock factories register.

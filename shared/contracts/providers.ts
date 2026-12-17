@@ -14,3 +14,19 @@
 export type CloudProvider = 'gemini' | 'claudeCode' | 'codex' | 'openrouter'
 
 export type GeminiTier = 'paid' | 'free' | 'auto'
+
+/** Where Claude Code's sign-in stands, as Settings shows it
+ *  (GET/POST /api/claude-code/sign-in). The app drives Claude Code's own
+ *  `claude auth login`; the login it saves stays with Claude Code. `url` is
+ *  the publisher's sign-in page, and is only ever served to this computer. */
+export type ClaudeCodeSignIn =
+  | { state: 'idle' }
+  /** Launching Claude Code (in Docker, downloading it first). */
+  | { state: 'starting' }
+  /** The link is ready: open it, approve, paste the code back. `message`
+   *  carries Claude Code's reply to a code it did not accept. */
+  | { state: 'waiting'; url: string; message?: string }
+  /** A code was sent; Claude Code is finishing the sign-in. */
+  | { state: 'checking'; url: string }
+  | { state: 'done' }
+  | { state: 'failed'; message: string }

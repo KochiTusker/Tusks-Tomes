@@ -132,8 +132,8 @@ You have two options here. Option B is recommended because it gets you one-click
 
 
 1. **Double-click `Start_Tusks_Tomes.bat`**.
-2. A black window opens and says "Starting on http://localhost:5173". Below that, the app prints its own numbered start-up steps — `[1/5]`, `[2/5]` and so on, each with the seconds elapsed — and then a line that says **READY** with the address.
-3. Your browser opens to the dashboard by itself the moment that READY line appears. The first start after setup or an update takes 15–30 seconds, because the app prepares its files; later starts take a few seconds.
+2. A black window opens and says "Starting on http://localhost:5173". Below that come `[start]` lines saying what the launcher is doing, then the app's own numbered start-up steps (`[1/3]`, `[2/3]` and so on, each with the seconds elapsed), then a line that says **READY** with the address.
+3. Your browser opens to the dashboard by itself the moment that READY line appears. The first start after setup or an update prepares the app, which takes up to a minute; a line saying it is "still preparing" appears every few seconds, so it is working, not stuck. Later starts are ready in about a second.
 4. If you open the address yourself before READY, you get a dark page that says "starting…" and names the step the app is on. Leave it: it turns into the app on its own when the server is ready.
 5. **Leave the black window open** — closing it stops the server.
 

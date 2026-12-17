@@ -37,6 +37,7 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@/platform/ui/button'
+import { CloudEstimate } from './CloudEstimate'
 import {
   Card,
   CardContent,
@@ -56,7 +57,9 @@ import {
 } from '@/features/transcription/lib/multitrackUpload'
 import { getLiveSession } from '@/features/transcription/lib/liveSession'
 import { safeGet, safeRemove, safeSet } from '@/platform/lib/storage'
-import { LS_UPLOAD_SESSION } from '@/features/providers'
+import { LS_CAMPAIGN, LS_SESSION, LS_UPLOAD_SESSION } from '@/features/providers'
+import { useLocalStorage } from '@/platform/hooks/useLocalStorage'
+import { defaultSessionLabel } from '@/features/transcription/lib/sessionLabel'
 import { LiveTranscript } from './LiveTranscript'
 import { formatBytes } from '@shared/lib/format'
 import { LOAD_TRANSCRIPT_EVENT } from '@/App'
@@ -157,7 +160,16 @@ export function UploadPanel() {
   const [restored] = useState(() => readPersistedSession())
   const [phase, setPhase] = useState<Phase>(restored?.phase ?? 'idle')
   const [entries, setEntries] = useState<FileEntry[]>([])
-  const [sessionLabel, setSessionLabel] = useState(restored?.sessionLabel ?? '')
+  // The header's Campaign and Session № boxes, read through the same hook
+  // the header writes with, so the label below follows them live.
+  const [campaign] = useLocalStorage<string>(LS_CAMPAIGN, '')
+  const [headerSessionNumber] = useLocalStorage<number>(LS_SESSION, 1)
+  // null = the user has not typed a label, so offer the header's. A restored
+  // session keeps the label it was saved under, whatever the header says now.
+  const [labelOverride, setLabelOverride] = useState<string | null>(
+    restored ? restored.sessionLabel : null
+  )
+  const sessionLabel = labelOverride ?? defaultSessionLabel(campaign, headerSessionNumber)
   const [uploadFraction, setUploadFraction] = useState(0)
   const [bytesSent, setBytesSent] = useState(0)
   const [bytesTotal, setBytesTotal] = useState(0)
@@ -216,7 +228,7 @@ export function UploadPanel() {
           safeRemove(LS_UPLOAD_SESSION)
           setSessionId(null)
           setCommittedBatches([])
-          setSessionLabel('')
+          setLabelOverride(null)
           setPhase('idle')
           toast.info('The session you were uploading is no longer on disk.')
         }
@@ -235,6 +247,10 @@ export function UploadPanel() {
     [entries]
   )
   const looseEntries = useMemo(() => entries.filter((e) => !isZip(e.file)), [entries])
+  // Set by CloudEstimate: why Start must wait (cloud engine chosen, key
+  // cannot pay), or null.
+  const [cloudBlocked, setCloudBlocked] = useState<string | null>(null)
+
   const cumulativeDurationMs = useMemo(
     () =>
       committedBatches.length > 0
@@ -348,7 +364,7 @@ export function UploadPanel() {
     setEntries([])
     setSessionId(null)
     setCommittedBatches([])
-    setSessionLabel('')
+    setLabelOverride(null)
     setErrorText(null)
     setUploadFraction(0)
     setBytesSent(0)
@@ -375,6 +391,9 @@ export function UploadPanel() {
     const files = entries.map((e) => e.file)
     const batchBytes = totalBytes
     const isFirstBatch = sessionId === null
+    // Part 1 names the session on disk; freeze the label it was named with
+    // so a later edit to the header cannot relabel it on screen.
+    if (isFirstBatch) setLabelOverride(sessionLabel)
 
     try {
       const result = isFirstBatch
@@ -603,11 +622,11 @@ export function UploadPanel() {
                   id="upload-session-label"
                   placeholder="e.g. Session 42 — Drow ambush"
                   value={sessionLabel}
-                  onChange={(e) => setSessionLabel(e.target.value)}
+                  onChange={(e) => setLabelOverride(e.target.value)}
                   disabled={isUploading}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Stored as the session's display name in the Sessions tab. Locked once Part 1 is committed.
+                  Starts as the Campaign and Session № above; type over it to name it yourself. Stored as the session's display name in the Sessions tab. Locked once Part 1 is committed.
                 </p>
               </div>
             </div>
@@ -840,10 +859,19 @@ export function UploadPanel() {
                 staging more files. */}
             {sessionId && !hasStagedFiles && !isUploading && (
               isEnabled('audio-addon') ? (
-                <Button variant="default" onClick={startTranscription} className="bg-green-600 hover:bg-green-700">
-                  <Play className="mr-2 h-4 w-4" />
-                  All audio uploaded — start transcription
-                </Button>
+                <div className="space-y-2">
+                  <CloudEstimate sessionId={sessionId} onBlockedChange={setCloudBlocked} />
+                  <Button
+                    variant="default"
+                    onClick={startTranscription}
+                    disabled={cloudBlocked !== null}
+                    title={cloudBlocked ?? undefined}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    <Play className="mr-2 h-4 w-4" />
+                    All audio uploaded — start transcription
+                  </Button>
+                </div>
               ) : (
                 <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />

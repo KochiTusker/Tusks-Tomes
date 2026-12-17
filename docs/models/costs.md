@@ -43,6 +43,33 @@ Priced on **2026-11-17** against the live OpenRouter catalogue (466 models), and
 > shows the estimate for *your* transcript and *your* routing, which is the
 > number to trust before committing to a long run.
 
+## What a run actually cost
+
+While a run goes, and after it finishes, the Chronicle tab shows **What this
+run has spent**: one line per model, with the calls it made, the tokens it
+used, and what they cost. The figures come from the providers, not from the
+estimate:
+
+| Line | Where the figure comes from |
+|---|---|
+| **OpenRouter** | What OpenRouter billed for each call. It reports the charge on every response, so this matches your credit balance. |
+| **Gemini, paid key** | Google's own token counts for each call (prompt, cached prompt, and thinking, which bills as output), at Google's list price. Prompts past 200k tokens on a Pro model are priced at Google's higher long-prompt rate, which applies to the whole call. |
+| **Gemini, free key** | No charge. |
+| **Claude Code and Codex** | Included in your subscription. Shown so you can see how much of a usage window a run takes, never as money. |
+| **Local models** | Ran on your computer. |
+
+Calls that fail and are retried cost nothing, so they are not counted.
+
+Once three runs have finished, the estimate on the **Run** button adjusts to
+what your own runs really cost compared with what was estimated (the middle of
+your last ten runs, so one odd run does not move it). The note under the
+button says when it has done so.
+
+> [!NOTE]
+> Gemini figures are computed from Google's price list, so they can drift
+> from your Google bill if Google changes a price before the app's price list
+> catches up. OpenRouter figures cannot drift: they are the bill.
+
 ## Where the money actually goes
 
 Thinking tokens, mostly. They bill at the **output** rate, and on the chronicle

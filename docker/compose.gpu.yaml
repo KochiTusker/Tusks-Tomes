@@ -1,0 +1,15 @@
+# Adds the NVIDIA card to Tusk's Tomes, for transcription on the GPU.
+# Use it alongside compose.yaml on a PC whose `nvidia-smi` works:
+#   docker compose -f docker/compose.yaml -f docker/compose.gpu.yaml up -d
+# Without an NVIDIA card, leave this file out: compose refuses to start a
+# container that asks for a GPU it cannot find.
+
+services:
+  tomes:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

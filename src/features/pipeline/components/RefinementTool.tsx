@@ -21,12 +21,17 @@ import {
   isLocalProvider,
   PROVIDERS_CHANGED_EVENT,
   type ProvidersChangedDetail,
+  estimateCalibration,
+  finishRunSpend,
+  setSpendRates,
+  startRunSpend,
 } from '@/features/providers'
 import { DMQuestionsModal } from './DMQuestionsModal'
 import { ChronicleView, buildPartialMarkdown, downloadMarkdownFile } from '@/features/library'
 import { ActiveProviderBanner } from './ActiveProviderBanner'
 import { RetryBanner, type RetryState } from './RetryBanner'
 import { CostEstimatorCard } from './CostEstimatorCard'
+import { RunSpendCard } from './RunSpendCard'
 import { RateLimitDialog } from './RateLimitDialog'
 import { useLocalStorage } from '@/platform/hooks/useLocalStorage'
 import { useLoreDocuments, getAliasIndex } from '@/features/lore'
@@ -115,12 +120,19 @@ export function RefinementTool() {
   // Read-only resolution shared by the idle rail and the Run button's
   // estimate — one buildSession, two consumers, dryRun always.
   const { session: previewSession } = useSessionPreview()
+  /** The Run button's estimate as last rendered, so a run can record what it
+   *  was predicted to cost next to what it then spends. */
+  const runEstimateUsdRef = useRef<{ raw: number; shown: number } | null>(null)
   const [liveRates, setLiveRates] = useState<LiveRateResolver | null>(null)
   useEffect(() => {
     let cancelled = false
     getOpenRouterCatalogue()
       .then((r) => {
-        if (!cancelled) setLiveRates(buildLiveRateResolver(r.models))
+        if (cancelled) return
+        const resolver = buildLiveRateResolver(r.models)
+        setLiveRates(resolver)
+        // The spend meter prices Gemini calls from the same rates.
+        setSpendRates(resolver)
       })
       .catch(() => {
         /* offline — the estimate falls back to the static tables */
@@ -224,6 +236,10 @@ export function RefinementTool() {
   const campaignRef = useRef(campaign)
   const sessionNumberRef = useRef(sessionNumber)
   useEffect(() => { stateRef.current = state }, [state])
+  // A finished run's spend joins the calibration history.
+  useEffect(() => {
+    if (state.status === 'done') finishRunSpend()
+  }, [state.status])
   useEffect(() => { campaignRef.current = campaign }, [campaign])
   useEffect(() => { sessionNumberRef.current = sessionNumber }, [sessionNumber])
 
@@ -394,7 +410,7 @@ export function RefinementTool() {
           },
         })
         actions.completePhase1(grounded)
-        const questions = await runPhase2({
+        const audit = await runPhase2({
           kb,
           rawTranscript: effectiveTranscript,
           groundedTranscript: grounded,
@@ -402,8 +418,8 @@ export function RefinementTool() {
           ...sessionPhaseArgs(session, 'phase2'),
           safetyMultiplier: () => safetyMultiplierRef.current,
         })
-        actions.completePhase2(questions)
-        toast.success(`Phase 2 complete — ${questions.length} clarifications surfaced.`)
+        actions.completePhase2(audit)
+        toast.success(`Phase 2 complete — ${audit.questions.length} clarifications surfaced.`)
       } catch (err) {
         handlePipelineError(err)
       } finally {
@@ -433,6 +449,9 @@ export function RefinementTool() {
         toast.error('Transcript is empty.')
         return
       }
+      // A fresh run starts a fresh spend record, carrying the estimate the
+      // user saw on the button.
+      startRunSpend(runEstimateUsdRef.current?.raw ?? null, runEstimateUsdRef.current?.shown ?? null)
       // For local provider, no cloud-session resolution is needed.
       if (isLocalProvider()) {
         await runWithSession(rawTranscript, null)
@@ -474,7 +493,12 @@ export function RefinementTool() {
    *  Phase 3 (Chronicle) because the condense prompt consumes the chronicle
    *  text; the picker UI enforces this so we can trust the selection here. */
   const continueWithSelectedOutputs = useCallback(
-    async (dmAnswers: DMAnswers, selection: OutputSelection, resume?: ContinueResume) => {
+    async (
+      dmAnswers: DMAnswers,
+      selection: OutputSelection,
+      resume?: ContinueResume,
+      funnyMoments: string | undefined = state.funnyMoments,
+    ) => {
       if (!state.groundedTranscript) {
         toast.error('No grounded transcript yet.')
         return
@@ -557,6 +581,7 @@ export function RefinementTool() {
             safetyMultiplier: () => safetyMultiplierRef.current,
             thinkingOn: runSettings.perPhaseThinking.phase4,
             reassembleQuotes: runSettings.reassembleQuotes,
+            funnyMoments,
           })
           actions.completePhase4(extras)
         }
@@ -611,6 +636,7 @@ export function RefinementTool() {
       sessionNumber,
       setPersistedSelection,
       state.dmQuestions,
+      state.funnyMoments,
       state.groundedTranscript,
     ],
   )
@@ -623,7 +649,7 @@ export function RefinementTool() {
       const ctrl = new AbortController()
       abortRef.current = ctrl
       try {
-        const questions = await runPhase2({
+        const audit = await runPhase2({
           kb,
           rawTranscript: state.rawTranscript,
           groundedTranscript: state.groundedTranscript,
@@ -631,8 +657,8 @@ export function RefinementTool() {
           ...sessionPhaseArgs(session, 'phase2'),
           safetyMultiplier: () => safetyMultiplierRef.current,
         })
-        actions.completePhase2(questions)
-        toast.success(`Phase 2 complete — ${questions.length} clarifications surfaced.`)
+        actions.completePhase2(audit)
+        toast.success(`Phase 2 complete — ${audit.questions.length} clarifications surfaced.`)
       } catch (err) {
         handlePipelineError(err)
       } finally {
@@ -868,7 +894,7 @@ export function RefinementTool() {
           }
           actions.completePhase1(grounded)
           if (action.afterPhases.includes(2)) {
-            const questions = await runPhase2({
+            const audit = await runPhase2({
               kb,
               rawTranscript,
               groundedTranscript: grounded,
@@ -876,8 +902,8 @@ export function RefinementTool() {
               ...sessionPhaseArgs(session, 'phase2'),
               safetyMultiplier: () => safetyMultiplierRef.current,
             })
-            actions.completePhase2(questions)
-            toast.success(`Phase 2 complete — ${questions.length} clarifications surfaced.`)
+            actions.completePhase2(audit)
+            toast.success(`Phase 2 complete — ${audit.questions.length} clarifications surfaced.`)
           }
         }
         // Phase 3 resume: continue chronicle, then chain Phase 5 (polish,
@@ -927,6 +953,7 @@ export function RefinementTool() {
               safetyMultiplier: () => safetyMultiplierRef.current,
               thinkingOn: runSettings.perPhaseThinking.phase4,
               reassembleQuotes: runSettings.reassembleQuotes,
+              funnyMoments: checkpoint.refinementState.funnyMoments,
             })
             actions.completePhase4(extras)
           }
@@ -978,6 +1005,7 @@ export function RefinementTool() {
             safetyMultiplier: () => safetyMultiplierRef.current,
             thinkingOn: runSettings.perPhaseThinking.phase4,
             reassembleQuotes: runSettings.reassembleQuotes,
+            funnyMoments: checkpoint.refinementState.funnyMoments,
           })
           actions.completePhase4(extras)
           if (action.afterPhases.includes(6) && savedChronicle.trim()) {
@@ -1347,6 +1375,7 @@ export function RefinementTool() {
           refusals={state.refusals}
           onRepairRefusal={handleRepairRefusal}
         />
+        <RunSpendCard />
         {rateLimitDialogEl}
       </>
     )
@@ -1395,9 +1424,11 @@ export function RefinementTool() {
       <>
         <OutputPicker
           initial={persistedSelection}
-          onConfirm={(selection) =>
-            void continueWithSelectedOutputs(state.dmAnswers, selection)
-          }
+          onConfirm={(selection, funnyMoments) => {
+            actions.setFunnyMoments(funnyMoments)
+            void continueWithSelectedOutputs(state.dmAnswers, selection, undefined, funnyMoments)
+          }}
+          initialFunnyMoments={state.funnyMoments}
           onBack={() => actions.setStatus('awaiting_dm')}
           estimatedChunks={state.totalChunks || undefined}
           // Best-available chronicle-length proxy at picker time: the
@@ -1479,6 +1510,7 @@ export function RefinementTool() {
           session={sess}
           railLive={railLive}
         />
+        <RunSpendCard />
         {rateLimitDialogEl}
       </>
     )
@@ -1591,13 +1623,27 @@ export function RefinementTool() {
       routing[id] = { provider: ph.cloudProvider, tier: ph.geminiTier, model: ph.model }
     }
     if (Object.keys(routing).length === 0) return null
-    return estimateRunCost({
+    const est = estimateRunCost({
       routing,
       transcriptChars: state.rawTranscript.length,
       kbChars,
       liveRates,
     })
+    // Scale by how far the estimator has been off on this install's own
+    // finished runs, once there are enough of them to trust.
+    const cal = estimateCalibration()
+    return {
+      ...est,
+      totalDollars: cal ? est.totalDollars * cal.factor : est.totalDollars,
+      calibratedFrom: cal?.runs ?? 0,
+      rawDollars: est.totalDollars,
+    }
   })()
+  // The RAW estimate is what a run records: calibrating against an already
+  // calibrated figure would pull the factor back towards 1 on every run.
+  runEstimateUsdRef.current = runEstimate
+    ? { raw: runEstimate.rawDollars, shown: runEstimate.totalDollars }
+    : null
 
   return (
     <>
@@ -1668,7 +1714,9 @@ export function RefinementTool() {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <p className="text-xs text-muted-foreground">
                 {runEstimate
-                  ? 'Estimated for this transcript and routing — actual cost varies ~10–20%.'
+                  ? runEstimate.calibratedFrom > 0
+                    ? `Estimated for this transcript and routing, adjusted to what your last ${runEstimate.calibratedFrom} runs really cost. Claude Code and Codex stages are included in your subscription.`
+                    : 'Estimated for this transcript and routing. Claude Code and Codex stages are included in your subscription. After a few runs the estimate adjusts to what yours really cost.'
                   : 'Load a transcript to see the estimated cost.'}
               </p>
               <Button
@@ -1687,6 +1735,8 @@ export function RefinementTool() {
               </Button>
             </div>
           </section>
+
+          <RunSpendCard />
 
           <details className="rounded-md border border-border/70 bg-card/30 p-3">
             <summary className="cursor-pointer text-sm font-medium">

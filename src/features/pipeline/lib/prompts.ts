@@ -1,4 +1,4 @@
-import type { DMAnswers, DMQuestion } from '@/features/pipeline/lib/types'
+import { EXTRAS_CATEGORIES, type DMAnswers, type DMQuestion, type ExtrasCategory } from '@/features/pipeline/lib/types'
 import { renderPersonaPrompt } from '@/features/personas'
 
 // ===== LOCAL-LLM PROMPT VARIANTS =====
@@ -130,15 +130,91 @@ Test before each line: stepping OUT of the world → narrate; INTO a character �
 Plain narrative prose. No headers. No markdown fences. No quotation of these rules. No reasoning blocks. Just the story.`
 }
 
+/**
+ * The scope paragraph for an extras run that asks for only some categories
+ * (a Reforge redoing just the quotes). Empty when every category is wanted, so
+ * the ordinary prompt stays byte-identical. The JSON shape is unchanged: the
+ * categories not asked for come back as empty arrays, which keeps one parser
+ * and one resume format for every run.
+ */
+function extrasScopeNote(categories: readonly ExtrasCategory[] | undefined): string {
+  if (!categories || EXTRAS_CATEGORIES.every((c) => categories.includes(c))) return ''
+  const wanted = EXTRAS_CATEGORIES.filter((c) => categories.includes(c))
+  const skipped = EXTRAS_CATEGORIES.filter((c) => !categories.includes(c))
+  const list = (cs: ExtrasCategory[]) => cs.map((c) => `"${c}"`).join(' and ')
+  const one = skipped.length === 1
+  return `# THIS RUN'S SCOPE
+Fill ONLY ${list(wanted)} this time. The other ${one ? 'list is' : 'lists are'} already done and will be kept as ${one ? 'it is' : 'they are'}: return ${list(skipped)} as ${one ? 'an empty array' : 'empty arrays'}. Spend all of your attention on ${list(wanted)}.
+
+`
+}
+
+/** Phase 4's view beyond the chunk: read-only neighbouring lines and the
+ *  table-reaction hints (see extrasContext.ts). All optional; absent fields
+ *  leave the prompt as it was before they existed. */
+export type ExtrasSurroundings = {
+  contextBefore?: string
+  contextAfter?: string
+  /** Pre-formatted bullet list from formatReactionHints. */
+  reactionHints?: string
+  /** The user's own rough notes on moments they found funny (free text,
+   *  their words, not quotes). Steers the pick; never replaces it. */
+  funnyMoments?: string
+}
+
+/** The user's "moments I found funny" notes, for either extras prompt. */
+function funnyMomentsBlock(notes: string | undefined): string {
+  const text = notes?.trim()
+  if (!text) return ''
+  return `
+
+# MOMENTS SOMEONE AT THE TABLE FOUND FUNNY (their own rough notes)
+${text}
+
+These are someone's memories of the session, in their own words: rough
+descriptions, not quotes, and they may be vague or slightly wrong. For each
+one, look for the matching moment in THIS chunk. If it is here, capture it:
+find its edges as described below, quote the actual lines verbatim from the
+source (never the note's wording), and include it even if you would not have
+picked it yourself. Humour is personal, and this person thought it was worth
+keeping. If a note matches nothing in this chunk, ignore it here; another
+chunk probably holds it. These notes are additions to your own judgement,
+not a limit on it: still pick everything else that deserves it.`
+}
+
+function extrasContextBlock(heading: string, text: string | undefined): string {
+  return text ? `# ${heading}\n${text}\n\n` : ''
+}
+
 export function phase4ExtrasLocal(args: {
   groundedChunk: string
   dmAnswers: DMAnswers
   kbConcat: string
   index: number
   total: number
-}): string {
+  /** Which lists to fill. Absent = all three. */
+  categories?: readonly ExtrasCategory[]
+} & ExtrasSurroundings): string {
   const { groundedChunk, dmAnswers, kbConcat, index, total } = args
   const answersBlock = Object.values(dmAnswers).filter(Boolean).join('\n')
+  const hasMargins = Boolean(args.contextBefore || args.contextAfter)
+  const marginRule = hasMargins
+    ? `\nThe CONTEXT sections are the lines just before and after this chunk. Use
+them to finish an exchange that starts or ends outside the chunk, but only
+report moments that happen at least partly inside the chunk.\n`
+    : ''
+  const reactions = args.reactionHints
+    ? `\n# WHERE THE TABLE LAUGHED (found automatically — hints, not answers)
+Laughter comes right AFTER the joke. Check the lines just before each point
+below, often a whole back-and-forth. Include the ones that hold up; skip
+out-of-character chatter.${
+        args.reactionHints.includes('got loud')
+          ? ` "Got loud" means a line marked [loud]: that person
+was much louder than usual. Never copy [loud] into a quote.`
+          : ''
+      }
+${args.reactionHints}\n`
+    : ''
 
   return `Pick OUTSTANDING in-character moments from a D&D transcript chunk. Be ruthlessly selective. Empty arrays are the expected default for most chunks.
 
@@ -149,9 +225,9 @@ Use it to attribute moments correctly and spell names right. Quotes stay verbati
 # DM CLARIFICATIONS
 ${answersBlock || '(none)'}
 
-# TRANSCRIPT CHUNK ${index + 1}/${total}
+${extrasContextBlock('CONTEXT BEFORE (read-only, end of the previous chunk)', args.contextBefore)}# TRANSCRIPT CHUNK ${index + 1}/${total}
 ${groundedChunk}
-
+${args.contextAfter ? `\n# CONTEXT AFTER (read-only, start of the next chunk)\n${args.contextAfter}\n` : ''}${marginRule}${reactions}${funnyMomentsBlock(args.funnyMoments) ? `${funnyMomentsBlock(args.funnyMoments).replace(/^\n/, '')}\n` : ''}
 # QUALITY BAR — apply this honestly
 A reader of the final chronicle must genuinely react to each item you include:
 
@@ -168,8 +244,12 @@ to an absurd claim. When the funny part is the reply chain rather than any one
 line, capture the whole run as an "exchange" instead of lifting one line out
 of it. Individually those lines often look ordinary; assembled they land.
 
-Exchange rules: 2-8 turns, source order, verbatim, at least 2 different
-speakers. Start at the setup, stop at the payoff. Don't also list a line
+Exchange rules: 2-12 turns, source order, verbatim, at least 2 different
+speakers. Find the edges first: the line that catches your eye is usually the
+payoff, not the start. Read BACK to where that conversation began (the
+question, plan or description it answers) and FORWARD through the laughs,
+comebacks and callbacks until the talk moves on. Include all of it, and leave
+out lines from other conversations in between. Don't also list a line
 separately if it's already inside an exchange.
 
 # HARD SKIPS
@@ -177,7 +257,7 @@ separately if it's already inside an exchange.
 - Generic combat narration.
 - Filler dialogue ("um", repeats, asking for repeats).
 
-# OUTPUT FORMAT
+${extrasScopeNote(args.categories)}# OUTPUT FORMAT
 JSON only. No markdown. No reasoning blocks. No commentary.
 {
   "jests": ["<short description, 1-3 sentences — empty array if nothing qualifies>"],
@@ -362,6 +442,14 @@ export function phase1Ground(args: {
  * primitives (Claude's `cache_control`, OpenAI's automatic prefix caching,
  * Gemini's `cachedContent`). `userPrompt` is the per-chunk text.
  */
+/** Added to a grounding chunk's per-chunk hints only when the chunk carries
+ *  a loudness marker, so every other prompt (and the cacheable prefix) is
+ *  unchanged. */
+export const LOUD_MARKER_GROUNDING_NOTE = `# LOUDNESS MARKERS
+Some lines end with ${'`'}[loud]${'`'}: the speaker was much louder than usual there. Keep
+every ${'`'}[loud]${'`'} exactly where it is, at the end of its line. It is not part of
+the speech; do not correct, translate, move or remove it.`
+
 export function phase1GroundParts(args: {
   chunk: string
   kbConcat: string
@@ -402,7 +490,7 @@ ${kbConcat || '(no Knowledge Base provided)'}
 5. Do NOT add commentary, headers, "[Corrected]" tags, markdown fences, or any meta text.
 6. If the chunk references something not in the Knowledge Base AND not covered by a contextual correction above, leave it untouched rather than guessing.
 ${speakerRule}
-8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Ingrid is not "Ingrid Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.`
+8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Janus is not "Janus Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.`
   const userPrompt = `${hintsSection}# RAW TRANSCRIPT CHUNK ${index + 1} of ${total}
 ${chunk}
 
@@ -448,15 +536,44 @@ Do NOT ask about:
 
 If you can write a faithful chronicle paragraph for this chunk without asking the DM anything, return an empty array.
 
+# FIX OBVIOUS TRANSCRIPTION SLIPS — A VERY LIGHT TOUCH
+The grounded transcript is usually right, and everything after this step reads
+it, so leave it alone unless a line is plainly broken. Read the GROUNDED chunk a
+few lines at a time, three to five consecutive lines in each window, and ask of
+each line: does this follow from what was just said?
+
+Propose a fix ONLY when all of these hold:
+- A line does not make sense where it is (a reply that answers nothing, a name
+  that cannot be who is meant, a word that turns the sentence to nonsense), AND
+- the cause is a misheard word or name, AND
+- the right word is obvious from the surrounding lines, the raw transcript, or
+  the Knowledge Base. Not merely likely: obvious.
+
+Never fix wording that is just awkward, ungrammatical, slangy, crude, rude or
+out of character: that is how people talk at a table. Never rewrite or
+paraphrase a line, merge or split lines, reorder anything, change who is
+speaking, touch a [speaker tag], or add words nobody said. A fix changes at most
+three words. If you are not sure, do not fix it; if it matters to the story,
+ask a question about it instead. Most chunks need zero fixes.
+
 # OUTPUT FORMAT
-Return ONLY a valid JSON array (no markdown fences, no commentary). Each item:
+Return ONLY a valid JSON array (no markdown fences, no commentary). Each item is
+either a question:
 {
   "id": "q-${index + 1}-N",          // N = 1-based index within this chunk
   "question": "<a single concrete question the DM can answer in one or two sentences>",
   "context": "<a short verbatim quote from the transcript that prompted this question>"
 }
+or a fix:
+{
+  "fix": {
+    "original": "<text copied EXACTLY from the GROUNDED chunk: a few words up to one line, enough to be unique, without the speaker tag>",
+    "corrected": "<the same text with only the misheard words corrected>",
+    "reason": "<a few words on why, e.g. 'reply is about the ferry, not the fairy'>"
+  }
+}
 
-If no question genuinely meets the criteria above, return [].`
+If nothing genuinely meets the criteria above, return [].`
 }
 
 export function phase3Chronicle(args: {
@@ -579,9 +696,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
+   character name ("Janus, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
+   default ("Janus's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -597,14 +714,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Eamon said, "I swing my axe."
+   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Emeka said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -653,7 +770,10 @@ export function phase4Extras(args: {
    *  are already finished prose with real sentence boundaries, so there is
    *  nothing to reassemble and relaxing the rule would only invite drift. */
   reassemble?: boolean
-}): string {
+  /** Which lists to fill. Absent = all three (every run but a Reforge that
+   *  redoes only some of them). */
+  categories?: readonly ExtrasCategory[]
+} & ExtrasSurroundings): string {
   const { groundedChunk, dmAnswers, kbConcat, index, total, sourceKind = 'transcript' } = args
   const answersBlock = Object.values(dmAnswers).filter(Boolean).join('\n')
   const reassemble = args.reassemble === true && sourceKind !== 'chronicle'
@@ -683,7 +803,7 @@ export function phase4Extras(args: {
     sourceKind === 'chronicle'
       ? `# SOURCE — NARRATIVE CHRONICLE PROSE ${index + 1}/${total}
 This is finished third-person prose, NOT a raw transcript. Spoken lines appear
-inline as attributed quoted speech (e.g. Eamon said, "We march."). Pull the
+inline as attributed quoted speech (e.g. Emeka said, "We march."). Pull the
 verbatim quoted lines for "quotes", and read the surrounding narration for the
 funny / dark beats. (Quotes here are necessarily limited to what the prose
 preserves — that's expected.)
@@ -698,6 +818,50 @@ ${groundedChunk}`
       : `# TRANSCRIPT CHUNK ${index + 1}/${total} (grounded against Knowledge Base)
 ${groundedChunk}`
 
+  const sourceNoun = sourceKind === 'chronicle' ? 'prose' : 'lines'
+  const contextBefore = args.contextBefore
+    ? `# CONTEXT BEFORE — READ-ONLY (the ${sourceNoun} just before this chunk)
+${args.contextBefore}
+
+`
+    : ''
+  const contextAfter = args.contextAfter
+    ? `
+
+# CONTEXT AFTER — READ-ONLY (the ${sourceNoun} just after this chunk)
+${args.contextAfter}`
+    : ''
+  const marginRule =
+    args.contextBefore || args.contextAfter
+      ? `
+
+The CONTEXT sections are there so a conversation cut off by the chunk boundary
+can be captured whole. When a moment in this chunk starts before it or carries
+on after it, take the missing turns from the context. Do NOT report a moment
+that lies entirely inside a context section: the neighbouring chunk reports
+that one.`
+      : ''
+  const reactionBlock = args.reactionHints
+    ? `
+
+# WHERE THE TABLE LAUGHED (found automatically — hints, not answers)
+The source shows people laughing at the points below. Laughter comes right
+AFTER the moment that earned it, so look at what was said just before each
+point, and remember the joke is often a whole back-and-forth that built up to
+it, not only the last line. Most of these deserve an entry; skip any that is
+out-of-character table chatter or would not land for a reader. Moments with no
+recorded laughter still count — this list is evidence, not a limit.${
+        args.reactionHints.includes('got loud')
+          ? `
+"Got loud" means that person's line was marked [loud]: measured from their own
+audio, they were much louder there than they normally talk in this session.
+Several people reacting at once, or laughter together with a loud line, is the
+strongest sign. Never copy [loud] into a quote or description.`
+          : ''
+      }
+${args.reactionHints}`
+    : ''
+
   return `You are extracting standout moments from one chunk of a D&D session.
 
 # KNOWLEDGE BASE (canonical lore — names, places, deities, NPCs, items)
@@ -708,7 +872,7 @@ correctly. It does NOT license editing a quote: quoted speech stays verbatim.
 # DM CLARIFICATIONS
 ${answersBlock || '(none)'}
 
-${sourceHeader}
+${contextBefore}${sourceHeader}${contextAfter}${marginRule}${reactionBlock}${funnyMomentsBlock(args.funnyMoments)}
 
 # PRESERVE THE TABLE'S VOICE
 - Mature themes (profanity, violence, dark humour, slurs in character) are EXPECTED and must be preserved verbatim in every category below.
@@ -773,7 +937,7 @@ it, you have applied this rule wrongly.
 # YOUR JOB
 Extract three categories from THIS CHUNK ONLY:
 
-- "jests": short descriptions of funny moments, table jokes, or character one-liners that landed. Keep the joke's actual language in the description if it was crude on purpose.
+- "jests": short descriptions of funny moments, table jokes, or character one-liners that landed. Keep the joke's actual language in the description if it was crude on purpose. Describe the setup as well as the punchline, so the entry makes sense to someone who was not there.
 - "gore": short descriptions of visceral combat beats, dark moments, brutal kills, or body horror — preserve the harshness, do not sanitize.
 - "quotes": verbatim standout dialogue, each entry tagged with a "kind":
     - "funny": genuinely witty or comedic on purpose
@@ -806,10 +970,25 @@ own and discard it; step back and ask whether the surrounding turns make it
 sing. If they do, capture the whole run as one exchange rather than lifting a
 single line out of it or dropping the moment entirely.
 
+FIND THE EDGES BEFORE YOU WRITE AN EXCHANGE DOWN. The line that catches your
+eye is usually the payoff, and the setup that makes it funny is often three to
+six turns earlier. So, for every moment:
+1. Read BACK from the line to the turn where this thread of conversation began:
+   the question, claim, plan, insult or DM description that the payoff is
+   answering. Start the exchange there.
+2. Read FORWARD past the line through the reactions, comebacks, escalations
+   and callbacks that belong to the same bit. Stop when the conversation moves
+   on to something else, not at the first laugh.
+3. Cut what sits between those edges but belongs to a different conversation
+   (crosstalk, rules questions, someone ordering food).
+A reader who sees only your exchange should be able to follow the whole bit
+without the transcript. If they could not, you started too late or stopped too
+early.
+
 Rules for exchanges:
-- 2 to 8 turns, in the order they occur. Start at the turn that sets it up and
-  stop at the payoff. Do not pad with lead-in small talk or with dialogue that
-  continues after the moment has landed.
+- 2 to 12 turns, in the order they occur, from the start you found to the end
+  you found. Do not pad with small talk from before the bit began or with
+  chatter after it is over.
 - Two or more distinct speakers. If one speaker is doing all the talking, it is
   not an exchange — use the single-line shape.
 ${verbatimRule}
@@ -817,15 +996,15 @@ ${verbatimRule}
   interruption itself is the joke.
 - Optional "context": ONE short sentence of setup, and ONLY when the exchange
   genuinely does not work without it — typically an unstated fact about a
-  character that the payoff depends on. Most exchanges need none. It is setup,
-  never an explanation of the joke.
+  character that the payoff depends on, or a beat of narration or action the
+  turns refer to. It is setup, never an explanation of the joke.
 - Do NOT also emit a single-line entry for a line that already sits inside an
   exchange. Each line gets one home.
 
 Selectivity is unchanged: an exchange must clear the same bar as any other
 entry. Capturing more of a moment is not licence to capture more moments.
 
-# OUTPUT FORMAT
+${extrasScopeNote(args.categories)}# OUTPUT FORMAT
 Return ONLY a valid JSON object (no markdown fences, no commentary). The
 "quotes" array mixes both entry shapes freely:
 {
@@ -845,6 +1024,70 @@ Return ONLY a valid JSON object (no markdown fences, no commentary). The
 }
 
 Empty arrays are fine if a category has nothing standout in this chunk.`
+}
+
+// ===== PHASE 4 CURATION =====
+// One call after every Phase 4 chunk is in, over the whole set of extras.
+// It answers with ids only (see extrasCuration.ts), so it can drop an entry
+// but never rewrite one.
+
+const CURATION_OUTPUT = `# OUTPUT FORMAT
+Return ONLY a JSON object, no markdown fences, no commentary:
+{"keep": ["<id>", "<id>", ...]}
+List the id of every entry to keep, from any of the three lists.`
+
+export function phase4CurateExtras(args: { entries: string; funnyMoments?: string }): string {
+  const notes = args.funnyMoments?.trim()
+  return `You are the final editor of a D&D session's highlight lists. Each entry
+below was picked from one slice of the session on its own, so the set as a
+whole has duplicates and uneven quality. Decide which entries to KEEP.
+
+# THE ENTRIES
+Q = quote (verbatim line or exchange), J = jest (description of a funny
+moment), G = gore (description of a dark or visceral moment).
+${args.entries}
+${
+  notes
+    ? `
+# MOMENTS SOMEONE AT THE TABLE FOUND FUNNY (their own rough notes)
+${notes}
+Keep every entry that matches one of these notes, whatever you think of it:
+humour is personal, and this person asked for it.
+`
+    : ''
+}
+# HOW TO DECIDE
+1. Duplicates: when two entries are the same moment, keep one.
+   - Two quotes of the same moment: keep the one that captures more of it
+     (the full exchange over a single line from it).
+   - A jest or gore entry describing the same moment as a quote: keep the
+     quote, unless the description adds something the quote cannot (an action
+     or a beat of narration that is the actual joke). Then keep both.
+   - A jest and a gore entry for the same moment: keep whichever fits better.
+2. Quality: drop an entry a reader would not react to: generic banter, a
+   line that only makes sense to someone who was there and has no context,
+   out-of-character table chatter about rules, dice or snacks, or a
+   description that just says something happened.
+3. Keep what is genuinely good. Do not trim for the sake of it: if most
+   entries are strong, keep most of them. Dark, crude and edgy entries are the
+   table's real voice; never drop one for being heavy.
+
+${CURATION_OUTPUT}`
+}
+
+export function phase4CurateExtrasLocal(args: { entries: string; funnyMoments?: string }): string {
+  const notes = args.funnyMoments?.trim()
+  return `Pick which highlight entries from a D&D session to KEEP. Q = quote, J = jest, G = gore.
+
+# ENTRIES
+${args.entries}
+${notes ? `\n# MOMENTS THE TABLE FOUND FUNNY (keep every entry matching these)\n${notes}\n` : ''}
+# RULES
+- Same moment twice: keep one. Prefer the quote with more of the exchange. Drop a jest that only retells a kept quote.
+- Drop generic banter and out-of-character chatter (rules, dice, snacks).
+- Keep everything genuinely good. If most are good, keep most.
+
+${CURATION_OUTPUT}`
 }
 
 // ===== PHASE 6: CONDENSE =====

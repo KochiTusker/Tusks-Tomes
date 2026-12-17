@@ -5,7 +5,7 @@
 // clicking that header by accident: is my run still there, and can I tell?
 
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ReforgePanel } from './ReforgePanel'
 import { saveChronicle } from '@/features/library/lib/chronicleLibrary'
 import type { ReforgeResult } from '@/features/reforge/lib/reforge'
@@ -214,5 +214,35 @@ describe('ReforgePanel — a kept phase survives the run that skipped it', () =>
     }
     expect(saved.condensed?.narrative).toBe('newly condensed')
     expect(saved.extras?.jests).toEqual(RECORD.extras.jests)
+  })
+})
+
+describe('ReforgePanel — redoing only the quotes', () => {
+  beforeEach(() => vi.clearAllMocks())
+  afterEach(() => cleanup())
+
+  it('sends the chosen lists and the saved extras to keep the rest from', async () => {
+    render(<ReforgePanel />)
+    fireEvent.click(screen.getByText('Reforge a Chronicle'))
+    const select = (await screen.findByRole('combobox', {}, WAIT)) as HTMLSelectElement
+    fireEvent.change(select, { target: { value: 'chron-1' } })
+    const group = await screen.findByRole('group', { name: 'Extras to redo' }, WAIT)
+    fireEvent.click(within(group).getByLabelText('jests'))
+    fireEvent.click(within(group).getByLabelText('gore'))
+    expect(screen.getByText(/keeping the existing jests and gore/)).toBeTruthy()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Choose model & reforge/i }, WAIT))
+    fireEvent.click(await screen.findByText('confirm-model', {}, WAIT))
+    await waitFor(() => expect(runReforge).toHaveBeenCalled(), WAIT)
+
+    const [input, config] = runReforge.mock.calls[0] as [{ priorExtras?: unknown }, { extrasCategories?: string[] }]
+    expect(config.extrasCategories).toEqual(['quotes'])
+    expect(input.priorExtras).toEqual(RECORD.extras)
+  })
+
+  it('all three ticked sends no selector, exactly as before', async () => {
+    await startRun()
+    const [, config] = runReforge.mock.calls[0] as [unknown, { extrasCategories?: string[] }]
+    expect(config.extrasCategories).toBeUndefined()
   })
 })

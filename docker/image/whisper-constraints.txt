@@ -1,0 +1,46 @@
+# Pins for the Whisper environment in the image, applied through
+# PIP_CONSTRAINT while the Dockerfile installs it. They are the versions the
+# image was tested with, so two builds of one Dockerfile install the same
+# engine. PyTorch is not among them: faster-whisper does not use it.
+#
+# The two nvidia lines are cuBLAS and cuDNN, installed on amd64 only. They
+# are what lets the engine use an NVIDIA card, at the versions transcription
+# on a card was proven with. Move them together with ctranslate2, never alone.
+#
+# Every package the environment holds is pinned, the ones faster-whisper
+# brings in too (the second list, taken from tusks-tomes:pr32, the image
+# proven on 2026-12-15), so two builds of this Dockerfile install the same
+# bytes on any computer. The container suite's A2 fails when a package
+# arrives that is not named here.
+#
+# To move to newer versions: build, test transcription on a card and on the
+# processor, then update these lines from the new image's
+# /tomes/whisper-packages.txt.
+pip==26.3
+ctranslate2==4.7.2
+faster-whisper==1.2.1
+av==18.1.1
+onnxruntime==1.32.0
+tokenizers==0.23.3
+huggingface_hub==2.4.0
+numpy==2.4.6
+nvidia-cublas-cu12==12.4.5.8
+nvidia-cudnn-cu12==9.1.0.70
+#
+# What the packages above bring in, at the versions in tusks-tomes:pr32.
+anyio==4.16.0
+click==8.5.1
+filelock==4.6.1
+flatbuffers==26.12.11
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.2
+httpcore2==2.18.1
+httpx2==2.18.1
+idna==3.22
+packaging==26.4
+protobuf==7.37.0
+PyYAML==6.0.5
+tqdm==4.70.2
+truststore==0.10.5
+typing_extensions==4.16.0

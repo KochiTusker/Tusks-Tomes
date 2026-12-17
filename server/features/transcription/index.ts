@@ -5,6 +5,7 @@
 // listed, with its reason, in engineering/tests/boundaries.allowlist.json.
 export { sessionsRouter } from './routes/sessions.js'
 export { transcribeRouter } from './routes/transcribe.js'
+export { transcriptionEngineRouter } from './routes/transcriptionEngine.js'
 export { uploadGate, uploadRouter } from './routes/upload.js'
 export { whisperRouter } from './routes/whisper.js'
 export { registerWhisperCppRoutes } from './routes/whisperCpp.js'

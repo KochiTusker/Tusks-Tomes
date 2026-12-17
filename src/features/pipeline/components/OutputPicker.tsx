@@ -14,6 +14,7 @@ import { Button } from '@/platform/ui/button'
 import { BookOpen, FileText, Play, Sparkles } from 'lucide-react'
 import type { OutputSelection } from '@/features/pipeline/lib/types'
 import { CondenseSlider } from './CondenseSlider'
+import { FunnyMomentsField } from './FunnyMomentsField'
 
 type Props = {
   /** Initial selection — typically the value persisted in localStorage
@@ -21,7 +22,10 @@ type Props = {
   initial: OutputSelection
   /** Fired when the user clicks "Run with selection". The caller is
    *  responsible for persisting + dispatching the pipeline. */
-  onConfirm: (selection: OutputSelection) => void
+  onConfirm: (selection: OutputSelection, funnyMoments: string) => void
+  /** The run's "moments I found funny" notes so far (per run, unlike the
+   *  selection, which persists across runs). */
+  initialFunnyMoments?: string
   /** Fired when the user clicks "Back" so they can change DM answers. */
   onBack?: () => void
   /** Approximate chunk count from the grounded transcript so we can show
@@ -34,11 +38,19 @@ type Props = {
   chronicleWordCountEstimate?: number
 }
 
-export function OutputPicker({ initial, onConfirm, onBack, estimatedChunks, chronicleWordCountEstimate }: Props) {
+export function OutputPicker({
+  initial,
+  onConfirm,
+  onBack,
+  estimatedChunks,
+  chronicleWordCountEstimate,
+  initialFunnyMoments = '',
+}: Props) {
   const [chronicle, setChronicle] = useState(initial.chronicle)
   const [extras, setExtras] = useState(initial.extras)
   const [condensed, setCondensed] = useState(initial.condensed)
   const [condensePercentage, setCondensePercentage] = useState(initial.condensePercentage)
+  const [funnyMoments, setFunnyMoments] = useState(initialFunnyMoments)
 
   const noneSelected = !chronicle && !extras && !condensed
 
@@ -58,7 +70,7 @@ export function OutputPicker({ initial, onConfirm, onBack, estimatedChunks, chro
 
   function onRun() {
     if (noneSelected) return
-    onConfirm({ chronicle, extras, condensed, condensePercentage })
+    onConfirm({ chronicle, extras, condensed, condensePercentage }, funnyMoments)
   }
 
   // Phase plan preview — describes exactly which phases will fire so the
@@ -124,6 +136,7 @@ export function OutputPicker({ initial, onConfirm, onBack, estimatedChunks, chro
             </span>
           </span>
         </label>
+        {extras && <FunnyMomentsField value={funnyMoments} onChange={setFunnyMoments} />}
 
         <label className="flex cursor-pointer items-start gap-3 rounded border p-3 hover:bg-muted/40">
           <input

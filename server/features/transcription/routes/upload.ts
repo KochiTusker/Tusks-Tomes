@@ -30,6 +30,8 @@ import {
   markSessionFinalized,
 } from '../services/upload/extractMultitrack.js'
 import { readManifest } from '../services/sessions/sessionManifest.js'
+import { measureSessionSpeech } from '../services/sessions/speechMeasure.js'
+import { cloudRunsFromThisComputerOnly } from './transcriptionEngine.js'
 import {
   failLiveSession,
   forgetLiveSession,
@@ -218,7 +220,23 @@ export function uploadRouter(): Router {
     }
   })
 
-  router.post('/:id/transcribe-multitrack', async (req, res) => {
+  // How much of the session is speech, measured here on this computer, so
+  // the cloud engine's cost can be shown per model before anything is sent.
+  // A few seconds per hour of track audio; cached after the first ask.
+  router.get('/:id/speech-measure', async (req, res) => {
+    if (rejectInvalidId(req.params.id, res)) return
+    try {
+      const measure = await measureSessionSpeech(req.params.id)
+      if (!measure) return res.status(404).json({ error: 'No audio to measure for this session.' })
+      res.json(measure)
+    } catch (err) {
+      // The detail (it names the audio file's path) stays in the log.
+      console.error('[api/speech-measure] failed:', err)
+      res.status(500).json({ error: 'Could not measure the speech in this session. See the server log.' })
+    }
+  })
+
+  router.post('/:id/transcribe-multitrack', cloudRunsFromThisComputerOnly(), async (req, res) => {
     if (rejectInvalidId(req.params.id, res)) return
     const sessionId = req.params.id
     const manifest = await readManifest(sessionId)

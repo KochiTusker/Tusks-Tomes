@@ -6,6 +6,30 @@ This page gets you from a fresh `git clone` to a running app, in about five minu
 
 ---
 
+## Two ways to install
+
+Tomes runs the same code either way. **Docker is the recommended route.** The install on your computer stays available as the alternative. Pick one.
+
+**Recommended: Docker.** You install only Docker Desktop (Windows, macOS) or Docker Engine with Compose (Linux). For transcription on a graphics card, you also need an NVIDIA card with a driver that supports CUDA 12.4 or newer, and on Linux the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html); the launcher checks this and falls back to the processor, and Macs always use the processor. You do **not** need to install Node.js, Python, the Whisper engine (faster-whisper), the CUDA libraries (cuDNN, cuBLAS) or ffmpeg. They are inside the image. Claude Code and Codex are not in the image: they download into your own Docker volume when you sign in. The image is about 4.3 GB on disk, and the 3 GB Whisper model downloads on first transcription. Docker is still in testing before its first public release.
+
+**Without Docker.** You install Node.js 22+, Git, and Python 3.10–3.12 if you want audio transcription. The rest of this page covers it.
+
+
+| | **Without Docker** (this page) | **In Docker** (recommended) |
+|---|---|---|
+| What you install | Node.js 22+, Git, and Python 3.10–3.12 if you want audio transcription | Docker Desktop (Windows, macOS) or Docker Engine (Linux); an installer in `docker/install/` checks your PC and sets it up |
+| Start it with | `Start_Tusks_Tomes.bat`, `start.sh` | `docker/Start-Tomes.bat`, `docker/Start Tomes.command`, `docker/tomes.sh start` |
+| Opens at | <http://localhost:5173> | <http://localhost:5180>, already signed in by the launcher |
+| Transcription | Set up from **Settings → Add-ons** | Built in: faster-whisper on an NVIDIA card, or on the processor |
+| Choosing folders | Tomes opens a folder window (Tusk's Lore, your Obsidian vault) | Set in a `.env` file beside the launchers; the Obsidian vault has its own Choose Obsidian Vault launcher |
+| Local models (Ollama, LM Studio) | Found at their usual addresses | The same: Tomes reaches them on your PC at their usual addresses |
+| Updates | The **Update** button in Settings | The Update launcher |
+| Status | The tested route | In testing: it runs on one Windows PC and has not yet been installed by anyone else |
+
+The Docker guide is [`docker/README.md`](https://github.com/KochiTusker/Tusks-Tomes/blob/main/docker/README.md): install, start, sign in to Claude Code or Codex, where your files live, and what to do when something goes wrong. If something repeats, the Support launcher writes one file (versions, graphics card and driver, Docker) to send with your report. The rest of this page is the install without Docker.
+
+---
+
 ## The 60-second path
 
 ```
@@ -19,13 +43,13 @@ Then, depending on your OS:
 |---|---|---|
 | **Windows** | Double-click `setup.bat` | Double-click `Start_Tusks_Tomes.bat` |
 | **macOS / Linux** | `bash setup.sh` | `bash start.sh` |
-| **Power users** | `npm run setup` | `npm run dev` |
+| **Power users** | `npm run setup` | `node scripts/launch/start-app.mjs` (or `npm run dev` while changing the code) |
 
 The setup step installs the app's npm packages (a few hundred MB). One-time only.
 
 Windows is the tested platform. `setup.sh` and `start.sh` are written for macOS and Linux, but nobody has run the app end to end there yet; see [Known issues](../troubleshooting/known-issues.md).
 
-Starting prints the app's numbered start-up steps and then a line that says `READY` with the address. The launchers open <http://localhost:5173> in your browser at that moment; with `npm run dev`, open it yourself. The first start after setup or an update takes 15–30 seconds while the app prepares its files; later starts take a few seconds. Opening the address early shows a dark "starting…" page that names the current step and turns into the app on its own.
+Starting prints `[start]` lines from the launcher, then the app's numbered start-up steps, then a line that says `READY` with the address. The launchers open <http://localhost:5173> in your browser at that moment; with `npm run dev`, open it yourself. The launchers run a prepared (built) copy of the app, which opens about three times sooner than the development server. The first start after setup or an update prepares that copy, which takes up to a minute and prints a line every few seconds while it works; later starts are ready in about a second. If preparing fails, the app starts on the development server instead, which works the same way and opens more slowly. Set `TUSKS_DEV_SERVER=1` to have the launchers always use the development server. Opening the address early shows a dark "starting…" page that names the current step and turns into the app on its own, and while the browser loads the app itself it shows an "opening…" page rather than a blank one.
 
 The first thing the app needs is at least one LLM API key — see the next section.
 
@@ -263,7 +287,7 @@ npm install --no-audit --no-fund          # (Windows PowerShell: cmd /c npm inst
 
 ### Your data is safe across updates
 
-![Three places Tusk's Tomes keeps files. The program folder holds the program code and is replaced by an update, but your Sessions folder and .env file inside it are left alone. Your profile, outside the program folder, holds settings, keys, recordings and saved chronicles, and survives an update. Next to the program folder, Tusks-Lore holds lore notes and .docx exports, and also survives an update.](../assets/diagrams/where-files-live.svg)
+![Three places Tusk's Tomes keeps files. The program folder holds the program code and is replaced by an update, but your Sessions folder and .env file inside it are left alone. Your profile, outside the program folder, holds settings, keys, recordings and saved chronicles, and survives an update. Your lore folder, any folder you pick, holds lore notes and .docx exports, and also survives an update.](../assets/diagrams/where-files-live.svg)
 
 An update replaces only the program's tracked code. Inside the program folder, git ignores these, so an update leaves them alone:
 
@@ -333,7 +357,7 @@ The acknowledgement notice itself includes the same manual-cleanup reference, so
 
 - `chronicle-library/`: delete it by hand if you want it gone.
 - The Hugging Face cache of Whisper weights.
-- `Tusks-Lore/` and any `TUSKS_SESSIONS_DIR` folder.
+- Your lore folder (the one you picked, or an older `Tusks-Lore/`), anything that holds it or lies inside it, and any `TUSKS_SESSIONS_DIR` folder.
 - Programs you installed, such as Node, Python and Ollama. They are listed at the end for you to decide.
 
 Also:
@@ -359,6 +383,7 @@ If you're hacking on the code rather than just running it:
 
 ```sh
 npm run dev          # Express + Vite middleware on http://localhost:5173 (HMR)
+                     # (the launchers use a build instead; TUSKS_DEV_SERVER=1 makes them use this)
 npm run typecheck    # tsc --noEmit for both client (tsconfig.json) and server (tsconfig.server.json)
 npm run build        # vite build + tsc -p tsconfig.server.json → dist/ + dist-server/
 npm run start        # Production mode: NODE_ENV=production node dist-server/server/index.js

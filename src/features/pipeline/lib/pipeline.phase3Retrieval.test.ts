@@ -65,6 +65,7 @@ vi.mock('../../corrections/lib/glossary', () => ({
 
 vi.mock('../../lore/lib/aliasIndexClient', () => ({
   getAliasIndex: vi.fn(async () => null),
+  getRetrievalProfile: vi.fn(async () => null),
 }))
 
 // The model catalogue the context window is read from. Empty by default, so

@@ -61,6 +61,7 @@ vi.mock('../../corrections/lib/glossary', () => ({
 
 vi.mock('../../lore/lib/aliasIndexClient', () => ({
   getAliasIndex: vi.fn(async () => null),
+  getRetrievalProfile: vi.fn(async () => null),
 }))
 
 import { runReforge, type ReforgeConfig, type ReforgeInput } from './reforge'

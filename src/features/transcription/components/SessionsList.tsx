@@ -15,7 +15,7 @@ import { Button } from '@/platform/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/platform/ui/card'
 import {
   deleteSession,
-  downloadSbv,
+  sbvForChronicle,
   getTranscribeStatus,
   listSessions,
   sbvDownloadUrl,
@@ -206,7 +206,7 @@ export function SessionsList({ onSendToRefinement }: SessionsListProps) {
 
   async function onSendToRefinementClick(manifest: SessionManifest) {
     try {
-      const sbv = await downloadSbv(manifest.sessionId)
+      const sbv = await sbvForChronicle(manifest.sessionId)
       onSendToRefinement?.(sbv, `session-${manifest.sessionId.slice(0, 8)}.sbv`)
       toast.success('SBV loaded into Refinement.')
     } catch (err) {

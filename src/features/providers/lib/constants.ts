@@ -72,6 +72,13 @@ export const LS_OUTPUT_SELECTION = 'output_selection'
  *  switch, and because the Reforge picker lives on a different tab entirely. */
 export const LS_SHOW_ALL_MODELS = 'show_all_models'
 
+/** What the current and recent runs actually spent, call by call, and the
+ *  estimate each started from (spendMeter.ts). Persisted so the summary
+ *  survives a reload mid-run and so later estimates can be calibrated
+ *  against real spend on this install. Holds token counts and dollars only,
+ *  never prompt text. */
+export const LS_RUN_SPEND = 'run_spend'
+
 /** The multitrack upload in progress: which session on disk the Upload
  *  panel is building, which parts are already committed, and whether
  *  transcription has started. The server keeps running whichever of those

@@ -173,6 +173,15 @@ export function usePipelineEventCallbacks({
                 `(grounded text was identical to raw — no clarifications to ask).`,
             )
             break
+          case 'audit_fixes':
+            if (e.applied > 0) {
+              toast.info(
+                `Phase 2 fixed ${e.applied} misheard word${e.applied === 1 ? '' : 's'} or name${e.applied === 1 ? '' : 's'} ` +
+                  `in the transcript.` +
+                  (e.rejected > 0 ? ` ${e.rejected} other suggestion${e.rejected === 1 ? ' was' : 's were'} left alone as not clear-cut.` : ''),
+              )
+            }
+            break
           case 'speaker_dropout':
             // Phase 1's speaker-detach optimisation lost > 15% of markers.
             // Surface so the user can opt out of detach on the next run if

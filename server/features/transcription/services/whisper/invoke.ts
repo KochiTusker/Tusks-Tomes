@@ -8,6 +8,10 @@
 //     See invokeCpp.ts. There is no switch to flip and no marker file: a
 //     bridge that is set up and working is a bridge the user wants used.
 //
+//   - OpenRouter's Whisper large-v3 — only when the user has chosen it in
+//     Settings → Transcription. It never turns itself on, because it sends
+//     audio off the computer and costs money. See invokeOpenRouter.ts.
+//
 //   - faster-whisper otherwise, through a persistent Python worker per device
 //     (worker.ts). One process handles every utterance for the server's
 //     lifetime: the model loads once, and there is no per-utterance CUDA +
@@ -16,12 +20,22 @@
 //     that reloads a 3 GB model for every utterance it catches is slower than
 //     the failure it is covering for.
 //
-// Either path returns the same TranscribeResult, so callers need not care
+// Any engine may read the track whole or in pieces cut at its silences
+// (pieces.ts). The cloud engine always reads pieces; the local engines do
+// when `cutSilence` is on. The cutting and placing is one shared pathway.
+//
+// Every path returns the same TranscribeResult, so callers need not care
 // which one ran. `device` on that result is the device the model actually
 // loaded on, which is not always the one that was asked for.
 
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
 import { whisperCppStatus, type WhisperCppStatus } from '../../routes/whisperCpp.js'
+import { cloudGpuBucket, gcsJobStore, metadataTokenSource, runPiecesOnCloudGpu, type JobState } from './invokeCloudGpu.js'
+import { openRouterKey, readEngineConfig } from '../../routes/transcriptionEngine.js'
+import type { TranscriptionEngineConfig } from '../../../../../shared/contracts/transcriptionEngine.js'
 import { getCpuWorker, getGpuWorker, recordEngineInfo } from './worker.js'
+import { transcribeInPieces } from './pieces.js'
 
 export { getEngineInfo, isCudaClassError, resetGpuWorker, shutdownWhisperWorkers } from './worker.js'
 
@@ -76,7 +90,7 @@ export type TranscribeOptions = {
   onStatus?: (stage: TranscribeStage) => void
 }
 
-export type TranscriptionEngine = 'faster-whisper' | 'whisper-cpp'
+export type TranscriptionEngine = 'faster-whisper' | 'whisper-cpp' | 'openrouter' | 'cloud-gpu'
 
 /** What the most recent transcription actually ran on. `fallback` is true
  *  when the device differs from the one requested — the sign that a CUDA
@@ -110,7 +124,15 @@ export function chooseEngine(input: {
   cppConfigured: boolean
   cppBinaryOk: boolean
   cppModelOk: boolean
+  /** The user chose the OpenRouter engine. An explicit choice outranks a
+   *  bridge that happens to be configured. */
+  cloudChosen?: boolean
+  /** This Tomes runs in the cloud with a GPU job beside it: that job is its
+   *  "local" engine, since the machine itself has no GPU. */
+  cloudGpu?: boolean
 }): TranscriptionEngine {
+  if (input.cloudChosen) return 'openrouter'
+  if (input.cloudGpu) return 'cloud-gpu'
   const usable = input.cppAddonLoaded && input.cppConfigured && input.cppBinaryOk && input.cppModelOk
   return usable ? 'whisper-cpp' : 'faster-whisper'
 }
@@ -154,7 +176,25 @@ export function invalidateWhisperCppStatus(): void {
   cppStatusCache = undefined
 }
 
-async function resolveEngine(): Promise<{ engine: TranscriptionEngine; cppStatus?: WhisperCppStatus }> {
+async function readConfigSafely(): Promise<TranscriptionEngineConfig | null> {
+  try {
+    return await readEngineConfig()
+  } catch (err) {
+    // An unreadable settings file means the user's choice is unknown. Local
+    // is the safe answer: it sends nothing anywhere and costs nothing.
+    console.warn('[invoke] transcription-engine.json unreadable; using the local engine:', (err as Error).message)
+    return null
+  }
+}
+
+async function resolveEngine(): Promise<{
+  engine: TranscriptionEngine
+  cppStatus?: WhisperCppStatus
+  config: TranscriptionEngineConfig | null
+}> {
+  const config = await readConfigSafely()
+  if (config?.engine === 'openrouter') return { engine: chooseEngine({ cppAddonLoaded: false, cppConfigured: false, cppBinaryOk: false, cppModelOk: false, cloudChosen: true }), config }
+  if (cloudGpuBucket()) return { engine: chooseEngine({ cppAddonLoaded: false, cppConfigured: false, cppBinaryOk: false, cppModelOk: false, cloudGpu: true }), config }
   try {
     const s = await cachedWhisperCppStatus()
     const engine = chooseEngine({
@@ -166,10 +206,10 @@ async function resolveEngine(): Promise<{ engine: TranscriptionEngine; cppStatus
       cppBinaryOk: s.binaryOk,
       cppModelOk: s.modelOk,
     })
-    return { engine, cppStatus: s }
+    return { engine, cppStatus: s, config }
   } catch {
     // A broken bridge must never block transcription outright.
-    return { engine: 'faster-whisper' }
+    return { engine: 'faster-whisper', config }
   }
 }
 
@@ -191,10 +231,82 @@ function ggmlComputeType(modelFile: string): string {
 export async function transcribeFile(opts: TranscribeOptions): Promise<TranscribeResult> {
   // Single dispatch point for every caller — liveQueue.ts calls this in three
   // places and needs no knowledge of which engine is active.
-  const { engine, cppStatus } = await resolveEngine()
+  const { engine, cppStatus, config } = await resolveEngine()
+
+  if (engine === 'openrouter') {
+    const key = await openRouterKey()
+    if (!key) throw new Error('Cloud transcription is chosen, but no OpenRouter key is saved. Add one in Settings → Providers, or switch Settings → Transcription back to local.')
+    const { transcribePieceWithOpenRouter } = await import('./invokeOpenRouter.js')
+    const result = await transcribeInPieces(
+      opts,
+      { model: `${config?.cloudModel ?? 'openai/whisper-large-v3'} (OpenRouter)`, device: 'cloud', concurrency: config?.cloudConcurrency ?? 8 },
+      (piece, signal) =>
+        transcribePieceWithOpenRouter({
+          file: piece.file,
+          pieceMs: piece.endMs - piece.startMs,
+          key,
+          model: config?.cloudModel ?? 'openai/whisper-large-v3',
+          language: opts.language,
+          signal,
+        }),
+    )
+    console.log(
+      `[invoke] OpenRouter: ${result.pieces.pieces} pieces, ${Math.round(result.pieces.sentMs / 1000)} s of ${Math.round(result.pieces.trackMs / 1000)} s sent, $${result.pieces.costUsd.toFixed(4)}`,
+    )
+    recordEngineInfo({ name: 'openrouter', model: result.model, device: 'cloud', computeType: 'provider', fallback: false })
+    return result
+  }
+
+  if (engine === 'cloud-gpu') {
+    const bucket = cloudGpuBucket()
+    if (!bucket) throw new Error('The cloud GPU engine is not set up on this server.')
+    const store = gcsJobStore(bucket, cloudGpuToken())
+    const model = opts.model ?? 'large-v3'
+    const computeType = opts.computeType ?? 'int8_float16'
+    const st = await fs.stat(opts.audio)
+    const jobKey = [path.resolve(opts.audio), st.size, Math.round(st.mtimeMs), model, computeType, opts.language ?? ''].join('|')
+    let lastState: JobState | null = null
+    // Recorded up front so the status line never shows an earlier run's engine.
+    recordEngineInfo({ name: 'cloud-gpu', model: `${model} (cloud GPU)`, device: 'cloud-gpu', computeType, fallback: false })
+    const result = await transcribeInPieces(opts, { model: `${model} (cloud GPU)`, device: 'cloud-gpu', concurrency: 1 }, {
+      all: (files, signal, onDone, onStage) =>
+        runPiecesOnCloudGpu(files, onDone, {
+          store,
+          model,
+          computeType,
+          language: opts.language,
+          signal,
+          jobKey,
+          onPoll: (s) => {
+            // Waiting for a machine (or a new one after Spot took the last)
+            // reads as starting up; answering pieces reads as transcribing.
+            onStage(s.state === 'running' || s.state === 'done' ? 'transcribing' : 'loading_model')
+            if (s.state !== lastState) {
+              lastState = s.state
+              console.log(`[invoke] cloud GPU job: ${s.state} (${s.done}/${s.total})${s.message ? ` ${s.message}` : ''}`)
+            }
+          },
+        }),
+    })
+    return result
+  }
+
+  const cut = config?.cutSilence === true
+
   if (engine === 'whisper-cpp' && cppStatus) {
     const { transcribeFileWithWhisperCpp } = await import('./invokeCpp.js')
-    const result = await transcribeFileWithWhisperCpp(opts, cppStatus)
+    let result: TranscribeResult
+    if (cut) {
+      let ran = { model: '', device: '' }
+      const pieced = await transcribeInPieces(opts, { model: '', device: '', concurrency: 1 }, async (piece) => {
+        const r = await transcribeFileWithWhisperCpp({ ...opts, audio: piece.file, onProgress: undefined }, cppStatus)
+        ran = { model: r.model, device: r.device }
+        return { segments: r.segments, language: r.language }
+      })
+      result = { ...pieced, ...ran }
+    } else {
+      result = await transcribeFileWithWhisperCpp(opts, cppStatus)
+    }
     recordEngineInfo({
       name: 'whisper-cpp',
       model: result.model,
@@ -211,7 +323,21 @@ export async function transcribeFile(opts: TranscribeOptions): Promise<Transcrib
   const model = opts.model ?? 'large-v3'
   const computeType = opts.computeType ?? (device === 'cuda' ? 'int8_float16' : 'int8')
   const worker = device === 'cuda' ? getGpuWorker(model, computeType) : getCpuWorker(model, computeType)
-  return worker.transcribe({ ...opts, model, computeType, device })
+  if (!cut) return worker.transcribe({ ...opts, model, computeType, device })
+  let ran: { model: string; device: string } = { model, device }
+  const result = await transcribeInPieces(opts, { model, device, concurrency: 1 }, async (piece) => {
+    const r = await worker.transcribe({ ...opts, audio: piece.file, model, computeType, device, onProgress: undefined })
+    ran = { model: r.model, device: r.device }
+    return { segments: r.segments, language: r.language }
+  })
+  return { ...result, model: ran.model, device: ran.device }
+}
+
+// One token source for the server's life, so its cache is shared.
+let gpuToken: (() => Promise<string>) | undefined
+function cloudGpuToken(): () => Promise<string> {
+  gpuToken ??= metadataTokenSource()
+  return gpuToken
 }
 
 /**

@@ -96,7 +96,7 @@ Tomes writes the chronicle to `<repo>/Sessions/<campaign>/<campaign> - Session <
 
 ### Save to Tusk's Lore (`.docx`)
 
-If you've created a sibling `Tusks-Lore/` folder (Settings → Create Tusk's Lore), every chronicle gets **Save full .docx** + **Save condensed .docx** buttons. Output lands at `<Tusks-Lore>/Sessions/<campaign>/Session-NN-<date>-<full|condensed>.docx`.
+Once you've chosen a lore folder (Tome of Lore → Tusk's Lore → **Choose folder…**; any folder, a Google Drive one included), every chronicle gets **Save full .docx** + **Save condensed .docx** buttons. Output lands at `<lore folder>/Sessions/<campaign>/Session-NN-<date>-<full|condensed>.docx`.
 
 ### Send to Tusk's Vault
 

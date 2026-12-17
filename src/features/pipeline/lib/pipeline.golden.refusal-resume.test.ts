@@ -300,13 +300,15 @@ async function resume(world: World, paused: Paused) {
       })
       out.grounded = grounded
       if (action.afterPhases.includes(2)) {
-        out.questions = await pipeline.runPhase2({
-          kb: goldenKb(),
-          rawTranscript,
-          groundedTranscript: grounded,
-          callbacks,
-          ...ph('phase2'),
-        })
+        out.questions = (
+          await pipeline.runPhase2({
+            kb: goldenKb(),
+            rawTranscript,
+            groundedTranscript: grounded,
+            callbacks,
+            ...ph('phase2'),
+          })
+        ).questions
       }
     } else {
       const { dmAnswers, dmQuestions, groundedTranscript } = checkpoint.refinementState

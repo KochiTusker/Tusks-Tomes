@@ -16,7 +16,7 @@ Vault to get value from this — but paired, the loop closes.
 
 > **play → record → transcribe (Tomes) → chronicle (Tomes) → ingest as lore (Vault) → query in Discord (Vault)**
 
-> ** Free-tier Gemini key?** Vault is the better home for it. Vault is a single retrieval-augmented query per turn (a few KB of indexed lore in, one citation-grounded paragraph out) — orders of magnitude lower token use than Tomes' five-phase generation pipeline across a 3-hour transcript. A free Gemini quota carries Vault's per-query workload comfortably. Tomes does not need a Gemini key at all: an OpenRouter key, a Claude Code or Codex subscription, or a local runner each carry the pipeline, and on the Gemini route the main pipeline wants a paid key. A free key in Tomes is optional, and the Smart Budget preset uses it for Phase 4 extras only. If you have one key to spend, Vault is where it earns its keep.
+> ** Free-tier Gemini key?** Vault is the better home for it. Vault makes one model call per question (your lore in, one citation-grounded answer out) — a free quota covers many of those, where Tomes' five-phase pipeline makes dozens of calls over a 3-hour transcript. A free Gemini quota carries Vault's per-query workload comfortably. Tomes does not need a Gemini key at all: an OpenRouter key, a Claude Code or Codex subscription, or a local runner each carry the pipeline, and on the Gemini route the main pipeline wants a paid key. A free key in Tomes is optional, and the Smart Budget preset uses it for Phase 4 extras only. If you have one key to spend, Vault is where it earns its keep.
 
 <details class="docs-section">
 <summary><h2>At a glance</h2></summary>
@@ -39,26 +39,28 @@ Vault to get value from this — but paired, the loop closes.
 <div class="docs-section-body">
 
 
-Drop the repos as **siblings** on disk and they find each other automatically. With Tusk's Lore in the mix the canonical layout is:
+Drop the two repos as **siblings** on disk and they find each other automatically. The lore folder they share is a folder you pick, wherever it is and whatever it is called (a Google Drive folder works well):
 
 ```
 Documents/
 ├── Tusks-Tomes/        ← this repo, cloned from github.com/KochiTusker/Tusks-Tomes
-├── Tusks-Vault/        ← Vault repo, cloned from github.com/KochiTusker/Tusks-Vault
-└── Tusks-Lore/         ← shared lore base — Tomes creates it from Settings → "Create Tusk's Lore"
-    ├── tusks-lore.json
-    └── Sessions/
-        └── <campaign>/
-            └── Session-NN-<date>-<full|condensed>.docx
+└── Tusks-Vault/        ← Vault repo, cloned from github.com/KochiTusker/Tusks-Vault
+
+G:/My Drive/Campaign Lore/      ← the lore folder you chose in Tome of Lore → "Choose folder…"
+├── tusks-lore.json             ← added by Tomes when you chose the folder
+├── .tusks-vault-layout.json    ← which Obsidian vault folders are lore (written by Tomes' vault map, read by both)
+└── Sessions/
+    └── <campaign>/
+        └── Session-NN-<date>-<full|condensed>.docx
 ```
 
 Tomes looks for any of these sibling folder names for Vault: `tusks-vault`, `Tusks-Vault`, `tusks_vault`. A directory is recognised as a Vault install if it has both a `Lore/` subdirectory and a `package.json` whose `name` field is `tusks-vault` (case-insensitive). The second check stops random folders named "tusks-vault" from triggering false positives.
 
-For Tusk's Lore the lookup is the same shape: `Tusks-Lore`, `tusks-lore`, `tusks_lore`. The marker is a `tusks-lore.json` file with a version field — written automatically when you click "Create Tusk's Lore" in Settings.
+The lore folder is not looked up by name. You choose it once in Tomes (Tome of Lore → **Choose folder…**), Tomes adds a `tusks-lore.json` marker to it, and Tusk's Vault on the same computer reads the folder Tomes chose. An older install whose `Tusks-Lore` folder sits next to Tomes keeps it: Tomes records that folder as your choice the first time it starts, and you can choose another at any time.
 
 > **About this repo's folder name:** keep this checkout named **`Tusks-Tomes`** (the default `git clone` directory name). The Vault repo's mirror-side detector looks for that exact name as a sibling. Renaming this folder to anything else breaks the Vault-side auto-discovery.
 
-If your repos live somewhere other than as siblings, set the `TUSKS_VAULT_DIR` (Vault) and `TUSKS_LORE_DIR` (shared lore folder) environment variables to absolute paths. The app reads them from your shell or system environment, not from `.env`.
+If your repos live somewhere other than as siblings, set `TUSKS_VAULT_DIR` to Vault's absolute path. `TUSKS_LORE_DIR` names the lore folder for an install that fixes it in advance (the Docker image sets it to its mount); Tomes sets that folder up the first time it sees it. Both are absolute paths. The app reads them from your shell or system environment, not from `.env`.
 
 
 </div>
@@ -69,10 +71,10 @@ If your repos live somewhere other than as siblings, set the `TUSKS_VAULT_DIR` (
 <div class="docs-section-body">
 
 
-- **From the Tomes side:** Settings → **"Paired with Tusk's Vault"** card shows status. Every finished chronicle has a **Send to Vault** button that pushes it into `<vault>/Lore/Tomes/<campaign>/<file>.md`. Separately, Settings → **"Tusk's Lore — shared lore base"** scaffolds the sibling lore folder and surfaces **Save full .docx** / **Save condensed .docx** buttons on each chronicle that write structured `.docx` files into `<Tusks-Lore>/Sessions/<campaign>/`.
-- **From the Vault side:** a **"Paired with Tusk's Tomes"** card on the Knowledge tab listing every chronicle, with one-click bulk import. Vault also reads the shared `Tusks-Lore/` folder as a lore corpus — the same documents Tomes saves into it.
+- **From the Tomes side:** Settings → **"Paired with Tusk's Vault"** card shows status. Every finished chronicle has a **Send to Vault** button that pushes it into `<vault>/Lore/Tomes/<campaign>/<file>.md`. Separately, Settings → **"Tusk's Lore — shared lore folder"** is where you choose the lore folder, and it surfaces **Save full .docx** / **Save condensed .docx** buttons on each chronicle that write structured `.docx` files into `<lore folder>/Sessions/<campaign>/`.
+- **From the Vault side:** a **"Paired with Tusk's Tomes"** card on the Knowledge tab listing every chronicle, with one-click bulk import. Vault also reads the shared lore folder as a lore corpus — the same documents Tomes saves into it.
 
-The `Tomes/` prefix inside `Lore/` keeps Tomes-generated chronicles namespaced separately from your hand-written lore documents, so they don't collide. The shared `Tusks-Lore/Sessions/` is the .docx archive both projects converge on.
+The `Tomes/` prefix inside `Lore/` keeps Tomes-generated chronicles namespaced separately from your hand-written lore documents, so they don't collide. The lore folder's `Sessions/` is the .docx archive both projects converge on.
 
 
 </div>

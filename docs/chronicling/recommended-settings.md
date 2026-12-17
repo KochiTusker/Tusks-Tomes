@@ -8,7 +8,7 @@ Paste a **Paid Google Gemini API key** in **Settings → Providers & models** an
 
 > **Why paid?** Tomes ships as free, open-source software — there's no payment to the project. The only money involved is your chosen LLM provider's API fees. Google's free Gemini tier no longer includes Pro-class models, and free Flash on its own is too rate-limited to carry a 3-hour session's main pipeline within a sensible runtime. If you already hold a free-tier Gemini key, you can configure it as an optional secondary that can take Phase 4 extras in the Smart Budget recipe, which you set in the per-phase rows; a phase you leave on its default uses your paid key, and only moves to the free one if the paid key runs out of quota. See [providers.md](../models/choosing-a-provider.md).
 >
-> ** Better home for a free key:** [Tusk's Vault](https://github.com/KochiTusker/Tusks-Vault) is an upcoming AI-chatbot companion that queries your campaign lore — far lower per-query token use than Tomes' multi-phase pipeline, so a free quota fits comfortably. Vault is due to release soon; consider saving your free Gemini key for it.
+> ** Better home for a free key:** [Tusk's Vault](https://github.com/KochiTusker/Tusks-Vault) is the companion chatbot that answers questions from your campaign lore — far lower per-query token use than Tomes' multi-phase pipeline, so a free quota fits comfortably. Consider saving your free Gemini key for it.
 
 ## The best-quality stack (what experience actually recommends)
 
@@ -29,7 +29,7 @@ part is optional and swappable.
    [workflows.md](../importing/README.md) for the hardware reality and the alternative
    that needs no GPU.
 3. **Keep lore in an Obsidian vault** ([Obsidian Vault add-on](../extras/obsidian-vault.md)),
-   in preference to the plain Tusks-Lore folder layout. It grounds names and
+   in preference to the plain lore folder layout. It grounds names and
    lore more reliably. In head-to-head testing the two were *comparable* — the
    folder route is far from useless — but Obsidian is the better of the pair.
    Don't be shy with volume: **up to ~100,000 words of lore across several

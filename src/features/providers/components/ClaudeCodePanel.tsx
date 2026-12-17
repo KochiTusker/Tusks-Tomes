@@ -19,11 +19,13 @@ import {
   setFailsafeTarget,
 } from '@/features/guardrails'
 import { geminiAvailableForRestore } from '@/features/pipeline'
+import { ClaudeCodeSignIn } from './ClaudeCodeSignIn'
 
 type ClaudeCodeStatus = {
   installed: boolean
   version: string | null
   authenticated: boolean
+  tokenFromEnvironment?: true
   models: string[]
 }
 
@@ -107,44 +109,37 @@ export function ClaudeCodePanel() {
           />
         </div>
 
-        {!status?.installed && (
-          <div className="rounded-md border border-border bg-muted/40 p-3">
-            <p className="font-medium">Install Claude Code, then log in</p>
-            <ol className="ml-4 mt-1 list-decimal space-y-1 text-muted-foreground">
-              <li>
-                Install it from{' '}
-                <a
-                  className="underline"
-                  href="https://docs.claude.com/en/docs/claude-code"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  docs.claude.com/en/docs/claude-code
-                </a>
-                .
-              </li>
-              <li>
-                Run <code className="rounded bg-background px-1">claude login</code> and pick your Pro/Max plan.
-              </li>
-              <li>Click Recheck.</li>
-            </ol>
-          </div>
+        {status?.tokenFromEnvironment ? (
+          <p className="text-xs text-muted-foreground">
+            Signed in with a long-lived token set on the server (CLAUDE_CODE_OAUTH_TOKEN). It takes the place of a sign-in
+            from here; remove it there to sign in or out from Settings.
+          </p>
+        ) : (
+          <ClaudeCodeSignIn signedIn={!!status?.authenticated} onChange={() => void refresh()} />
+        )}
+
+        {status && !status.installed && (
+          <p className="text-xs text-muted-foreground">
+            Claude Code isn't installed here yet. On a desktop install, install it from{' '}
+            <a className="underline" href="https://docs.claude.com/en/docs/claude-code" target="_blank" rel="noreferrer">
+              docs.claude.com/en/docs/claude-code
+            </a>{' '}
+            first. The Docker version downloads it for you when you press Sign in.
+          </p>
         )}
 
         {status?.installed && !status.authenticated && (
-          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-amber-700 dark:text-amber-300">
-            Couldn't confirm a logged-in session. Run{' '}
-            <code className="rounded bg-background px-1">claude login</code> with your Pro/Max plan,
-            then Recheck. (On macOS the login may live in the Keychain and not be detectable here —
-            if runs work, you can ignore this.)
-          </div>
+          <p className="text-xs text-muted-foreground">
+            Couldn't confirm a signed-in session. On macOS the login may live in the Keychain, where it can't be
+            seen from here: if runs work, you can ignore this.
+          </p>
         )}
 
         <p className="text-xs text-muted-foreground">
           Heads up: if <code className="rounded bg-muted px-1">ANTHROPIC_API_KEY</code> is set in
           your environment it would override your subscription and bill the API. Tusk's Tomes
           strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their
-          own subscription — this app never handles login.
+          own subscription, and Claude Code keeps its own login.
         </p>
 
         {/* Explicit-content failsafe — off by default. */}

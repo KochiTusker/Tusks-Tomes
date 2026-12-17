@@ -1,0 +1,16 @@
+# Builds the image from this source tree instead of downloading it. The
+# launchers add this file only when they find the source (../package.json and
+# docker/image/Dockerfile beside them); the folder people download has neither.
+#   docker compose -f docker/compose.yaml -f docker/compose.build.yaml build
+
+services:
+  tomes:
+    build:
+      context: ..
+      dockerfile: docker/image/Dockerfile
+      # What the image will say it is (the Updates card, the support file).
+      # A build on someone's own PC says "local"; a published one is named
+      # by publish.sh.
+      args:
+        TOMES_BUILD: ${TOMES_BUILD:-local}
+        TOMES_COMMIT: ${TOMES_COMMIT:-unknown}

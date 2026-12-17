@@ -1,16 +1,27 @@
 import { type GeminiTier, isLocalProvider } from '@/features/providers'
 import { chunkText } from '../chunker'
 import { tryParseJson } from '../jsonExtract'
-import { kbForPhase } from '@/features/lore'
+import { kbForPhase, splitVaultMap, withVaultMap } from '@/features/lore'
 import type { CloudProvider } from '@/features/providers'
 import type { PhaseTarget } from '@/features/routing'
 import { phase2Audit, phase2AuditLocal } from '../prompts'
 import type { DMQuestion, KBDocument, PhaseId } from '@/features/pipeline/lib/types'
+import { applyAuditFixes, parseProposedFixes, type AppliedFix, type ProposedFix } from '../auditFixes'
 import { buildKbConcat } from '../buildKbConcat'
 import { chunkedGenerate } from '../chunkedGenerate'
 import { chunkSizeForPhase, resolvePhaseModel } from '../phaseModel'
 import { providerEventForwarder, retryWaitingForwarder } from '../pipelineEvents'
 import type { PipelineCallbacks } from '../pipelineEvents'
+
+/** What the audit produces: questions for the DM, and the grounded
+ *  transcript with any clear-cut transcription slips fixed (see
+ *  auditFixes.ts). `groundedTranscript` is the input unchanged when no fix
+ *  passed the guard. */
+export type AuditResult = {
+  questions: DMQuestion[]
+  groundedTranscript: string
+  fixes: AppliedFix[]
+}
 
 export async function runPhase2(args: {
   rawTranscript: string
@@ -24,18 +35,23 @@ export async function runPhase2(args: {
   geminiPaidOnlyModels?: string[]
   allPhasesFast?: boolean
   safetyMultiplier?: number | (() => number)
-}): Promise<DMQuestion[]> {
+}): Promise<AuditResult> {
   const { rawTranscript, groundedTranscript, kb, callbacks } = args
   const phase: PhaseId = 'phase2_audit'
   // The audit prompt has always told the model to weigh candidates against
   // the Knowledge Base and to flag contradictions with canon — but the lore
   // was never actually passed in, so it was judging against something it
   // could not see. kbForPhase gives this phase the compact form.
-  const kbConcat = kbForPhase(phase, buildKbConcat(kb)).text
+  // The vault map, when there is one, goes in front of the lore on every
+  // chunk and is kept out of compaction, so the model always knows which
+  // notes below are worth weighing before it reads them.
+  const { mapText, docs } = splitVaultMap(kb)
+  const kbConcat = withVaultMap(mapText, kbForPhase(phase, buildKbConcat(docs)).text)
 
   // Pair raw and grounded by re-chunking each on the same target.
   // We assume both align well enough at the chunk boundary; any drift is
-  // tolerable since Phase 2 is advisory (it asks questions, doesn't transform).
+  // tolerable: the questions are advisory, and a fix is only ever checked
+  // and placed against the GROUNDED chunk, never the raw one.
   const phase2ChunkSize = chunkSizeForPhase({
     phase: 'p2',
     cloudProvider: args.cloudProvider,
@@ -51,6 +67,7 @@ export async function runPhase2(args: {
   callbacks.onEvent({ type: 'phase_start', phase, totalChunks: total })
 
   const allQuestions: DMQuestion[] = []
+  const proposedFixes: Array<{ chunkIndex: number; chunk: string; fixes: ProposedFix[] }> = []
   const phase2Local = isLocalProvider()
   const placeholderChunks = Array.from({ length: total }, () => '')
 
@@ -141,6 +158,10 @@ export async function runPhase2(args: {
         const seen = new Set(allQuestions.map((q) => q.question.trim().toLowerCase()))
         const novel = cleaned.filter((q) => !seen.has(q.question.trim().toLowerCase()))
         allQuestions.push(...novel)
+        const fixes = parseProposedFixes(parsed)
+        if (fixes.length > 0) {
+          proposedFixes.push({ chunkIndex: absoluteIndex, chunk: groundedChunks[absoluteIndex], fixes })
+        }
       } else {
         console.warn(`[phase2] chunk ${absoluteIndex} returned non-JSON; skipping. Raw:`, text.slice(0, 200))
       }
@@ -171,6 +192,19 @@ export async function runPhase2(args: {
     })
   }
 
+  // Fixes are applied once, after every chunk is in, so each is checked
+  // against the whole transcript (a fix must name text that occurs exactly
+  // once) and the chunk boundaries the audit read by stay fixed throughout.
+  const fixed = applyAuditFixes(groundedTranscript, proposedFixes)
+  if (fixed.applied.length > 0 || fixed.rejected > 0) {
+    callbacks.onEvent({
+      type: 'audit_fixes',
+      phase,
+      applied: fixed.applied.length,
+      rejected: fixed.rejected,
+    })
+  }
+
   callbacks.onEvent({ type: 'phase_complete', phase })
-  return allQuestions
+  return { questions: allQuestions, groundedTranscript: fixed.text, fixes: fixed.applied }
 }

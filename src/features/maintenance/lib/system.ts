@@ -13,6 +13,8 @@ export type SystemInfo = {
     detected: boolean
     name?: string
     vramGb?: number
+    driver?: string
+    driverOk?: boolean
     source: 'nvidia-smi' | null
     error?: string
   }

@@ -153,6 +153,59 @@ describe('POST /apply — confirmRemoteHead intent capture', () => {
   })
 })
 
+describe('GET /status — which files block an update', () => {
+  beforeEach(() => {
+    resetSpawnMock()
+  })
+
+  // A git that answers like a real checkout holding one stray untracked
+  // file: `status --porcelain` lists it unless untracked files are excluded.
+  function scriptGitWithStatus(tracked: string, untracked: string) {
+    whenCommand('git', (call) => {
+      const args = call.args.join(' ')
+      if (args.startsWith('rev-parse --abbrev-ref HEAD')) return { code: 0, stdout: 'main' }
+      if (args.startsWith('status --porcelain')) {
+        const lines = call.args.includes('--untracked-files=no') ? [tracked] : [tracked, untracked]
+        return { code: 0, stdout: lines.filter(Boolean).join('\n') }
+      }
+      if (args.includes('log -1') && args.endsWith('origin/main')) {
+        return { code: 0, stdout: `${REMOTE_HEAD_SHA}\ta1b2c3d\tremote subject\tauthor\t2026-05-22T11:00:00Z` }
+      }
+      if (args.includes('log -1')) {
+        return { code: 0, stdout: `${HEAD_SHA}\t0000000\thead subject\tauthor\t2026-05-22T10:00:00Z` }
+      }
+      return { code: 0, stdout: '' }
+    })
+  }
+
+  async function getStatus(): Promise<Record<string, unknown>> {
+    const { updaterRouter } = await import('./updater.js')
+    let body: Record<string, unknown> = {}
+    await withRouter('/api/updater', updaterRouter(), async (baseUrl) => {
+      body = await (await fetch(`${baseUrl}/status`)).json() as Record<string, unknown>
+    })
+    return body
+  }
+
+  it('an untracked file alone (a stray screenshot) does not block the update', async () => {
+    // `git pull --ff-only` refuses to overwrite an untracked file, so one
+    // can't be lost; it must not hold the update back.
+    scriptGitWithStatus('', '?? shot-chronicle.png')
+    const body = await getStatus()
+    expect(body.clean).toBe(true)
+    expect(body.blockedReason).toBeUndefined()
+    expect(body.dirtyFiles).toBeUndefined()
+  })
+
+  it('an edited tracked file still blocks it, and only that file is listed', async () => {
+    scriptGitWithStatus(' M package-lock.json', '?? shot-chronicle.png')
+    const body = await getStatus()
+    expect(body.clean).toBe(false)
+    expect(body.blockedReason).toMatch(/1 uncommitted change/)
+    expect(body.dirtyFiles).toEqual(['M package-lock.json'])
+  })
+})
+
 describe('POST /apply — guard rails', () => {
   beforeEach(() => {
     resetSpawnMock()

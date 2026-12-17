@@ -105,7 +105,8 @@ exports[`audio add-on absent, everything configured > Settings: each section, op
     Uses your own locally-installed Claude Code subscription as the LLM — no API key. Select it as the active provider (or per-phase) once it shows connected below.
     [button "Recheck"]
     CLI installed (1.2.3)Logged in
-    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription — this app never handles login.
+    [button "Sign in again"] [button "Sign out"] Signs in with your own Pro or Max plan. Claude Code keeps the login on this computer; Tusk's Tomes never sees it.
+    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription, and Claude Code keeps its own login.
     [checkbox "Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed." unchecked] Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed.
     [summary "Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again." closed] Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again. [button "Check again"]
     Uses your own locally-installed OpenAI Codex CLI (ChatGPT Plus/Pro) as a provider — no API key, runs bill against the subscription you already pay for. The app never handles the login.
@@ -268,12 +269,12 @@ exports[`audio add-on absent, everything configured > Settings: each section, op
 
 exports[`audio add-on absent, everything configured > Tome of Lore: each section, opened > Tome of Lore > Lore library 1`] = `
 "  [summary "Lore libraryThe notes and documents the AI grounds your chronicle against." open] Lore libraryThe notes and documents the AI grounds your chronicle against.
-  Knowledge Base — Tusks-Lore folder
+  Knowledge Base — lore folder
   2 docs · 64 B on disk · 64 B of extracted text. <lore-root>
   [button "Refresh"]
   Drag & drop PDF / DOCX / TXT / MD files here
-  or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-  [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore"]
+  or drop them straight into the lore folder in File Explorer, then Refresh.
+  [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder"]
   [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
   Places/Place-Delta.md
   MD · 28 B · 28 chars
@@ -296,18 +297,18 @@ exports[`audio add-on absent, everything configured > Tome of Lore: each section
 `;
 
 exports[`audio add-on absent, everything configured > Tome of Lore: each section, opened > Tome of Lore > Lore source 1`] = `
-"  [summary "Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains." open] Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.
+"  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
   Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
-  [radio "Tusks-Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Tusks-Lore folder. Your Obsidian vault is configured but not in use.
+  [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
+  Active: Lore folder. Your Obsidian vault is configured but not in use.
   Obsidian Vault Lore (read-only)Experimental
-  Ground chronicles against an Obsidian vault instead of the Tusks-Lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
+  Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
   Vault path
   [textbox "Vault path Browse…" value="" placeholder="e.g. D:\\\\\\\\Obsidian or ~/Vault"] [button "Browse…"]
   Vault not foundno entity-index (will walk notes)
-  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged).
+  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged).
   [checkbox "Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context." unchecked] Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context.
   [checkbox "Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect." unchecked] Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect.
   [button "Save"] [button "Reindex vault" disabled]
@@ -315,19 +316,26 @@ exports[`audio add-on absent, everything configured > Tome of Lore: each section
   The single highest-value field is aliases: in each note's frontmatter — list nicknames / alternate spellings so grounding can map them to canonical names.
   One note per entity, with a type: (npc, pc, location, faction, deity…).
   Recommended plugins are shown above with live status (read from your vault's enabled-plugins list).
-  Tusk's Lore — shared lore base
-  A sibling folder both Tusk's Tomes and Tusk's Vault read from. Tomes saves finished chronicles into Tusks-Lore/Sessions/ as structured .docx files; Vault treats the same folder as a lore corpus for in-Discord retrieval. Drop the folder as a sibling of this repo (e.g. Documents/Tusks-Lore/) and it gets auto-detected on next start.
-  [button "Re-detect Tusk's Lore"]
-  Tusk's Lore detected (sibling directory).
-  Lore root
+  Tusk's Lore — shared lore folder
+  The folder you pick for both Tusk's Tomes and Tusk's Vault: Tomes saves everything it makes there (chronicles, cleaned transcripts and your saved runs) and Vault reads it. It can be any folder, including one in Google Drive or another synced drive. App settings stay on this computer.
+  [button "Check the lore folder again"]
+  Lore folder ready (the folder you chose).
+  Lore folder
   <lore-root>
-  Sessions folder
+  Chronicles
   <lore-root>/Sessions
+  Cleaned transcripts
+  <lore-root>/Transcripts
+  Saved runs
+  <lore-root>/.tomes/chronicle-library
   Existing sessions
   2 .docx files
   Writable
   yes
-  On a finished chronicle, hit Save to Tusk's Lore to writeTusks-Lore/Sessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Each finished run's cleaned transcript is saved automatically toTranscripts/<campaign>/Session-NN-<date>-transcript.md. On a finished chronicle, hit Save to Tusk's Lore to writeSessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Where your lore folder lives
+  Pick a folder, with any name. The folder you pick is the lore folder: Tomes saves into it, adding only its own files. To move your existing lore, move the folder first, then choose it here. Tusk's Vault on this computer follows the folder chosen here.
+  [button "Choose folder…"] [button "Type a path"] [button "Forget this folder"]
   Paired with Tusk's Vault
   Tusk's Vault is the sister project — a NotebookLM-style lore assistant for your campaign that lives in your Discord. If you install it as a sibling directory to this repo, finished chronicles can be pushed into Vault's Lore folder with one click and Vault will cite them when players ask in-game questions. [link "View Tusk's Vault on GitHub" href="https://github.com/KochiTusker/Tusks-Vault"]
   [button "Re-detect Tusk's Vault"]
@@ -335,12 +343,12 @@ exports[`audio add-on absent, everything configured > Tome of Lore: each section
   Pair the projects by installing the Vault repo as a sibling directory of this one — e.g. if Tomes is at~/Tusks-Tomes(or C:/Users/<you>/Tusks-Tomes on Windows), clone Vault to ~/Tusks-Vault. Or set TUSKS_VAULT_DIR in .env to point at your Vault checkout if it lives somewhere else.
   • Sister project not found.
     [summary "Lore libraryThe notes and documents the AI grounds your chronicle against.2" closed] Lore libraryThe notes and documents the AI grounds your chronicle against.2
-    Knowledge Base — Tusks-Lore folder
+    Knowledge Base — lore folder
     2 docs · 64 B on disk · 64 B of extracted text. <lore-root>
     [button "Refresh"]
     Drag & drop PDF / DOCX / TXT / MD files here
-    or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore"]
+    or drop them straight into the lore folder in File Explorer, then Refresh.
+    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder"]
     [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
     Places/Place-Delta.md
     MD · 28 B · 28 chars
@@ -395,7 +403,7 @@ exports[`audio add-on absent, everything configured > Tome of Lore: each section
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Ottilie"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -405,7 +413,7 @@ exports[`audio add-on absent, everything configured > Tome of Lore: each section
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Ottilie"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
 `;
 
 exports[`audio add-on absent, everything configured > every tab, in order > Chronicle panel 1`] = `
@@ -623,7 +631,8 @@ Walks through the configuration that works best, and shows you exactly what it w
     Uses your own locally-installed Claude Code subscription as the LLM — no API key. Select it as the active provider (or per-phase) once it shows connected below.
     [button "Recheck"]
     CLI installed (1.2.3)Logged in
-    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription — this app never handles login.
+    [button "Sign in again"] [button "Sign out"] Signs in with your own Pro or Max plan. Claude Code keeps the login on this computer; Tusk's Tomes never sees it.
+    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription, and Claude Code keeps its own login.
     [checkbox "Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed." unchecked] Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed.
     [summary "Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again." closed] Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again. [button "Check again"]
     Uses your own locally-installed OpenAI Codex CLI (ChatGPT Plus/Pro) as a provider — no API key, runs bill against the subscription you already pay for. The app never handles the login.
@@ -839,7 +848,8 @@ Walks through the configuration that works best, and shows you exactly what it w
     Uses your own locally-installed Claude Code subscription as the LLM — no API key. Select it as the active provider (or per-phase) once it shows connected below.
     [button "Recheck"]
     CLI installed (1.2.3)Logged in
-    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription — this app never handles login.
+    [button "Sign in again"] [button "Sign out"] Signs in with your own Pro or Max plan. Claude Code keeps the login on this computer; Tusk's Tomes never sees it.
+    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription, and Claude Code keeps its own login.
     [checkbox "Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed." unchecked] Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed.
     [summary "Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again." open] Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again. [button "Check again"]
     Uses your own locally-installed OpenAI Codex CLI (ChatGPT Plus/Pro) as a provider — no API key, runs bill against the subscription you already pay for. The app never handles the login.
@@ -1037,18 +1047,18 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
 "Jump to
 [button "Lore source"]
 [button "Names & corrections"]
-  [summary "Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.5" closed] Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.5
+  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains.5" closed] Lore sourceLore folderWhere your canon is read from, and the notes it contains.5
   Lore Source
   Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
-  [radio "Tusks-Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Tusks-Lore folder. Your Obsidian vault is configured but not in use.
+  [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
+  Active: Lore folder. Your Obsidian vault is configured but not in use.
   Obsidian Vault Lore (read-only)Experimental
-  Ground chronicles against an Obsidian vault instead of the Tusks-Lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
+  Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
   Vault path
   [textbox "Vault path Browse…" value="" placeholder="e.g. D:\\\\\\\\Obsidian or ~/Vault"] [button "Browse…"]
   Vault not foundno entity-index (will walk notes)
-  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged).
+  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged).
   [checkbox "Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context." unchecked] Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context.
   [checkbox "Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect." unchecked] Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect.
   [button "Save"] [button "Reindex vault" disabled]
@@ -1056,19 +1066,26 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   The single highest-value field is aliases: in each note's frontmatter — list nicknames / alternate spellings so grounding can map them to canonical names.
   One note per entity, with a type: (npc, pc, location, faction, deity…).
   Recommended plugins are shown above with live status (read from your vault's enabled-plugins list).
-  Tusk's Lore — shared lore base
-  A sibling folder both Tusk's Tomes and Tusk's Vault read from. Tomes saves finished chronicles into Tusks-Lore/Sessions/ as structured .docx files; Vault treats the same folder as a lore corpus for in-Discord retrieval. Drop the folder as a sibling of this repo (e.g. Documents/Tusks-Lore/) and it gets auto-detected on next start.
-  [button "Re-detect Tusk's Lore"]
-  Tusk's Lore detected (sibling directory).
-  Lore root
+  Tusk's Lore — shared lore folder
+  The folder you pick for both Tusk's Tomes and Tusk's Vault: Tomes saves everything it makes there (chronicles, cleaned transcripts and your saved runs) and Vault reads it. It can be any folder, including one in Google Drive or another synced drive. App settings stay on this computer.
+  [button "Check the lore folder again"]
+  Lore folder ready (the folder you chose).
+  Lore folder
   <lore-root>
-  Sessions folder
+  Chronicles
   <lore-root>/Sessions
+  Cleaned transcripts
+  <lore-root>/Transcripts
+  Saved runs
+  <lore-root>/.tomes/chronicle-library
   Existing sessions
   2 .docx files
   Writable
   yes
-  On a finished chronicle, hit Save to Tusk's Lore to writeTusks-Lore/Sessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Each finished run's cleaned transcript is saved automatically toTranscripts/<campaign>/Session-NN-<date>-transcript.md. On a finished chronicle, hit Save to Tusk's Lore to writeSessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Where your lore folder lives
+  Pick a folder, with any name. The folder you pick is the lore folder: Tomes saves into it, adding only its own files. To move your existing lore, move the folder first, then choose it here. Tusk's Vault on this computer follows the folder chosen here.
+  [button "Choose folder…"] [button "Type a path"] [button "Forget this folder"]
   Paired with Tusk's Vault
   Tusk's Vault is the sister project — a NotebookLM-style lore assistant for your campaign that lives in your Discord. If you install it as a sibling directory to this repo, finished chronicles can be pushed into Vault's Lore folder with one click and Vault will cite them when players ask in-game questions. [link "View Tusk's Vault on GitHub" href="https://github.com/KochiTusker/Tusks-Vault"]
   [button "Re-detect Tusk's Vault"]
@@ -1076,12 +1093,12 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   Pair the projects by installing the Vault repo as a sibling directory of this one — e.g. if Tomes is at~/Tusks-Tomes(or C:/Users/<you>/Tusks-Tomes on Windows), clone Vault to ~/Tusks-Vault. Or set TUSKS_VAULT_DIR in .env to point at your Vault checkout if it lives somewhere else.
   • Sister project not found.
     [summary "Lore libraryThe notes and documents the AI grounds your chronicle against.2" closed] Lore libraryThe notes and documents the AI grounds your chronicle against.2
-    Knowledge Base — Tusks-Lore folder
+    Knowledge Base — lore folder
     2 docs · 64 B on disk · 64 B of extracted text. <lore-root>
     [button "Refresh"]
     Drag & drop PDF / DOCX / TXT / MD files here
-    or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore"]
+    or drop them straight into the lore folder in File Explorer, then Refresh.
+    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder"]
     [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
     Places/Place-Delta.md
     MD · 28 B · 28 chars
@@ -1133,7 +1150,7 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Ottilie"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -1143,25 +1160,25 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Ottilie"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
 `;
 
 exports[`audio add-on absent, everything configured > every tab, in order > Tome of Lore panel, every section expanded 1`] = `
 "Jump to
 [button "Lore source"]
 [button "Names & corrections"]
-  [summary "Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains." open] Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.
+  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
   Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
-  [radio "Tusks-Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Tusks-Lore folder. Your Obsidian vault is configured but not in use.
+  [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
+  Active: Lore folder. Your Obsidian vault is configured but not in use.
   Obsidian Vault Lore (read-only)Experimental
-  Ground chronicles against an Obsidian vault instead of the Tusks-Lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
+  Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
   Vault path
   [textbox "Vault path Browse…" value="" placeholder="e.g. D:\\\\\\\\Obsidian or ~/Vault"] [button "Browse…"]
   Vault not foundno entity-index (will walk notes)
-  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged).
+  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged).
   [checkbox "Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context." unchecked] Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context.
   [checkbox "Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect." unchecked] Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect.
   [button "Save"] [button "Reindex vault" disabled]
@@ -1169,19 +1186,26 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   The single highest-value field is aliases: in each note's frontmatter — list nicknames / alternate spellings so grounding can map them to canonical names.
   One note per entity, with a type: (npc, pc, location, faction, deity…).
   Recommended plugins are shown above with live status (read from your vault's enabled-plugins list).
-  Tusk's Lore — shared lore base
-  A sibling folder both Tusk's Tomes and Tusk's Vault read from. Tomes saves finished chronicles into Tusks-Lore/Sessions/ as structured .docx files; Vault treats the same folder as a lore corpus for in-Discord retrieval. Drop the folder as a sibling of this repo (e.g. Documents/Tusks-Lore/) and it gets auto-detected on next start.
-  [button "Re-detect Tusk's Lore"]
-  Tusk's Lore detected (sibling directory).
-  Lore root
+  Tusk's Lore — shared lore folder
+  The folder you pick for both Tusk's Tomes and Tusk's Vault: Tomes saves everything it makes there (chronicles, cleaned transcripts and your saved runs) and Vault reads it. It can be any folder, including one in Google Drive or another synced drive. App settings stay on this computer.
+  [button "Check the lore folder again"]
+  Lore folder ready (the folder you chose).
+  Lore folder
   <lore-root>
-  Sessions folder
+  Chronicles
   <lore-root>/Sessions
+  Cleaned transcripts
+  <lore-root>/Transcripts
+  Saved runs
+  <lore-root>/.tomes/chronicle-library
   Existing sessions
   2 .docx files
   Writable
   yes
-  On a finished chronicle, hit Save to Tusk's Lore to writeTusks-Lore/Sessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Each finished run's cleaned transcript is saved automatically toTranscripts/<campaign>/Session-NN-<date>-transcript.md. On a finished chronicle, hit Save to Tusk's Lore to writeSessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Where your lore folder lives
+  Pick a folder, with any name. The folder you pick is the lore folder: Tomes saves into it, adding only its own files. To move your existing lore, move the folder first, then choose it here. Tusk's Vault on this computer follows the folder chosen here.
+  [button "Choose folder…"] [button "Type a path"] [button "Forget this folder"]
   Paired with Tusk's Vault
   Tusk's Vault is the sister project — a NotebookLM-style lore assistant for your campaign that lives in your Discord. If you install it as a sibling directory to this repo, finished chronicles can be pushed into Vault's Lore folder with one click and Vault will cite them when players ask in-game questions. [link "View Tusk's Vault on GitHub" href="https://github.com/KochiTusker/Tusks-Vault"]
   [button "Re-detect Tusk's Vault"]
@@ -1189,12 +1213,12 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   Pair the projects by installing the Vault repo as a sibling directory of this one — e.g. if Tomes is at~/Tusks-Tomes(or C:/Users/<you>/Tusks-Tomes on Windows), clone Vault to ~/Tusks-Vault. Or set TUSKS_VAULT_DIR in .env to point at your Vault checkout if it lives somewhere else.
   • Sister project not found.
     [summary "Lore libraryThe notes and documents the AI grounds your chronicle against." open] Lore libraryThe notes and documents the AI grounds your chronicle against.
-    Knowledge Base — Tusks-Lore folder
+    Knowledge Base — lore folder
     2 docs · 64 B on disk · 64 B of extracted text. <lore-root>
     [button "Refresh"]
     Drag & drop PDF / DOCX / TXT / MD files here
-    or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore"]
+    or drop them straight into the lore folder in File Explorer, then Refresh.
+    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder"]
     [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
     Places/Place-Delta.md
     MD · 28 B · 28 chars
@@ -1246,7 +1270,7 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Ottilie"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -1256,7 +1280,7 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Ottilie"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
 `;
 
 exports[`audio add-on absent, everything configured > every tab, in order > requests after expanding Chronicle 1`] = `""`;
@@ -1272,7 +1296,8 @@ exports[`audio add-on absent, everything configured > every tab, in order > requ
 exports[`audio add-on absent, everything configured > every tab, in order > requests after opening Help 1`] = `"GET /api/docs"`;
 
 exports[`audio add-on absent, everything configured > every tab, in order > requests after opening Settings 1`] = `
-"GET /api/claude-code/status
+"GET /api/claude-code/sign-in
+GET /api/claude-code/status
 GET /api/codex/status
 GET /api/diagnose/recent
 GET /api/diagnostics/config
@@ -1403,7 +1428,7 @@ exports[`audio add-on installed, everything configured > Settings search narrows
 New here? Let us set it up for you
 Walks through the configuration that works best, and shows you exactly what it will change before changing anything.
 [button "Guided setup"]
-  [summary "TranscriptionInstalledTurning recorded audio into a transcript — the one feature that installs.3" open] TranscriptionInstalledTurning recorded audio into a transcript — the one feature that installs.3
+  [summary "TranscriptionInstalledTurning recorded audio into a transcript — the one feature that installs.4" open] TranscriptionInstalledTurning recorded audio into a transcript — the one feature that installs.4
   Add-ons
   Features that put real bytes on disk live here. Everything else — personas, local runners, the CLI bridges, the Obsidian lore source — is part of the app and configured from its own panel.
   Audio TranscriptionEnabled
@@ -1415,6 +1440,16 @@ Walks through the configuration that works best, and shows you exactly what it w
   Whisper is ready. Upload Craig recordings from the Sessions tab and transcribe them locally.
   [button "Read the Audio Transcription docs"]
   [button "Uninstall"]
+  Transcription engine [button "About the transcription engines" expanded=false]
+  No NVIDIA graphics card was found on this computer
+  Local Whisper will run on your processor, and a session can take several hours. The cloud engine below usually finishes a session in minutes, for well under a dollar.
+  Engine
+  [radio "Local Whisper (default). Nothing leaves this computer." checked] Local Whisper (default). Nothing leaves this computer.
+  [radio "OpenRouter cloud. Silence is never sent. Each session shows its estimate before it starts." unchecked disabled] OpenRouter cloud. Silence is never sent. Each session shows its estimate before it starts.
+  OpenRouter key: not checked
+  Not checked yet. Nothing is sent to OpenRouter until you ask.
+  [button "Check key and prices"]
+  [checkbox "Cut silence before local Whisper too (experimental). The cloud engine always does; this makes local runs take the same pieces." unchecked] Cut silence before local Whisper too (experimental). The cloud engine always does; this makes local runs take the same pieces.
     [summary "whisper.cpp bridge (your own build)ExperimentalNot foundNot set up — no binary or model paths saved yet. Point the panel at your whisper.cpp build and a model file." closed] whisper.cpp bridge (your own build)ExperimentalNot foundNot set up — no binary or model paths saved yet. Point the panel at your whisper.cpp build and a model file. [button "Check again"]
     whisper.cpp bridge [button "About the whisper.cpp bridge" expanded=false]
     Not set up
@@ -1506,7 +1541,8 @@ exports[`audio add-on installed, everything configured > Settings: each section,
     Uses your own locally-installed Claude Code subscription as the LLM — no API key. Select it as the active provider (or per-phase) once it shows connected below.
     [button "Recheck"]
     CLI installed (1.2.3)Logged in
-    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription — this app never handles login.
+    [button "Sign in again"] [button "Sign out"] Signs in with your own Pro or Max plan. Claude Code keeps the login on this computer; Tusk's Tomes never sees it.
+    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription, and Claude Code keeps its own login.
     [checkbox "Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed." unchecked] Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed.
     [summary "Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again." closed] Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again. [button "Check again"]
     Uses your own locally-installed OpenAI Codex CLI (ChatGPT Plus/Pro) as a provider — no API key, runs bill against the subscription you already pay for. The app never handles the login.
@@ -1628,6 +1664,16 @@ exports[`audio add-on installed, everything configured > Settings: each section,
   Whisper is ready. Upload Craig recordings from the Sessions tab and transcribe them locally.
   [button "Read the Audio Transcription docs"]
   [button "Uninstall"]
+  Transcription engine [button "About the transcription engines" expanded=false]
+  No NVIDIA graphics card was found on this computer
+  Local Whisper will run on your processor, and a session can take several hours. The cloud engine below usually finishes a session in minutes, for well under a dollar.
+  Engine
+  [radio "Local Whisper (default). Nothing leaves this computer." checked] Local Whisper (default). Nothing leaves this computer.
+  [radio "OpenRouter cloud. Silence is never sent. Each session shows its estimate before it starts." unchecked disabled] OpenRouter cloud. Silence is never sent. Each session shows its estimate before it starts.
+  OpenRouter key: not checked
+  Not checked yet. Nothing is sent to OpenRouter until you ask.
+  [button "Check key and prices"]
+  [checkbox "Cut silence before local Whisper too (experimental). The cloud engine always does; this makes local runs take the same pieces." unchecked] Cut silence before local Whisper too (experimental). The cloud engine always does; this makes local runs take the same pieces.
     [summary "whisper.cpp bridge (your own build)ExperimentalNot foundNot set up — no binary or model paths saved yet. Point the panel at your whisper.cpp build and a model file." closed] whisper.cpp bridge (your own build)ExperimentalNot foundNot set up — no binary or model paths saved yet. Point the panel at your whisper.cpp build and a model file. [button "Check again"]
     whisper.cpp bridge [button "About the whisper.cpp bridge" expanded=false]
     Not set up
@@ -1674,12 +1720,12 @@ exports[`audio add-on installed, everything configured > Settings: each section,
 
 exports[`audio add-on installed, everything configured > Tome of Lore: each section, opened > Tome of Lore > Lore library 1`] = `
 "  [summary "Lore libraryThe notes and documents the AI grounds your chronicle against." open] Lore libraryThe notes and documents the AI grounds your chronicle against.
-  Knowledge Base — Tusks-Lore folder
+  Knowledge Base — lore folder
   2 docs · 64 B on disk · 64 B of extracted text. <lore-root>
   [button "Refresh"]
   Drag & drop PDF / DOCX / TXT / MD files here
-  or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-  [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore"]
+  or drop them straight into the lore folder in File Explorer, then Refresh.
+  [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder"]
   [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
   Places/Place-Delta.md
   MD · 28 B · 28 chars
@@ -1702,18 +1748,18 @@ exports[`audio add-on installed, everything configured > Tome of Lore: each sect
 `;
 
 exports[`audio add-on installed, everything configured > Tome of Lore: each section, opened > Tome of Lore > Lore source 1`] = `
-"  [summary "Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains." open] Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.
+"  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
   Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
-  [radio "Tusks-Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Tusks-Lore folder. Your Obsidian vault is configured but not in use.
+  [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
+  Active: Lore folder. Your Obsidian vault is configured but not in use.
   Obsidian Vault Lore (read-only)Experimental
-  Ground chronicles against an Obsidian vault instead of the Tusks-Lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
+  Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
   Vault path
   [textbox "Vault path Browse…" value="" placeholder="e.g. D:\\\\\\\\Obsidian or ~/Vault"] [button "Browse…"]
   Vault not foundno entity-index (will walk notes)
-  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged).
+  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged).
   [checkbox "Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context." unchecked] Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context.
   [checkbox "Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect." unchecked] Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect.
   [button "Save"] [button "Reindex vault" disabled]
@@ -1721,19 +1767,26 @@ exports[`audio add-on installed, everything configured > Tome of Lore: each sect
   The single highest-value field is aliases: in each note's frontmatter — list nicknames / alternate spellings so grounding can map them to canonical names.
   One note per entity, with a type: (npc, pc, location, faction, deity…).
   Recommended plugins are shown above with live status (read from your vault's enabled-plugins list).
-  Tusk's Lore — shared lore base
-  A sibling folder both Tusk's Tomes and Tusk's Vault read from. Tomes saves finished chronicles into Tusks-Lore/Sessions/ as structured .docx files; Vault treats the same folder as a lore corpus for in-Discord retrieval. Drop the folder as a sibling of this repo (e.g. Documents/Tusks-Lore/) and it gets auto-detected on next start.
-  [button "Re-detect Tusk's Lore"]
-  Tusk's Lore detected (sibling directory).
-  Lore root
+  Tusk's Lore — shared lore folder
+  The folder you pick for both Tusk's Tomes and Tusk's Vault: Tomes saves everything it makes there (chronicles, cleaned transcripts and your saved runs) and Vault reads it. It can be any folder, including one in Google Drive or another synced drive. App settings stay on this computer.
+  [button "Check the lore folder again"]
+  Lore folder ready (the folder you chose).
+  Lore folder
   <lore-root>
-  Sessions folder
+  Chronicles
   <lore-root>/Sessions
+  Cleaned transcripts
+  <lore-root>/Transcripts
+  Saved runs
+  <lore-root>/.tomes/chronicle-library
   Existing sessions
   2 .docx files
   Writable
   yes
-  On a finished chronicle, hit Save to Tusk's Lore to writeTusks-Lore/Sessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Each finished run's cleaned transcript is saved automatically toTranscripts/<campaign>/Session-NN-<date>-transcript.md. On a finished chronicle, hit Save to Tusk's Lore to writeSessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Where your lore folder lives
+  Pick a folder, with any name. The folder you pick is the lore folder: Tomes saves into it, adding only its own files. To move your existing lore, move the folder first, then choose it here. Tusk's Vault on this computer follows the folder chosen here.
+  [button "Choose folder…"] [button "Type a path"] [button "Forget this folder"]
   Paired with Tusk's Vault
   Tusk's Vault is the sister project — a NotebookLM-style lore assistant for your campaign that lives in your Discord. If you install it as a sibling directory to this repo, finished chronicles can be pushed into Vault's Lore folder with one click and Vault will cite them when players ask in-game questions. [link "View Tusk's Vault on GitHub" href="https://github.com/KochiTusker/Tusks-Vault"]
   [button "Re-detect Tusk's Vault"]
@@ -1741,12 +1794,12 @@ exports[`audio add-on installed, everything configured > Tome of Lore: each sect
   Pair the projects by installing the Vault repo as a sibling directory of this one — e.g. if Tomes is at~/Tusks-Tomes(or C:/Users/<you>/Tusks-Tomes on Windows), clone Vault to ~/Tusks-Vault. Or set TUSKS_VAULT_DIR in .env to point at your Vault checkout if it lives somewhere else.
   • Sister project not found.
     [summary "Lore libraryThe notes and documents the AI grounds your chronicle against.2" closed] Lore libraryThe notes and documents the AI grounds your chronicle against.2
-    Knowledge Base — Tusks-Lore folder
+    Knowledge Base — lore folder
     2 docs · 64 B on disk · 64 B of extracted text. <lore-root>
     [button "Refresh"]
     Drag & drop PDF / DOCX / TXT / MD files here
-    or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore"]
+    or drop them straight into the lore folder in File Explorer, then Refresh.
+    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder"]
     [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
     Places/Place-Delta.md
     MD · 28 B · 28 chars
@@ -1801,7 +1854,7 @@ exports[`audio add-on installed, everything configured > Tome of Lore: each sect
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Ottilie"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -1811,7 +1864,7 @@ exports[`audio add-on installed, everything configured > Tome of Lore: each sect
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Ottilie"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
 `;
 
 exports[`audio add-on installed, everything configured > every tab, in order > Chronicle panel 1`] = `
@@ -2001,8 +2054,8 @@ Drag & drop files here, or [button "browse"] .
 One or more .zip files (one chunk each), and/or loose audio files. Per-file limit: 4 GB. You can upload everything in one batch, or stage parts and commit between batches.
 [file-input accept=".zip,.wav,.flac,.ogg,.opus,.mp3,.m4a,.aac,audio/*,application/zip" multiple]
 Session label (optional)
-[textbox "Session label (optional)" value="" placeholder="e.g. Session 42 — Drow ambush"]
-Stored as the session's display name in the Sessions tab. Locked once Part 1 is committed.
+[textbox "Session label (optional)" value="Session 1" placeholder="e.g. Session 42 — Drow ambush"]
+Starts as the Campaign and Session № above; type over it to name it yourself. Stored as the session's display name in the Sessions tab. Locked once Part 1 is committed.
 How to record a multitrack session
 Two paths, both reliable. The Craig path is recommended; you'll split long sessions into chunks (Craig rolls a new recording every hour automatically) and upload them all here.
 Option A — Craig bot (chunked)
@@ -2033,8 +2086,8 @@ Drag & drop files here, or [button "browse"] .
 One or more .zip files (one chunk each), and/or loose audio files. Per-file limit: 4 GB. You can upload everything in one batch, or stage parts and commit between batches.
 [file-input accept=".zip,.wav,.flac,.ogg,.opus,.mp3,.m4a,.aac,audio/*,application/zip" multiple]
 Session label (optional)
-[textbox "Session label (optional)" value="" placeholder="e.g. Session 42 — Drow ambush"]
-Stored as the session's display name in the Sessions tab. Locked once Part 1 is committed.
+[textbox "Session label (optional)" value="Session 1" placeholder="e.g. Session 42 — Drow ambush"]
+Starts as the Campaign and Session № above; type over it to name it yourself. Stored as the session's display name in the Sessions tab. Locked once Part 1 is committed.
 How to record a multitrack session
 Two paths, both reliable. The Craig path is recommended; you'll split long sessions into chunks (Craig rolls a new recording every hour automatically) and upload them all here.
 Option A — Craig bot (chunked)
@@ -2093,7 +2146,8 @@ Walks through the configuration that works best, and shows you exactly what it w
     Uses your own locally-installed Claude Code subscription as the LLM — no API key. Select it as the active provider (or per-phase) once it shows connected below.
     [button "Recheck"]
     CLI installed (1.2.3)Logged in
-    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription — this app never handles login.
+    [button "Sign in again"] [button "Sign out"] Signs in with your own Pro or Max plan. Claude Code keeps the login on this computer; Tusk's Tomes never sees it.
+    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription, and Claude Code keeps its own login.
     [checkbox "Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed." unchecked] Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed.
     [summary "Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again." closed] Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again. [button "Check again"]
     Uses your own locally-installed OpenAI Codex CLI (ChatGPT Plus/Pro) as a provider — no API key, runs bill against the subscription you already pay for. The app never handles the login.
@@ -2224,7 +2278,7 @@ Walks through the configuration that works best, and shows you exactly what it w
   Guardrails
   All off — model responses are unfiltered.
   [button "Adjust"]
-  [summary "TranscriptionInstalledTurning recorded audio into a transcript — the one feature that installs.3" closed] TranscriptionInstalledTurning recorded audio into a transcript — the one feature that installs.3
+  [summary "TranscriptionInstalledTurning recorded audio into a transcript — the one feature that installs.4" closed] TranscriptionInstalledTurning recorded audio into a transcript — the one feature that installs.4
   Add-ons
   Features that put real bytes on disk live here. Everything else — personas, local runners, the CLI bridges, the Obsidian lore source — is part of the app and configured from its own panel.
   Audio TranscriptionEnabled
@@ -2236,6 +2290,16 @@ Walks through the configuration that works best, and shows you exactly what it w
   Whisper is ready. Upload Craig recordings from the Sessions tab and transcribe them locally.
   [button "Read the Audio Transcription docs"]
   [button "Uninstall"]
+  Transcription engine [button "About the transcription engines" expanded=false]
+  No NVIDIA graphics card was found on this computer
+  Local Whisper will run on your processor, and a session can take several hours. The cloud engine below usually finishes a session in minutes, for well under a dollar.
+  Engine
+  [radio "Local Whisper (default). Nothing leaves this computer." checked] Local Whisper (default). Nothing leaves this computer.
+  [radio "OpenRouter cloud. Silence is never sent. Each session shows its estimate before it starts." unchecked disabled] OpenRouter cloud. Silence is never sent. Each session shows its estimate before it starts.
+  OpenRouter key: not checked
+  Not checked yet. Nothing is sent to OpenRouter until you ask.
+  [button "Check key and prices"]
+  [checkbox "Cut silence before local Whisper too (experimental). The cloud engine always does; this makes local runs take the same pieces." unchecked] Cut silence before local Whisper too (experimental). The cloud engine always does; this makes local runs take the same pieces.
     [summary "whisper.cpp bridge (your own build)ExperimentalNot foundNot set up — no binary or model paths saved yet. Point the panel at your whisper.cpp build and a model file." closed] whisper.cpp bridge (your own build)ExperimentalNot foundNot set up — no binary or model paths saved yet. Point the panel at your whisper.cpp build and a model file. [button "Check again"]
     whisper.cpp bridge [button "About the whisper.cpp bridge" expanded=false]
     Not set up
@@ -2314,7 +2378,8 @@ Walks through the configuration that works best, and shows you exactly what it w
     Uses your own locally-installed Claude Code subscription as the LLM — no API key. Select it as the active provider (or per-phase) once it shows connected below.
     [button "Recheck"]
     CLI installed (1.2.3)Logged in
-    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription — this app never handles login.
+    [button "Sign in again"] [button "Sign out"] Signs in with your own Pro or Max plan. Claude Code keeps the login on this computer; Tusk's Tomes never sees it.
+    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription, and Claude Code keeps its own login.
     [checkbox "Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed." unchecked] Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed.
     [summary "Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again." open] Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again. [button "Check again"]
     Uses your own locally-installed OpenAI Codex CLI (ChatGPT Plus/Pro) as a provider — no API key, runs bill against the subscription you already pay for. The app never handles the login.
@@ -2470,6 +2535,16 @@ Walks through the configuration that works best, and shows you exactly what it w
   Whisper is ready. Upload Craig recordings from the Sessions tab and transcribe them locally.
   [button "Read the Audio Transcription docs"]
   [button "Uninstall"]
+  Transcription engine [button "About the transcription engines" expanded=false]
+  No NVIDIA graphics card was found on this computer
+  Local Whisper will run on your processor, and a session can take several hours. The cloud engine below usually finishes a session in minutes, for well under a dollar.
+  Engine
+  [radio "Local Whisper (default). Nothing leaves this computer." checked] Local Whisper (default). Nothing leaves this computer.
+  [radio "OpenRouter cloud. Silence is never sent. Each session shows its estimate before it starts." unchecked disabled] OpenRouter cloud. Silence is never sent. Each session shows its estimate before it starts.
+  OpenRouter key: not checked
+  Not checked yet. Nothing is sent to OpenRouter until you ask.
+  [button "Check key and prices"]
+  [checkbox "Cut silence before local Whisper too (experimental). The cloud engine always does; this makes local runs take the same pieces." unchecked] Cut silence before local Whisper too (experimental). The cloud engine always does; this makes local runs take the same pieces.
     [summary "whisper.cpp bridge (your own build)ExperimentalNot foundNot set up — no binary or model paths saved yet. Point the panel at your whisper.cpp build and a model file." open] whisper.cpp bridge (your own build)ExperimentalNot foundNot set up — no binary or model paths saved yet. Point the panel at your whisper.cpp build and a model file. [button "Check again"]
     whisper.cpp bridge [button "About the whisper.cpp bridge" expanded=false]
     Not set up
@@ -2517,18 +2592,18 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
 "Jump to
 [button "Lore source"]
 [button "Names & corrections"]
-  [summary "Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.5" closed] Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.5
+  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains.5" closed] Lore sourceLore folderWhere your canon is read from, and the notes it contains.5
   Lore Source
   Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
-  [radio "Tusks-Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Tusks-Lore folder. Your Obsidian vault is configured but not in use.
+  [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
+  Active: Lore folder. Your Obsidian vault is configured but not in use.
   Obsidian Vault Lore (read-only)Experimental
-  Ground chronicles against an Obsidian vault instead of the Tusks-Lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
+  Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
   Vault path
   [textbox "Vault path Browse…" value="" placeholder="e.g. D:\\\\\\\\Obsidian or ~/Vault"] [button "Browse…"]
   Vault not foundno entity-index (will walk notes)
-  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged).
+  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged).
   [checkbox "Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context." unchecked] Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context.
   [checkbox "Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect." unchecked] Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect.
   [button "Save"] [button "Reindex vault" disabled]
@@ -2536,19 +2611,26 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   The single highest-value field is aliases: in each note's frontmatter — list nicknames / alternate spellings so grounding can map them to canonical names.
   One note per entity, with a type: (npc, pc, location, faction, deity…).
   Recommended plugins are shown above with live status (read from your vault's enabled-plugins list).
-  Tusk's Lore — shared lore base
-  A sibling folder both Tusk's Tomes and Tusk's Vault read from. Tomes saves finished chronicles into Tusks-Lore/Sessions/ as structured .docx files; Vault treats the same folder as a lore corpus for in-Discord retrieval. Drop the folder as a sibling of this repo (e.g. Documents/Tusks-Lore/) and it gets auto-detected on next start.
-  [button "Re-detect Tusk's Lore"]
-  Tusk's Lore detected (sibling directory).
-  Lore root
+  Tusk's Lore — shared lore folder
+  The folder you pick for both Tusk's Tomes and Tusk's Vault: Tomes saves everything it makes there (chronicles, cleaned transcripts and your saved runs) and Vault reads it. It can be any folder, including one in Google Drive or another synced drive. App settings stay on this computer.
+  [button "Check the lore folder again"]
+  Lore folder ready (the folder you chose).
+  Lore folder
   <lore-root>
-  Sessions folder
+  Chronicles
   <lore-root>/Sessions
+  Cleaned transcripts
+  <lore-root>/Transcripts
+  Saved runs
+  <lore-root>/.tomes/chronicle-library
   Existing sessions
   2 .docx files
   Writable
   yes
-  On a finished chronicle, hit Save to Tusk's Lore to writeTusks-Lore/Sessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Each finished run's cleaned transcript is saved automatically toTranscripts/<campaign>/Session-NN-<date>-transcript.md. On a finished chronicle, hit Save to Tusk's Lore to writeSessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Where your lore folder lives
+  Pick a folder, with any name. The folder you pick is the lore folder: Tomes saves into it, adding only its own files. To move your existing lore, move the folder first, then choose it here. Tusk's Vault on this computer follows the folder chosen here.
+  [button "Choose folder…"] [button "Type a path"] [button "Forget this folder"]
   Paired with Tusk's Vault
   Tusk's Vault is the sister project — a NotebookLM-style lore assistant for your campaign that lives in your Discord. If you install it as a sibling directory to this repo, finished chronicles can be pushed into Vault's Lore folder with one click and Vault will cite them when players ask in-game questions. [link "View Tusk's Vault on GitHub" href="https://github.com/KochiTusker/Tusks-Vault"]
   [button "Re-detect Tusk's Vault"]
@@ -2556,12 +2638,12 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   Pair the projects by installing the Vault repo as a sibling directory of this one — e.g. if Tomes is at~/Tusks-Tomes(or C:/Users/<you>/Tusks-Tomes on Windows), clone Vault to ~/Tusks-Vault. Or set TUSKS_VAULT_DIR in .env to point at your Vault checkout if it lives somewhere else.
   • Sister project not found.
     [summary "Lore libraryThe notes and documents the AI grounds your chronicle against.2" closed] Lore libraryThe notes and documents the AI grounds your chronicle against.2
-    Knowledge Base — Tusks-Lore folder
+    Knowledge Base — lore folder
     2 docs · 64 B on disk · 64 B of extracted text. <lore-root>
     [button "Refresh"]
     Drag & drop PDF / DOCX / TXT / MD files here
-    or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore"]
+    or drop them straight into the lore folder in File Explorer, then Refresh.
+    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder"]
     [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
     Places/Place-Delta.md
     MD · 28 B · 28 chars
@@ -2613,7 +2695,7 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Ottilie"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -2623,25 +2705,25 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Ottilie"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
 `;
 
 exports[`audio add-on installed, everything configured > every tab, in order > Tome of Lore panel, every section expanded 1`] = `
 "Jump to
 [button "Lore source"]
 [button "Names & corrections"]
-  [summary "Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains." open] Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.
+  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
   Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
-  [radio "Tusks-Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Tusks-Lore folder. Your Obsidian vault is configured but not in use.
+  [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
+  Active: Lore folder. Your Obsidian vault is configured but not in use.
   Obsidian Vault Lore (read-only)Experimental
-  Ground chronicles against an Obsidian vault instead of the Tusks-Lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
+  Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
   Vault path
   [textbox "Vault path Browse…" value="" placeholder="e.g. D:\\\\\\\\Obsidian or ~/Vault"] [button "Browse…"]
   Vault not foundno entity-index (will walk notes)
-  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged).
+  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged).
   [checkbox "Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context." unchecked] Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context.
   [checkbox "Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect." unchecked] Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect.
   [button "Save"] [button "Reindex vault" disabled]
@@ -2649,19 +2731,26 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   The single highest-value field is aliases: in each note's frontmatter — list nicknames / alternate spellings so grounding can map them to canonical names.
   One note per entity, with a type: (npc, pc, location, faction, deity…).
   Recommended plugins are shown above with live status (read from your vault's enabled-plugins list).
-  Tusk's Lore — shared lore base
-  A sibling folder both Tusk's Tomes and Tusk's Vault read from. Tomes saves finished chronicles into Tusks-Lore/Sessions/ as structured .docx files; Vault treats the same folder as a lore corpus for in-Discord retrieval. Drop the folder as a sibling of this repo (e.g. Documents/Tusks-Lore/) and it gets auto-detected on next start.
-  [button "Re-detect Tusk's Lore"]
-  Tusk's Lore detected (sibling directory).
-  Lore root
+  Tusk's Lore — shared lore folder
+  The folder you pick for both Tusk's Tomes and Tusk's Vault: Tomes saves everything it makes there (chronicles, cleaned transcripts and your saved runs) and Vault reads it. It can be any folder, including one in Google Drive or another synced drive. App settings stay on this computer.
+  [button "Check the lore folder again"]
+  Lore folder ready (the folder you chose).
+  Lore folder
   <lore-root>
-  Sessions folder
+  Chronicles
   <lore-root>/Sessions
+  Cleaned transcripts
+  <lore-root>/Transcripts
+  Saved runs
+  <lore-root>/.tomes/chronicle-library
   Existing sessions
   2 .docx files
   Writable
   yes
-  On a finished chronicle, hit Save to Tusk's Lore to writeTusks-Lore/Sessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Each finished run's cleaned transcript is saved automatically toTranscripts/<campaign>/Session-NN-<date>-transcript.md. On a finished chronicle, hit Save to Tusk's Lore to writeSessions/<campaign>/Session-NN-<date>-<full|condensed>.docx.
+  Where your lore folder lives
+  Pick a folder, with any name. The folder you pick is the lore folder: Tomes saves into it, adding only its own files. To move your existing lore, move the folder first, then choose it here. Tusk's Vault on this computer follows the folder chosen here.
+  [button "Choose folder…"] [button "Type a path"] [button "Forget this folder"]
   Paired with Tusk's Vault
   Tusk's Vault is the sister project — a NotebookLM-style lore assistant for your campaign that lives in your Discord. If you install it as a sibling directory to this repo, finished chronicles can be pushed into Vault's Lore folder with one click and Vault will cite them when players ask in-game questions. [link "View Tusk's Vault on GitHub" href="https://github.com/KochiTusker/Tusks-Vault"]
   [button "Re-detect Tusk's Vault"]
@@ -2669,12 +2758,12 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   Pair the projects by installing the Vault repo as a sibling directory of this one — e.g. if Tomes is at~/Tusks-Tomes(or C:/Users/<you>/Tusks-Tomes on Windows), clone Vault to ~/Tusks-Vault. Or set TUSKS_VAULT_DIR in .env to point at your Vault checkout if it lives somewhere else.
   • Sister project not found.
     [summary "Lore libraryThe notes and documents the AI grounds your chronicle against." open] Lore libraryThe notes and documents the AI grounds your chronicle against.
-    Knowledge Base — Tusks-Lore folder
+    Knowledge Base — lore folder
     2 docs · 64 B on disk · 64 B of extracted text. <lore-root>
     [button "Refresh"]
     Drag & drop PDF / DOCX / TXT / MD files here
-    or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore"]
+    or drop them straight into the lore folder in File Explorer, then Refresh.
+    [button "Choose files"] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder"]
     [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
     Places/Place-Delta.md
     MD · 28 B · 28 chars
@@ -2726,7 +2815,7 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Ottilie"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -2736,7 +2825,7 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Ottilie"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
 `;
 
 exports[`audio add-on installed, everything configured > every tab, in order > requests after expanding Chronicle 1`] = `""`;
@@ -2756,7 +2845,8 @@ exports[`audio add-on installed, everything configured > every tab, in order > r
 exports[`audio add-on installed, everything configured > every tab, in order > requests after opening Sessions 1`] = `""`;
 
 exports[`audio add-on installed, everything configured > every tab, in order > requests after opening Settings 1`] = `
-"GET /api/claude-code/status
+"GET /api/claude-code/sign-in
+GET /api/claude-code/status
 GET /api/codex/status
 GET /api/diagnose/recent
 GET /api/diagnostics/config
@@ -2769,6 +2859,7 @@ GET /api/providers/availability
 GET /api/routing
 GET /api/settings
 GET /api/system/info
+GET /api/transcription-engine
 GET /api/updater/status
 GET /api/whisper-cpp/status
 GET /api/whisper/status"
@@ -2981,16 +3072,14 @@ exports[`first run: no keys, no audio, no content > Settings: each section, open
   API key
   Not configured
   [button "Add"]
-    [summary "Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, run \`claude login\`, then check again." closed] Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, run \`claude login\`, then check again. [button "Check again"]
+    [summary "Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, then open this row and press Sign in. The Docker version installs it when you press Sign in." closed] Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, then open this row and press Sign in. The Docker version installs it when you press Sign in. [button "Check again"]
     Claude Code (your subscription)
     Uses your own locally-installed Claude Code subscription as the LLM — no API key. Select it as the active provider (or per-phase) once it shows connected below.
     [button "Recheck"]
     CLI not foundLogin not detected
-    Install Claude Code, then log in
-    Install it from [link "docs.claude.com/en/docs/claude-code" href="https://docs.claude.com/en/docs/claude-code"] .
-    Run claude login and pick your Pro/Max plan.
-    Click Recheck.
-    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription — this app never handles login.
+    [button "Sign in to Claude Code"] Signs in with your own Pro or Max plan. Claude Code keeps the login on this computer; Tusk's Tomes never sees it.
+    Claude Code isn't installed here yet. On a desktop install, install it from [link "docs.claude.com/en/docs/claude-code" href="https://docs.claude.com/en/docs/claude-code"] first. The Docker version downloads it for you when you press Sign in.
+    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription, and Claude Code keeps its own login.
     [checkbox "Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed." unchecked] Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed.
     [summary "Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again." closed] Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again. [button "Check again"]
     Uses your own locally-installed OpenAI Codex CLI (ChatGPT Plus/Pro) as a provider — no API key, runs bill against the subscription you already pay for. The app never handles the login.
@@ -3109,30 +3198,30 @@ exports[`first run: no keys, no audio, no content > Settings: each section, open
 
 exports[`first run: no keys, no audio, no content > Tome of Lore: each section, opened > Tome of Lore > Lore library 1`] = `
 "  [summary "Lore libraryThe notes and documents the AI grounds your chronicle against." open] Lore libraryThe notes and documents the AI grounds your chronicle against.
-  Knowledge Base — Tusks-Lore folder
-  Tusks-Lore folder not detected. Create it from Settings, then refresh.
+  Knowledge Base — lore folder
+  No lore folder chosen yet. Choose one in the Tusk's Lore card above, then refresh.
   [button "Refresh"]
   No lore folder found next to the app.
   Drag & drop PDF / DOCX / TXT / MD files here
-  or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-  [button "Choose files" disabled] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore" disabled]
+  or drop them straight into the lore folder in File Explorer, then Refresh.
+  [button "Choose files" disabled] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder" disabled]
   [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
   No lore loaded."
 `;
 
 exports[`first run: no keys, no audio, no content > Tome of Lore: each section, opened > Tome of Lore > Lore source 1`] = `
-"  [summary "Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains." open] Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.
+"  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
   Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
-  [radio "Tusks-Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Tusks-Lore folder. Your Obsidian vault is configured but not in use.
+  [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
+  Active: Lore folder. Your Obsidian vault is configured but not in use.
   Obsidian Vault Lore (read-only)Experimental
-  Ground chronicles against an Obsidian vault instead of the Tusks-Lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
+  Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
   Vault path
   [textbox "Vault path Browse…" value="" placeholder="e.g. D:\\\\\\\\Obsidian or ~/Vault"] [button "Browse…"]
   Vault not foundno entity-index (will walk notes)
-  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged).
+  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged).
   [checkbox "Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context." unchecked] Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context.
   [checkbox "Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect." unchecked] Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect.
   [button "Save"] [button "Reindex vault" disabled]
@@ -3140,13 +3229,15 @@ exports[`first run: no keys, no audio, no content > Tome of Lore: each section, 
   The single highest-value field is aliases: in each note's frontmatter — list nicknames / alternate spellings so grounding can map them to canonical names.
   One note per entity, with a type: (npc, pc, location, faction, deity…).
   Recommended plugins are shown above with live status (read from your vault's enabled-plugins list).
-  Tusk's Lore — shared lore base
-  A sibling folder both Tusk's Tomes and Tusk's Vault read from. Tomes saves finished chronicles into Tusks-Lore/Sessions/ as structured .docx files; Vault treats the same folder as a lore corpus for in-Discord retrieval. Drop the folder as a sibling of this repo (e.g. Documents/Tusks-Lore/) and it gets auto-detected on next start.
-  [button "Re-detect Tusk's Lore"]
-  Tusk's Lore not detected.
-  Click below and Tomes will create <default-lore-path> with a marker file plus an empty Sessions/ subfolder. Vault auto-detects the same folder once it's there.
+  Tusk's Lore — shared lore folder
+  The folder you pick for both Tusk's Tomes and Tusk's Vault: Tomes saves everything it makes there (chronicles, cleaned transcripts and your saved runs) and Vault reads it. It can be any folder, including one in Google Drive or another synced drive. App settings stay on this computer.
+  [button "Check the lore folder again"]
+  No lore folder chosen yet.
+  Choose the folder below. Tomes saves its chronicles there and Tusk's Vault reads it. Tomes adds a tusks-lore.json marker and a Sessions/ folder, and leaves everything already in the folder alone.
   • No lore folder found.
-  [button "Create Tusk's Lore"]
+  Where your lore folder lives
+  Pick a folder, with any name. The folder you pick is the lore folder: Tomes saves into it, adding only its own files. To move your existing lore, move the folder first, then choose it here. Tusk's Vault on this computer follows the folder chosen here.
+  [button "Choose folder…"] [button "Type a path"]
   Paired with Tusk's Vault
   Tusk's Vault is the sister project — a NotebookLM-style lore assistant for your campaign that lives in your Discord. If you install it as a sibling directory to this repo, finished chronicles can be pushed into Vault's Lore folder with one click and Vault will cite them when players ask in-game questions. [link "View Tusk's Vault on GitHub" href="https://github.com/KochiTusker/Tusks-Vault"]
   [button "Re-detect Tusk's Vault"]
@@ -3154,13 +3245,13 @@ exports[`first run: no keys, no audio, no content > Tome of Lore: each section, 
   Pair the projects by installing the Vault repo as a sibling directory of this one — e.g. if Tomes is at~/Tusks-Tomes(or C:/Users/<you>/Tusks-Tomes on Windows), clone Vault to ~/Tusks-Vault. Or set TUSKS_VAULT_DIR in .env to point at your Vault checkout if it lives somewhere else.
   • Sister project not found.
     [summary "Lore libraryThe notes and documents the AI grounds your chronicle against.2" closed] Lore libraryThe notes and documents the AI grounds your chronicle against.2
-    Knowledge Base — Tusks-Lore folder
-    Tusks-Lore folder not detected. Create it from Settings, then refresh.
+    Knowledge Base — lore folder
+    No lore folder chosen yet. Choose one in the Tusk's Lore card above, then refresh.
     [button "Refresh"]
     No lore folder found next to the app.
     Drag & drop PDF / DOCX / TXT / MD files here
-    or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-    [button "Choose files" disabled] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore" disabled]
+    or drop them straight into the lore folder in File Explorer, then Refresh.
+    [button "Choose files" disabled] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder" disabled]
     [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
     No lore loaded."
 `;
@@ -3302,16 +3393,14 @@ Walks through the configuration that works best, and shows you exactly what it w
   API key
   Not configured
   [button "Add"]
-    [summary "Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, run \`claude login\`, then check again." closed] Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, run \`claude login\`, then check again. [button "Check again"]
+    [summary "Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, then open this row and press Sign in. The Docker version installs it when you press Sign in." closed] Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, then open this row and press Sign in. The Docker version installs it when you press Sign in. [button "Check again"]
     Claude Code (your subscription)
     Uses your own locally-installed Claude Code subscription as the LLM — no API key. Select it as the active provider (or per-phase) once it shows connected below.
     [button "Recheck"]
     CLI not foundLogin not detected
-    Install Claude Code, then log in
-    Install it from [link "docs.claude.com/en/docs/claude-code" href="https://docs.claude.com/en/docs/claude-code"] .
-    Run claude login and pick your Pro/Max plan.
-    Click Recheck.
-    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription — this app never handles login.
+    [button "Sign in to Claude Code"] Signs in with your own Pro or Max plan. Claude Code keeps the login on this computer; Tusk's Tomes never sees it.
+    Claude Code isn't installed here yet. On a desktop install, install it from [link "docs.claude.com/en/docs/claude-code" href="https://docs.claude.com/en/docs/claude-code"] first. The Docker version downloads it for you when you press Sign in.
+    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription, and Claude Code keeps its own login.
     [checkbox "Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed." unchecked] Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed.
     [summary "Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again." closed] Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again. [button "Check again"]
     Uses your own locally-installed OpenAI Codex CLI (ChatGPT Plus/Pro) as a provider — no API key, runs bill against the subscription you already pay for. The app never handles the login.
@@ -3475,16 +3564,14 @@ Walks through the configuration that works best, and shows you exactly what it w
   API key
   Not configured
   [button "Add"]
-    [summary "Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, run \`claude login\`, then check again." open] Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, run \`claude login\`, then check again. [button "Check again"]
+    [summary "Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, then open this row and press Sign in. The Docker version installs it when you press Sign in." open] Claude Code (your subscription)ExperimentalNot foundThe claude CLI was not found on this machine. Install Claude Code, then open this row and press Sign in. The Docker version installs it when you press Sign in. [button "Check again"]
     Claude Code (your subscription)
     Uses your own locally-installed Claude Code subscription as the LLM — no API key. Select it as the active provider (or per-phase) once it shows connected below.
     [button "Recheck"]
     CLI not foundLogin not detected
-    Install Claude Code, then log in
-    Install it from [link "docs.claude.com/en/docs/claude-code" href="https://docs.claude.com/en/docs/claude-code"] .
-    Run claude login and pick your Pro/Max plan.
-    Click Recheck.
-    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription — this app never handles login.
+    [button "Sign in to Claude Code"] Signs in with your own Pro or Max plan. Claude Code keeps the login on this computer; Tusk's Tomes never sees it.
+    Claude Code isn't installed here yet. On a desktop install, install it from [link "docs.claude.com/en/docs/claude-code" href="https://docs.claude.com/en/docs/claude-code"] first. The Docker version downloads it for you when you press Sign in.
+    Heads up: if ANTHROPIC_API_KEY is set in your environment it would override your subscription and bill the API. Tusk's Tomes strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their own subscription, and Claude Code keeps its own login.
     [checkbox "Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed." unchecked] Explicit-content failsafeIf Claude Code refuses or blanks a chunk, redo just that chunk on a permissive model mid-run; and after a run where a refusal was detected, offer a pass that reconciles the chronicle against the raw transcript to restore softened or omitted gore, profanity and sexual references. Off by default — ideally never needed.
     [summary "Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again." open] Codex (your ChatGPT subscription)ExperimentalNot foundThe codex CLI was not found on this machine. Install it (npm i -g @openai/codex), run \`codex login\`, then check again. [button "Check again"]
     Uses your own locally-installed OpenAI Codex CLI (ChatGPT Plus/Pro) as a provider — no API key, runs bill against the subscription you already pay for. The app never handles the login.
@@ -3623,18 +3710,18 @@ exports[`first run: no keys, no audio, no content > every tab, in order > Tome o
 "Jump to
 [button "Lore source"]
 [button "Names & corrections"]
-  [summary "Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.5" closed] Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.5
+  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains.5" closed] Lore sourceLore folderWhere your canon is read from, and the notes it contains.5
   Lore Source
   Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
-  [radio "Tusks-Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Tusks-Lore folder. Your Obsidian vault is configured but not in use.
+  [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
+  Active: Lore folder. Your Obsidian vault is configured but not in use.
   Obsidian Vault Lore (read-only)Experimental
-  Ground chronicles against an Obsidian vault instead of the Tusks-Lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
+  Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
   Vault path
   [textbox "Vault path Browse…" value="" placeholder="e.g. D:\\\\\\\\Obsidian or ~/Vault"] [button "Browse…"]
   Vault not foundno entity-index (will walk notes)
-  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged).
+  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged).
   [checkbox "Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context." unchecked] Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context.
   [checkbox "Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect." unchecked] Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect.
   [button "Save"] [button "Reindex vault" disabled]
@@ -3642,13 +3729,15 @@ exports[`first run: no keys, no audio, no content > every tab, in order > Tome o
   The single highest-value field is aliases: in each note's frontmatter — list nicknames / alternate spellings so grounding can map them to canonical names.
   One note per entity, with a type: (npc, pc, location, faction, deity…).
   Recommended plugins are shown above with live status (read from your vault's enabled-plugins list).
-  Tusk's Lore — shared lore base
-  A sibling folder both Tusk's Tomes and Tusk's Vault read from. Tomes saves finished chronicles into Tusks-Lore/Sessions/ as structured .docx files; Vault treats the same folder as a lore corpus for in-Discord retrieval. Drop the folder as a sibling of this repo (e.g. Documents/Tusks-Lore/) and it gets auto-detected on next start.
-  [button "Re-detect Tusk's Lore"]
-  Tusk's Lore not detected.
-  Click below and Tomes will create <default-lore-path> with a marker file plus an empty Sessions/ subfolder. Vault auto-detects the same folder once it's there.
+  Tusk's Lore — shared lore folder
+  The folder you pick for both Tusk's Tomes and Tusk's Vault: Tomes saves everything it makes there (chronicles, cleaned transcripts and your saved runs) and Vault reads it. It can be any folder, including one in Google Drive or another synced drive. App settings stay on this computer.
+  [button "Check the lore folder again"]
+  No lore folder chosen yet.
+  Choose the folder below. Tomes saves its chronicles there and Tusk's Vault reads it. Tomes adds a tusks-lore.json marker and a Sessions/ folder, and leaves everything already in the folder alone.
   • No lore folder found.
-  [button "Create Tusk's Lore"]
+  Where your lore folder lives
+  Pick a folder, with any name. The folder you pick is the lore folder: Tomes saves into it, adding only its own files. To move your existing lore, move the folder first, then choose it here. Tusk's Vault on this computer follows the folder chosen here.
+  [button "Choose folder…"] [button "Type a path"]
   Paired with Tusk's Vault
   Tusk's Vault is the sister project — a NotebookLM-style lore assistant for your campaign that lives in your Discord. If you install it as a sibling directory to this repo, finished chronicles can be pushed into Vault's Lore folder with one click and Vault will cite them when players ask in-game questions. [link "View Tusk's Vault on GitHub" href="https://github.com/KochiTusker/Tusks-Vault"]
   [button "Re-detect Tusk's Vault"]
@@ -3656,13 +3745,13 @@ exports[`first run: no keys, no audio, no content > every tab, in order > Tome o
   Pair the projects by installing the Vault repo as a sibling directory of this one — e.g. if Tomes is at~/Tusks-Tomes(or C:/Users/<you>/Tusks-Tomes on Windows), clone Vault to ~/Tusks-Vault. Or set TUSKS_VAULT_DIR in .env to point at your Vault checkout if it lives somewhere else.
   • Sister project not found.
     [summary "Lore libraryThe notes and documents the AI grounds your chronicle against.2" closed] Lore libraryThe notes and documents the AI grounds your chronicle against.2
-    Knowledge Base — Tusks-Lore folder
-    Tusks-Lore folder not detected. Create it from Settings, then refresh.
+    Knowledge Base — lore folder
+    No lore folder chosen yet. Choose one in the Tusk's Lore card above, then refresh.
     [button "Refresh"]
     No lore folder found next to the app.
     Drag & drop PDF / DOCX / TXT / MD files here
-    or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-    [button "Choose files" disabled] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore" disabled]
+    or drop them straight into the lore folder in File Explorer, then Refresh.
+    [button "Choose files" disabled] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder" disabled]
     [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
     No lore loaded.
   [summary "Names & correctionsFix names transcription mishears, and map speakers to characters." open] Names & correctionsFix names transcription mishears, and map speakers to characters.
@@ -3688,18 +3777,18 @@ exports[`first run: no keys, no audio, no content > every tab, in order > Tome o
 "Jump to
 [button "Lore source"]
 [button "Names & corrections"]
-  [summary "Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains." open] Lore sourceTusks-Lore folderWhere your canon is read from, and the notes it contains.
+  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
   Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
-  [radio "Tusks-Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Tusks-Lore folder. Your Obsidian vault is configured but not in use.
+  [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
+  Active: Lore folder. Your Obsidian vault is configured but not in use.
   Obsidian Vault Lore (read-only)Experimental
-  Ground chronicles against an Obsidian vault instead of the Tusks-Lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
+  Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
   Vault path
   [textbox "Vault path Browse…" value="" placeholder="e.g. D:\\\\\\\\Obsidian or ~/Vault"] [button "Browse…"]
   Vault not foundno entity-index (will walk notes)
-  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of Tusks-Lore. When off, Tusks-Lore is used (unchanged).
+  [checkbox "Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged)." unchecked] Use this vault as the lore sourceWhen on, grounding + the chronicle Knowledge Base come from the vault instead of the lore folder. When off, the lore folder is used (unchanged).
   [checkbox "Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context." unchecked] Relationship enrichment (Mode-B)Prepend each note with a one-line summary of its frontmatter relationships (affiliations, related, patron, allies/enemies) so the chronicle has richer context.
   [checkbox "Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect." unchecked] Use the vault's CLAUDE.md as grounding contextOff by default. When on, your vault's CLAUDE.md navigation guide is injected as a bounded context block so grounding understands how your lore is organised. Changes grounding output — leave off unless you've tuned a CLAUDE.md for this.No CLAUDE.md in this vault yet — generate one from the Tome of Lore tab (needs the Claude Code add-on) or add your own. Until then this toggle has no effect.
   [button "Save"] [button "Reindex vault" disabled]
@@ -3707,13 +3796,15 @@ exports[`first run: no keys, no audio, no content > every tab, in order > Tome o
   The single highest-value field is aliases: in each note's frontmatter — list nicknames / alternate spellings so grounding can map them to canonical names.
   One note per entity, with a type: (npc, pc, location, faction, deity…).
   Recommended plugins are shown above with live status (read from your vault's enabled-plugins list).
-  Tusk's Lore — shared lore base
-  A sibling folder both Tusk's Tomes and Tusk's Vault read from. Tomes saves finished chronicles into Tusks-Lore/Sessions/ as structured .docx files; Vault treats the same folder as a lore corpus for in-Discord retrieval. Drop the folder as a sibling of this repo (e.g. Documents/Tusks-Lore/) and it gets auto-detected on next start.
-  [button "Re-detect Tusk's Lore"]
-  Tusk's Lore not detected.
-  Click below and Tomes will create <default-lore-path> with a marker file plus an empty Sessions/ subfolder. Vault auto-detects the same folder once it's there.
+  Tusk's Lore — shared lore folder
+  The folder you pick for both Tusk's Tomes and Tusk's Vault: Tomes saves everything it makes there (chronicles, cleaned transcripts and your saved runs) and Vault reads it. It can be any folder, including one in Google Drive or another synced drive. App settings stay on this computer.
+  [button "Check the lore folder again"]
+  No lore folder chosen yet.
+  Choose the folder below. Tomes saves its chronicles there and Tusk's Vault reads it. Tomes adds a tusks-lore.json marker and a Sessions/ folder, and leaves everything already in the folder alone.
   • No lore folder found.
-  [button "Create Tusk's Lore"]
+  Where your lore folder lives
+  Pick a folder, with any name. The folder you pick is the lore folder: Tomes saves into it, adding only its own files. To move your existing lore, move the folder first, then choose it here. Tusk's Vault on this computer follows the folder chosen here.
+  [button "Choose folder…"] [button "Type a path"]
   Paired with Tusk's Vault
   Tusk's Vault is the sister project — a NotebookLM-style lore assistant for your campaign that lives in your Discord. If you install it as a sibling directory to this repo, finished chronicles can be pushed into Vault's Lore folder with one click and Vault will cite them when players ask in-game questions. [link "View Tusk's Vault on GitHub" href="https://github.com/KochiTusker/Tusks-Vault"]
   [button "Re-detect Tusk's Vault"]
@@ -3721,13 +3812,13 @@ exports[`first run: no keys, no audio, no content > every tab, in order > Tome o
   Pair the projects by installing the Vault repo as a sibling directory of this one — e.g. if Tomes is at~/Tusks-Tomes(or C:/Users/<you>/Tusks-Tomes on Windows), clone Vault to ~/Tusks-Vault. Or set TUSKS_VAULT_DIR in .env to point at your Vault checkout if it lives somewhere else.
   • Sister project not found.
     [summary "Lore libraryThe notes and documents the AI grounds your chronicle against." open] Lore libraryThe notes and documents the AI grounds your chronicle against.
-    Knowledge Base — Tusks-Lore folder
-    Tusks-Lore folder not detected. Create it from Settings, then refresh.
+    Knowledge Base — lore folder
+    No lore folder chosen yet. Choose one in the Tusk's Lore card above, then refresh.
     [button "Refresh"]
     No lore folder found next to the app.
     Drag & drop PDF / DOCX / TXT / MD files here
-    or drop them straight into Tusks-Lore in File Explorer, then Refresh.
-    [button "Choose files" disabled] [button "Convert one .docx → .md"] [button "Bulk convert .docx in Tusks-Lore" disabled]
+    or drop them straight into the lore folder in File Explorer, then Refresh.
+    [button "Choose files" disabled] [button "Convert one .docx → .md"] [button "Bulk convert .docx in the lore folder" disabled]
     [file-input accept=".pdf,.docx,.txt,.md" multiple] [file-input accept=".docx" multiple]
     No lore loaded.
   [summary "Names & correctionsFix names transcription mishears, and map speakers to characters." open] Names & correctionsFix names transcription mishears, and map speakers to characters.
@@ -3762,7 +3853,8 @@ exports[`first run: no keys, no audio, no content > every tab, in order > reques
 exports[`first run: no keys, no audio, no content > every tab, in order > requests after opening Help 1`] = `"GET /api/docs"`;
 
 exports[`first run: no keys, no audio, no content > every tab, in order > requests after opening Settings 1`] = `
-"GET /api/claude-code/status
+"GET /api/claude-code/sign-in
+GET /api/claude-code/status
 GET /api/codex/status
 GET /api/diagnose/recent
 GET /api/diagnostics/config

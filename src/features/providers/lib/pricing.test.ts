@@ -10,8 +10,9 @@ import { DEFAULT_RETRIEVAL_MAX_CHARS } from '@/features/lore'
 
 describe('rateFor — multi-provider pricing lookup', () => {
   it('returns Gemini Paid Pro rate', () => {
-    expect(rateFor('gemini', 'paid', 'gemini-2.5-pro')).toEqual({
-      input: 1.25, output: 10.0, cachedInput: 0.31,
+    expect(rateFor('gemini', 'paid', 'gemini-2.5-pro')).toMatchObject({
+      input: 1.25, output: 10.0, cachedInput: 0.125,
+      longContext: { aboveInputTokens: 200_000, input: 2.5, output: 15 },
     })
   })
 
@@ -121,7 +122,11 @@ describe('estimateRunCost — calibration against the documented per-session fig
     // thinking-token correction this produced under a dollar, which is the
     // failure this guards against.
     expect(r.totalDollars).toBeGreaterThan(2)
-    expect(r.totalDollars).toBeLessThan(7)
+    // Was < 7. Condense ships the whole 2.13 MB vault in one ~550k-token call,
+    // past Pro's 200k step, where Google bills every token of the request at
+    // $2.50 / $15 instead of $1.25 / $10. The estimate ignored that step until
+    // 2026-12-15, so this bracket was set against a figure that was too low.
+    expect(r.totalDollars).toBeLessThan(10)
   })
 
   it('prices Phase 1 and Phase 3 as the dominant phases', () => {

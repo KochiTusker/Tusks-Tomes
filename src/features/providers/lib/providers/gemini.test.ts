@@ -476,7 +476,7 @@ describe('GeminiProvider.activeKeyFingerprint — used by verbose dialog', () =>
 
 describe('GeminiProvider.createPrefixCache + deletePrefixCache', () => {
   // The provider's createPrefixCache / deletePrefixCache go through
-  // `this.activeClient().caches.create({...})` / `.caches.delete({...})`.
+  // `this.activeClient().client.caches.create({...})` / `.caches.delete({...})`.
   // Stub the activeClient method to inject a fake caches object and
   // assert the lifecycle. Avoids hitting the real Google API while still
   // exercising the real code path.
@@ -486,7 +486,7 @@ describe('GeminiProvider.createPrefixCache + deletePrefixCache', () => {
     delete?: (params: { name: string }) => Promise<void>
   }) {
     ;(p as unknown as { activeClient: () => unknown }).activeClient = () =>
-      ({ caches }) as unknown
+      ({ client: { caches } }) as unknown
   }
 
   it('skips create when the cacheable prefix is too small (< ~1000 tokens)', async () => {
@@ -693,6 +693,9 @@ describe('T3.1 — auto-tier flip via HARD_ZERO_QUOTA_PATTERNS', () => {
     ;(p as unknown as { freeClient: unknown }).freeClient = {
       models: { generateContent: freeGenerate },
     }
+    // The clients are stubbed in place of the real ones, which the provider
+    // would otherwise build from the keys on its first call.
+    ;(p as unknown as { clientsBuilt: boolean }).clientsBuilt = true
     return { paidGenerate, freeGenerate }
   }
 
@@ -759,6 +762,7 @@ describe('T3.1 — auto-tier flip via HARD_ZERO_QUOTA_PATTERNS', () => {
     ;(p as unknown as { freeClient: unknown }).freeClient = {
       models: { generateContent: freeGenerate },
     }
+    ;(p as unknown as { clientsBuilt: boolean }).clientsBuilt = true
     const result = await p.generate(
       { model: 'gemini-2.5-pro', systemPrompt: '', userPrompt: 'hello', maxOutputTokens: 100, safetyMode: 'permissive' },
       {},

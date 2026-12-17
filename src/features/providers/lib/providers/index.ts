@@ -13,8 +13,13 @@ import { GeminiProvider, type GeminiTier } from './gemini'
 import { LocalProviderAdapter } from './localAdapter'
 import { OpenRouterProvider } from './openrouter'
 import { getCurrentProviderId, isLocalProvider } from './settings'
+import { loadGeminiSdk, loadOpenAiSdk } from './sdkLoader'
+// Re-exported for the pipeline goldens, which load both SDKs before their
+// fake clock starts and reach the registry through this file.
+export { loadGeminiSdk, loadOpenAiSdk }
 import type { LLMProvider, ProviderName } from './llm'
 import { vlog } from '@/features/maintenance'
+import { recordSpend } from '../spendMeter'
 
 type CloudKeys = {
   gemini?: string
@@ -36,6 +41,31 @@ let codexSingleton: CodexProvider | null = null
 let openrouterSingleton: OpenRouterProvider | null = null
 let initializing: Promise<void> | null = null
 
+/**
+ * Route every successful call's usage into the spend meter. Applied to each
+ * singleton as it is built, so every caller — the chunk loop, a refusal
+ * repair, a restore pass, a persona draft — is counted by the one hook,
+ * rather than each call site remembering to report.
+ *
+ * The prototype method is looked up per call, not captured, so a test that
+ * spies on a provider class after the singleton exists still intercepts it.
+ * Metering must never fail a call that succeeded: an error recording spend
+ * is logged and swallowed.
+ */
+function metered<T extends LLMProvider>(provider: T): T {
+  provider.generate = async (req, opts) => {
+    const proto = Object.getPrototypeOf(provider) as LLMProvider
+    const res = await proto.generate.call(provider, req, opts)
+    try {
+      recordSpend(provider.name, req.model, res.usage)
+    } catch (err) {
+      console.warn('[spend] could not record a call:', err)
+    }
+    return res
+  }
+  return provider
+}
+
 async function fetchKeys(): Promise<CloudKeys> {
   try {
     const res = await fetch('/api/provider-keys')
@@ -47,6 +77,19 @@ async function fetchKeys(): Promise<CloudKeys> {
   }
 }
 
+/** Start fetching the SDK behind each configured key, so it is usually in
+ *  place before the first call (see sdkLoader.ts). Deliberately not awaited:
+ *  the keys must be known the moment they arrive, as they always were, or a
+ *  card that checks for a key says it is missing while an SDK downloads. A
+ *  provider whose SDK has not arrived yet loads it on its first call; a failed
+ *  fetch here is retried then. */
+function preloadSdksFor(keys: CloudKeys): void {
+  const warn = (err: unknown) =>
+    console.warn('[providers] Could not load a cloud SDK yet; it will load on first use:', err)
+  if (keys.gemini || keys.geminiFallback) loadGeminiSdk().catch(warn)
+  if (keys.openrouter) loadOpenAiSdk().catch(warn)
+}
+
 function rebuild(keys: CloudKeys): void {
   cloudKeys = keys
   vlog('refresh', {
@@ -54,25 +97,25 @@ function rebuild(keys: CloudKeys): void {
     haveGemini: !!keys.gemini,
     haveGeminiFallback: !!keys.geminiFallback,
   })
-  geminiAuto = new GeminiProvider({
+  geminiAuto = metered(new GeminiProvider({
     primaryKey: keys.gemini,
     fallbackKey: keys.geminiFallback ?? null,
     tier: 'auto',
-  })
-  geminiPaid = new GeminiProvider({
+  }))
+  geminiPaid = metered(new GeminiProvider({
     primaryKey: keys.gemini,
     fallbackKey: null,
     tier: 'paid',
-  })
-  geminiFree = new GeminiProvider({
+  }))
+  geminiFree = metered(new GeminiProvider({
     primaryKey: undefined,
     fallbackKey: keys.geminiFallback ?? null,
     tier: 'free',
-  })
-  localSingleton = new LocalProviderAdapter()
-  claudeCodeSingleton = new ClaudeCodeProvider()
-  codexSingleton = new CodexProvider()
-  openrouterSingleton = new OpenRouterProvider({ apiKey: keys.openrouter })
+  }))
+  localSingleton = metered(new LocalProviderAdapter())
+  claudeCodeSingleton = metered(new ClaudeCodeProvider())
+  codexSingleton = metered(new CodexProvider())
+  openrouterSingleton = metered(new OpenRouterProvider({ apiKey: keys.openrouter }))
 }
 
 export async function ensureProvidersInitialized(): Promise<void> {
@@ -82,6 +125,7 @@ export async function ensureProvidersInitialized(): Promise<void> {
     try {
       const keys = await fetchKeys()
       rebuild(keys)
+      preloadSdksFor(keys)
     } finally {
       initializing = null
     }
@@ -123,34 +167,34 @@ export async function refreshProviders(): Promise<void> {
 
 function geminiProvider(tier: GeminiTier = 'auto'): GeminiProvider {
   if (tier === 'paid') {
-    if (!geminiPaid) geminiPaid = new GeminiProvider({ tier: 'paid' })
+    if (!geminiPaid) geminiPaid = metered(new GeminiProvider({ tier: 'paid' }))
     return geminiPaid
   }
   if (tier === 'free') {
-    if (!geminiFree) geminiFree = new GeminiProvider({ tier: 'free' })
+    if (!geminiFree) geminiFree = metered(new GeminiProvider({ tier: 'free' }))
     return geminiFree
   }
-  if (!geminiAuto) geminiAuto = new GeminiProvider({ tier: 'auto' })
+  if (!geminiAuto) geminiAuto = metered(new GeminiProvider({ tier: 'auto' }))
   return geminiAuto
 }
 
 function localProvider(): LocalProviderAdapter {
-  if (!localSingleton) localSingleton = new LocalProviderAdapter()
+  if (!localSingleton) localSingleton = metered(new LocalProviderAdapter())
   return localSingleton
 }
 
 function claudeCodeProvider(): ClaudeCodeProvider {
-  if (!claudeCodeSingleton) claudeCodeSingleton = new ClaudeCodeProvider()
+  if (!claudeCodeSingleton) claudeCodeSingleton = metered(new ClaudeCodeProvider())
   return claudeCodeSingleton
 }
 
 function codexProvider(): CodexProvider {
-  if (!codexSingleton) codexSingleton = new CodexProvider()
+  if (!codexSingleton) codexSingleton = metered(new CodexProvider())
   return codexSingleton
 }
 
 function openrouterProvider(): OpenRouterProvider {
-  if (!openrouterSingleton) openrouterSingleton = new OpenRouterProvider()
+  if (!openrouterSingleton) openrouterSingleton = metered(new OpenRouterProvider())
   return openrouterSingleton
 }
 

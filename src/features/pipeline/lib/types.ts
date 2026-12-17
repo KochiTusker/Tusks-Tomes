@@ -80,6 +80,14 @@ export type ExtrasOutput = {
   quotes: Quote[]
 }
 
+/** One of the lists Phase 4 extracts. A run may ask for only some of them
+ *  (a Reforge that redoes the quotes and keeps the jests and gore); a run that
+ *  names none asks for all three. */
+export type ExtrasCategory = keyof ExtrasOutput
+
+/** Every extras category, in the order the UI lists them. */
+export const EXTRAS_CATEGORIES: readonly ExtrasCategory[] = ['quotes', 'jests', 'gore']
+
 export type CondenseOutput = {
   /** Tightened narrative aiming at ~30–50% of the original chronicle. */
   narrative: string
@@ -146,6 +154,9 @@ export type RefinementState = {
   groundedTranscript: string
   dmQuestions: DMQuestion[]
   dmAnswers: DMAnswers
+  /** The user's own rough notes on moments they found funny, given beside
+   *  the output picker. Steers Phase 4; absent on runs saved before it. */
+  funnyMoments?: string
   chronicle: string
   extras: ExtrasOutput | null
   /** Phase 6 output. Optional — only produced if the user runs the

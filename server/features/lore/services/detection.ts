@@ -1,79 +1,43 @@
-// Detection + creation for the shared `Tusks-Lore/` sibling folder.
+// Detection and choice of the shared lore folder.
 //
-// The folder is intended to be a single source of truth that both
-// Tusk's Tomes and Tusk's Vault can read from. Mirrors the auto-pair
-// pattern already used for Vault (server/features/lore/routes/vault.ts).
-//
-// Detection order (first match wins):
-//   1. Explicit override: $TUSKS_LORE_DIR
-//   2. Sibling lookup: <repoRoot>/../Tusks-Lore (+ case/separator variants)
-//
-// A directory counts as a Tusks-Lore install if it contains a
-// `tusks-lore.json` marker file with shape { "version": 1, ... }. The
-// marker is what `POST /api/lore/create` writes when the user clicks
-// "Create Tusk's Lore" — it stops random directories named "Tusks-Lore"
-// from triggering false positives.
+// The folder is the single source of truth that both Tusk's Tomes and
+// Tusk's Vault read from, and the place Tomes saves everything it makes.
+// Where it is comes from server/platform/loreRoot.ts (env override, then the
+// folder chosen in the app); this module adds the status the UI shows and
+// the "choose a folder" flow. The folder the user picks is the folder: Tomes
+// adds its own files to it and never moves or removes anything there.
 
 import path from 'node:path'
-import { repoRoot } from '../../../platform/repoRoot.js'
 import { promises as fs } from 'node:fs'
 import { ensureWritable } from '../../../platform/fsProbe.js'
+import {
+  initialiseLoreFolder,
+  isLoreFolder,
+  loreTranscriptsDir,
+  resolveLoreRoot,
+  writeChosenLorePath,
+  type LoreRootSource,
+} from '../../../platform/loreRoot.js'
 
-const REPO_ROOT = repoRoot()
-
-const SIBLING_CANDIDATES = ['Tusks-Lore', 'tusks-lore', 'tusks_lore']
-
-export const LORE_MARKER_FILENAME = 'tusks-lore.json'
-export const LORE_MARKER_VERSION = 1
-
-export type LoreMarker = {
-  version: number
-  /** ISO timestamp when the marker was written. */
-  createdAt: string
-  /** Optional human-readable note for the user's own reference. */
-  notes?: string
-}
+export { LORE_MARKER_FILENAME, LORE_MARKER_VERSION } from '../../../platform/loreRoot.js'
 
 export type LoreStatus = {
   /** True iff we found a folder with a valid marker file. */
   found: boolean
   /** Absolute path to the lore root, when found. */
   loreRoot?: string
-  /** Absolute path to <loreRoot>/Sessions, when found. */
+  /** Absolute path to <loreRoot>/Sessions (chronicles), when found. */
   sessionsDir?: string
+  /** Absolute path to <loreRoot>/Transcripts (cleaned transcripts), when found. */
+  transcriptsDir?: string
   /** Number of .docx files currently in Sessions/ (recursive). */
   sessionsCount?: number
   /** True iff we successfully wrote a probe file under the folder. */
   writable?: boolean
   /** How we found the folder. */
-  source: 'env' | 'sibling' | 'none'
-  /** Diagnostics for the UI when found === false. */
+  source: LoreRootSource | 'none'
+  /** Diagnostics for the UI: why a configured location was passed over. */
   notes?: string[]
-}
-
-async function readMarker(dir: string): Promise<LoreMarker | null> {
-  try {
-    const raw = await fs.readFile(path.join(dir, LORE_MARKER_FILENAME), 'utf8')
-    const parsed = JSON.parse(raw) as Partial<LoreMarker>
-    if (typeof parsed.version !== 'number') return null
-    return {
-      version: parsed.version,
-      createdAt: typeof parsed.createdAt === 'string' ? parsed.createdAt : '',
-      notes: typeof parsed.notes === 'string' ? parsed.notes : undefined,
-    }
-  } catch {
-    return null
-  }
-}
-
-async function isLoreInstall(dir: string): Promise<boolean> {
-  try {
-    const stat = await fs.stat(dir)
-    if (!stat.isDirectory()) return false
-  } catch {
-    return false
-  }
-  return (await readMarker(dir)) !== null
 }
 
 async function countDocxFiles(dir: string): Promise<number> {
@@ -95,7 +59,11 @@ async function countDocxFiles(dir: string): Promise<number> {
   return count
 }
 
-async function statusFor(loreRoot: string, source: LoreStatus['source']): Promise<LoreStatus> {
+async function statusFor(
+  loreRoot: string,
+  source: LoreRootSource,
+  notes: string[] = [],
+): Promise<LoreStatus> {
   const sessionsDir = path.join(loreRoot, 'Sessions')
   const writable = await ensureWritable(sessionsDir)
   const sessionsCount = await countDocxFiles(sessionsDir)
@@ -103,80 +71,80 @@ async function statusFor(loreRoot: string, source: LoreStatus['source']): Promis
     found: true,
     loreRoot,
     sessionsDir,
+    transcriptsDir: loreTranscriptsDir(loreRoot),
     sessionsCount,
     writable,
     source,
+    ...(notes.length > 0 ? { notes } : {}),
   }
 }
 
 /** Resolve the lore folder. The optional `repoRoot` lets tests anchor the
- *  sibling lookup at an isolated temp tree; production callers omit it and
- *  get the module-level REPO_ROOT, which resolves to the worktree root. */
+ *  one-time adoption of an older install's folder at an isolated temp tree;
+ *  production callers omit it. */
 export async function detectLore(opts?: { repoRoot?: string }): Promise<LoreStatus> {
-  const root = opts?.repoRoot ?? REPO_ROOT
-  const notes: string[] = []
-
-  // 1. Env-var override.
-  const envDir = process.env.TUSKS_LORE_DIR?.trim()
-  if (envDir) {
-    const abs = path.isAbsolute(envDir) ? envDir : path.resolve(root, envDir)
-    if (await isLoreInstall(abs)) {
-      return statusFor(abs, 'env')
-    }
-    notes.push(
-      `TUSKS_LORE_DIR points at "${abs}" but no ${LORE_MARKER_FILENAME} marker was found there. ` +
-        `Either create one (via the "Create Tusk's Lore" button) or fix the path.`,
-    )
+  const resolved = await resolveLoreRoot(opts)
+  if (resolved.root && resolved.source !== 'none') {
+    return statusFor(resolved.root, resolved.source, resolved.notes)
   }
-
-  // 2. Sibling lookup.
-  const parent = path.dirname(root)
-  for (const name of SIBLING_CANDIDATES) {
-    const candidate = path.join(parent, name)
-    if (await isLoreInstall(candidate)) {
-      return statusFor(candidate, 'sibling')
-    }
-  }
-
-  notes.push(
-    `No Tusk's Lore folder detected as a sibling of ${root}. ` +
-      `Looked for ${SIBLING_CANDIDATES.map((n) => `"${n}"`).join(', ')}. ` +
-      `Click "Create Tusk's Lore" to set one up, or set TUSKS_LORE_DIR in .env if your folder lives elsewhere.`,
-  )
-  return { found: false, source: 'none', notes }
+  return { found: false, source: 'none', notes: resolved.notes }
 }
 
-/** Where to create the folder when the user clicks "Create Tusk's Lore".
- *  Honours `TUSKS_LORE_DIR` (matching the discovery behaviour in
- *  `detectLore()`) so tests can redirect creation into a temp directory
- *  instead of the real sibling path. Production callers leave the env
- *  var unset and get the sibling default. */
-export function defaultLorePath(): string {
-  const envDir = process.env.TUSKS_LORE_DIR?.trim()
-  if (envDir) {
-    return path.isAbsolute(envDir) ? envDir : path.resolve(REPO_ROOT, envDir)
-  }
-  return path.join(path.dirname(REPO_ROOT), 'Tusks-Lore')
-}
+// ---------------------------------------------------------------------------
+// Choosing where the lore folder lives.
+// ---------------------------------------------------------------------------
 
-/** Create the sibling Tusks-Lore folder + marker + Sessions subdir. */
-export async function createLoreFolder(): Promise<LoreStatus> {
-  const target = defaultLorePath()
-  await fs.mkdir(path.join(target, 'Sessions'), { recursive: true })
-  const markerPath = path.join(target, LORE_MARKER_FILENAME)
-  // Don't overwrite an existing marker — preserve whatever the user
-  // already had (notes, createdAt). Idempotent: clicking Create again
-  // just confirms the folder is there.
+export type LoreChoicePreview =
+  | {
+      ok: true
+      /** "use": the folder already is a lore folder. "create": Tomes will
+       *  set it up (a tusks-lore.json marker and a Sessions folder) and
+       *  leave everything already in it alone. */
+      action: 'use' | 'create'
+      /** The lore folder Tomes will use: the folder picked. */
+      target: string
+    }
+  | { ok: false; error: string }
+
+/** Decide what choosing `picked` would do, without touching the disk. The
+ *  folder picked is the lore folder, whatever it is called: a folder that
+ *  already holds the marker is used as it is, any other is set up in place. */
+export async function previewLoreChoice(picked: unknown): Promise<LoreChoicePreview> {
+  if (typeof picked !== 'string' || !picked.trim()) {
+    return { ok: false, error: 'Choose a folder first.' }
+  }
+  const dir = picked.trim()
+  if (dir.includes('\0') || !path.isAbsolute(dir)) {
+    return { ok: false, error: 'Enter the full path of a folder, for example G:\\My Drive\\Campaign Lore.' }
+  }
   try {
-    await fs.access(markerPath)
+    const stat = await fs.stat(dir)
+    if (!stat.isDirectory()) return { ok: false, error: `"${dir}" is a file, not a folder.` }
   } catch {
-    const marker: LoreMarker = {
-      version: LORE_MARKER_VERSION,
-      createdAt: new Date().toISOString(),
-      notes:
-        'Tusk\'s Lore — shared lore base for Tusk\'s Tomes (session .docx outputs) and Tusk\'s Vault (lore/chronicle indexing). Safe to commit to a private repo.',
-    }
-    await fs.writeFile(markerPath, JSON.stringify(marker, null, 2), 'utf8')
+    return { ok: false, error: `"${dir}" doesn't exist or can't be opened.` }
   }
-  return statusFor(target, 'sibling')
+  return { ok: true, action: (await isLoreFolder(dir)) ? 'use' : 'create', target: dir }
+}
+
+/** Make `picked` the lore folder: set it up when needed, check it can be
+ *  written, remember it. */
+export async function chooseLoreFolder(
+  picked: unknown,
+): Promise<{ ok: true; action: 'use' | 'create'; status: LoreStatus } | { ok: false; error: string }> {
+  const preview = await previewLoreChoice(picked)
+  if (!preview.ok) return preview
+  if (preview.action === 'create') await initialiseLoreFolder(preview.target)
+  const status = await statusFor(preview.target, 'chosen')
+  if (!status.writable) {
+    return { ok: false, error: `Tomes can't write to "${preview.target}". Check the folder's permissions.` }
+  }
+  await writeChosenLorePath(preview.target)
+  return { ok: true, action: preview.action, status }
+}
+
+/** Forget the chosen folder. Nothing on disk changes; Tomes then has no lore
+ *  folder until one is chosen (or TUSKS_LORE_DIR names one). */
+export async function clearChosenLoreFolder(): Promise<LoreStatus> {
+  await writeChosenLorePath(null)
+  return detectLore()
 }

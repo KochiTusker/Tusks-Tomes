@@ -1,0 +1,10 @@
+# Per-machine compose settings (TOMES_DATA and friends).
+.env
+# The default data folder: chronicles, lore, vault and diagnosis bundles.
+data/
+# Built launcher kits (kit/make-kit.sh).
+dist/
+# QA harness output (qa/qa.mjs).
+qa/results/
+# Support bundles (the support launcher): they describe one computer.
+tomes-support-*.txt

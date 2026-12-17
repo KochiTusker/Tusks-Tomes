@@ -24,6 +24,7 @@ import {
 } from '../services/sessions/liveSessionBridge.js'
 import { rejectInvalidId, safeResolveInside } from '../../../platform/validators.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import { sessionLoudness, tagLoudCues } from '../services/reactions/loudness.js'
 
 /** An implementation registered before the run state existed reports none. */
 function liveRunState(state: LiveState): LiveRunState {
@@ -197,6 +198,23 @@ export function sessionsRouter(): Router {
         return res.status(400).json({ error: 'malformed manifest sbvPath' })
       }
       await stat(fullPath)
+      // `?tag=loud` is the copy handed to the chronicle: cues a player said
+      // well above their own normal level carry a short marker the extras
+      // step reads as a hint. The plain download stays the untouched file.
+      // Measuring never blocks the hand-off: on any failure the untagged
+      // transcript is served.
+      if (req.query.tag === 'loud') {
+        const sbv = await readFile(fullPath, 'utf8')
+        let tagged = sbv
+        try {
+          const report = await sessionLoudness(req.params.id)
+          if (report) tagged = tagLoudCues(sbv, report.loud)
+        } catch (err) {
+          console.warn(`[sessions] loudness pass failed for ${req.params.id}:`, (err as Error).message)
+        }
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+        return res.send(tagged)
+      }
       res.setHeader('Content-Type', 'text/plain; charset=utf-8')
       // RFC 6266 encoded form. The id is already isValidSessionId() so
       // it's [a-zA-Z0-9_-]{1,64} — encodeURIComponent is a no-op for

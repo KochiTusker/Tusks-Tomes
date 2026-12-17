@@ -121,7 +121,7 @@ describe('buildMarkdown (full export — back-compat)', () => {
         gore: [],
         quotes: [
           {
-            speaker: 'Eamon, Maeve & Verity',
+            speaker: 'Emeka, Lucian & Vesna',
             line: 'flattened fallback',
             kind: 'funny',
             // Deliberately does NOT open with a character name. Rendered, this
@@ -131,19 +131,19 @@ describe('buildMarkdown (full export — back-compat)', () => {
             // would then move on while this expectation kept the old name.
             context: 'The mule had gone missing two days earlier.',
             exchange: [
-              { speaker: 'Eamon', line: 'Did you feed the mule this morning?' },
-              { speaker: 'Maeve', line: 'I always feed the mule.' },
-              { speaker: 'Verity', line: "You can't even see the mule from here." },
+              { speaker: 'Emeka', line: 'Did you feed the mule this morning?' },
+              { speaker: 'Lucian', line: 'I always feed the mule.' },
+              { speaker: 'Vesna', line: "You can't even see the mule from here." },
             ],
           },
         ],
       },
       condensed: null,
     })
-    expect(md).toContain('- **Eamon, Maeve & Verity** — _The mule had gone missing two days earlier._')
-    expect(md).toContain('  - **Eamon:** "Did you feed the mule this morning?"')
-    expect(md).toContain('  - **Maeve:** "I always feed the mule."')
-    expect(md).toContain('  - **Verity:** "You can\'t even see the mule from here."')
+    expect(md).toContain('- **Emeka, Lucian & Vesna** — _The mule had gone missing two days earlier._')
+    expect(md).toContain('  - **Emeka:** "Did you feed the mule this morning?"')
+    expect(md).toContain('  - **Lucian:** "I always feed the mule."')
+    expect(md).toContain('  - **Vesna:** "You can\'t even see the mule from here."')
     // The flattened fallback is for legacy consumers, not the markdown export.
     expect(md).not.toContain('flattened fallback')
   })

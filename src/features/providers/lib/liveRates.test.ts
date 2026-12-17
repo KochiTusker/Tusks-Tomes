@@ -81,6 +81,16 @@ describe('liveRateFor — precedence and zero-cost invariants', () => {
   })
 })
 
+describe('gemini mapping — exact catalogue ids', () => {
+  it('prices an id the family rules cannot parse from its google/ entry', () => {
+    const r = buildLiveRateResolver([m('google/gemini-4-hydrogen', 1.5, 7.5, 0.075)])!
+    expect(r.gemini('gemini-4-hydrogen')).toMatchObject({ input: 1.5, output: 7.5 })
+  })
+  it('returns null for an element name the catalogue does not list', () => {
+    expect(resolver.gemini('gemini-4-hydrogen')).toBeNull()
+  })
+})
+
 describe('estimateRunCost with live rates', () => {
   const args = {
     transcriptChars: 240_000,
@@ -95,8 +105,9 @@ describe('estimateRunCost with live rates', () => {
     const live = estimateRunCost({ ...args, liveRates: resolver })
     const phase3 = (e: typeof live) => e.perPhase.find((p) => p.phase === 'phase3_chronicle')!.dollars
     const phase4 = (e: typeof live) => e.perPhase.find((p) => p.phase === 'phase4_extras')!.dollars
-    // Gemini pro: $1.25/$10 static → $2/$12 live (the handover's discrepancy, resolved).
-    expect(phase3(live)).toBeGreaterThan(phase3(offline))
+    // Gemini pro: the static table was $1.25/$10 against a live $2/$12. It
+    // now carries 3.1 Pro's own rate, so the two paths agree.
+    expect(phase3(live)).toBeCloseTo(phase3(offline), 6)
     // OpenRouter deepseek: generic $1.25/$10 fallback → real $0.038/$0.14.
     expect(phase4(live)).toBeLessThan(phase4(offline) / 10)
   })

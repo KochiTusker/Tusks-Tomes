@@ -1,5 +1,5 @@
-// React-side client for /api/lore — Tusks-Lore sibling detection +
-// chronicle .docx export.
+// React-side client for /api/lore — Tusk's Lore folder detection, choosing
+// where it lives, and chronicle .docx export.
 
 import { apiJson } from '@/platform/apiClient'
 import type { ExtrasOutput, CondenseOutput } from '@/features/pipeline'
@@ -8,20 +8,55 @@ export type LoreStatus = {
   found: boolean
   loreRoot?: string
   sessionsDir?: string
+  /** Where cleaned transcripts are written (<lore>/Transcripts). */
+  transcriptsDir?: string
   sessionsCount?: number
   writable?: boolean
-  source: 'env' | 'sibling' | 'none'
+  /** env: TUSKS_LORE_DIR (an install's own folder, Docker's mount). chosen: picked in the app. */
+  source: 'env' | 'chosen' | 'none'
   notes?: string[]
-  /** Where "Create Tusk's Lore" would put the folder if clicked. */
-  defaultPath?: string
 }
 
 export async function getLoreStatus(): Promise<LoreStatus> {
   return apiJson<LoreStatus>('/api/lore/status', { errorMode: 'text', bodySlice: 200 })
 }
 
-export async function createLoreFolder(): Promise<LoreStatus> {
-  return apiJson<LoreStatus>('/api/lore/create', { method: 'POST', errorMode: 'json' })
+export type LoreChoicePreview =
+  | { ok: true; action: 'use' | 'create'; target: string }
+  | { ok: false; error: string }
+
+export type LorePickResult =
+  | { ok: true; path: string; preview: LoreChoicePreview }
+  | { ok: false; reason: 'cancelled' | 'unavailable' | 'error'; detail?: string }
+
+/** Open the native folder dialog on this computer. */
+export async function pickLoreLocation(): Promise<LorePickResult> {
+  return apiJson<LorePickResult>('/api/lore/location/pick', { method: 'POST', errorMode: 'json' })
+}
+
+/** What choosing a typed path would do, without changing anything. */
+export async function previewLoreLocation(path: string): Promise<LoreChoicePreview> {
+  return apiJson<LoreChoicePreview>('/api/lore/location/preview', {
+    method: 'POST',
+    body: { path },
+    errorMode: 'json',
+  })
+}
+
+/** Make a folder the lore folder, setting it up when needed. */
+export async function chooseLoreLocation(
+  path: string,
+): Promise<LoreStatus & { ok: true; action: 'use' | 'create' }> {
+  return apiJson<LoreStatus & { ok: true; action: 'use' | 'create' }>('/api/lore/location', {
+    method: 'PUT',
+    body: { path },
+    errorMode: 'json',
+  })
+}
+
+/** Forget the chosen folder. Nothing on disk changes. */
+export async function resetLoreLocation(): Promise<LoreStatus> {
+  return apiJson<LoreStatus>('/api/lore/location', { method: 'DELETE', errorMode: 'json' })
 }
 
 export type LoreSaveResult = {

@@ -159,6 +159,15 @@ export type PipelineEvent =
       skippedChunks: number
       totalChunks: number
     }
+  // Phase 2 proposed transcript fixes. `applied` passed the guard in
+  // auditFixes.ts and are now in the grounded transcript; `rejected` were
+  // left alone because they were not clear-cut.
+  | {
+      type: 'audit_fixes'
+      phase: PhaseId
+      applied: number
+      rejected: number
+    }
 
 export type PipelineCallbacks = {
   onEvent: (e: PipelineEvent) => void

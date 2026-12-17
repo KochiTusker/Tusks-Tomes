@@ -9,8 +9,10 @@
 //     can't self-update; user has to re-download).
 //   - Refuses to act if the user isn't on the main branch (won't
 //     surprise feature-branch work).
-//   - Refuses to apply if the working tree is dirty (won't clobber
-//     uncommitted edits).
+//   - Refuses to apply if a tracked file has uncommitted edits (won't
+//     clobber them). Untracked files don't count: `git pull --ff-only`
+//     already refuses to overwrite one, so a stray file the update never
+//     touches (a screenshot, a scratch note) must not block the update.
 //   - Refuses non-fast-forward pulls (no surprise merge commits).
 //
 // Concurrency:
@@ -187,7 +189,8 @@ async function computeStatus(remote: UpdaterRemote): Promise<UpdaterStatus> {
 
   const branchRes = await runGit(['rev-parse', '--abbrev-ref', 'HEAD'])
   const branch = branchRes.code === 0 ? branchRes.stdout : null
-  const statusRes = await runGit(['status', '--porcelain'])
+  // Tracked files only; see the safety rails at the top of the file.
+  const statusRes = await runGit(['status', '--porcelain', '--untracked-files=no'])
   const dirtyLines = statusRes.stdout
     .split('\n')
     .map((l) => l.trim())

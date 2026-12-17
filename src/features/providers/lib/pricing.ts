@@ -16,32 +16,99 @@ import { MAX_OUTPUT_TOKENS } from './constants'
 import type { LiveRateResolver } from './liveRates'
 import { DEFAULT_RETRIEVAL_MAX_CHARS, COMPACT_KB_MAX_CHARS } from '@/features/lore'
 import { GEMINI_FLASH, GEMINI_FLASH_LITE, GEMINI_PRO } from '@shared/models/catalogue'
+import { classifyGeminiTier } from '@shared/models/geminiTier'
 
 export interface ModelRate {
   input: number
   output: number
   /** Cached prompt-prefix rate (Gemini explicit-cache; not all models have it). */
   cachedInput?: number
+  /** A dearer rate for long prompts. Google bills EVERY token of a request at
+   *  the higher rate once its prompt passes `aboveInputTokens`, so this is a
+   *  step, not a marginal band. Only the Pro models have one today. */
+  longContext?: {
+    aboveInputTokens: number
+    input: number
+    output: number
+    cachedInput?: number
+  }
 }
 
-/** Per-million-token USD pricing for Gemini models. Paid only — Free is $0. */
+/** Google's 200k-token step on the Pro models. */
+const PRO_LONG_CONTEXT = 200_000
+
+/**
+ * Per-million-token USD pricing for Gemini models, Standard tier. Paid only —
+ * Free is $0.
+ *
+ * Checked 2026-12-15 against Google's pricing page and model launch posts.
+ * Where only a secondary source carried a price (3.5 Flash-Lite, 3.6 and 3.8
+ * Flash), the comment says so. The live OpenRouter catalogue overrides this
+ * table whenever it lists the same `google/<id>` (liveRates.ts), so this is
+ * the offline fallback, not the authority. The authority for what a run
+ * actually cost is the spend meter (spendMeter.ts), which prices Google's own
+ * per-call token counts.
+ *
+ * What changed on 2026-12-15, and why each mattered:
+ *   - 3.5 / 3.6 Flash were priced at 2.5 Flash rates ($0.30 / $2.50), a
+ *     third or less of what they bill.
+ *   - `gemini-3-pro` was priced at 2.5 Pro rates; it is gone, and 3.1 Pro
+ *     bills $2 / $12, doubling past 200k tokens.
+ *   - Gemini 4 (Hydrogen, Neon, Carbon, Argon) had no rows and fell through
+ *     to the generic fallback.
+ *   - The 2.5 cached-input rates were the old 25%-of-input figures; Google
+ *     now charges 10%.
+ *   - 2.0 Flash and Flash-Lite shut down on 2026-06-01 and are removed.
+ */
+const GEMINI_3_1_PRO: ModelRate = {
+  input: 2.0, output: 12.0, cachedInput: 0.2,
+  longContext: { aboveInputTokens: PRO_LONG_CONTEXT, input: 4.0, output: 18.0, cachedInput: 0.4 },
+}
+// Introductory price, per secondary sources; Google has announced it doubles
+// to $1.50 / $7.50 on 2027-01-01.
+const GEMINI_3_8_FLASH: ModelRate = { input: 0.75, output: 3.75, cachedInput: 0.075 }
+// Secondary source.
+const GEMINI_3_5_FLASH_LITE: ModelRate = { input: 0.30, output: 2.50, cachedInput: 0.03 }
+
 export const GEMINI_PRICING: Record<'paid', Record<string, ModelRate>> = {
   paid: {
-    [GEMINI_PRO]:         { input: 1.25, output: 10.00, cachedInput: 0.31 },
-    [GEMINI_FLASH]:       { input: 0.30, output:  2.50, cachedInput: 0.075 },
-    [GEMINI_FLASH_LITE]:  { input: 0.10, output:  0.40, cachedInput: 0.025 },
-    'gemini-2.0-flash':       { input: 0.10, output:  0.40 },
-    'gemini-2.0-flash-lite':  { input: 0.075, output: 0.30 },
-    'gemini-3-pro':           { input: 1.25, output: 10.00, cachedInput: 0.31 },
-    'gemini-3.5-flash':       { input: 0.30, output:  2.50, cachedInput: 0.075 },
-    'gemini-3.6-flash':       { input: 0.30, output:  2.50, cachedInput: 0.075 },
-    // Floating aliases. Priced per TIER, so these track the newest model in
-    // the tier at no extra cost — the substring fallback below would resolve
-    // them anyway; listing them keeps known-model checks exact.
-    'gemini-pro-latest':      { input: 1.25, output: 10.00, cachedInput: 0.31 },
-    'gemini-flash-latest':    { input: 0.30, output:  2.50, cachedInput: 0.075 },
-    'gemini-flash-lite-latest': { input: 0.10, output: 0.40, cachedInput: 0.025 },
+    [GEMINI_PRO]: {
+      input: 1.25, output: 10.00, cachedInput: 0.125,
+      longContext: { aboveInputTokens: PRO_LONG_CONTEXT, input: 2.5, output: 15.0, cachedInput: 0.25 },
+    },
+    [GEMINI_FLASH]:       { input: 0.30, output:  2.50, cachedInput: 0.03 },
+    [GEMINI_FLASH_LITE]:  { input: 0.10, output:  0.40, cachedInput: 0.01 },
+    'gemini-3-flash-preview':  { input: 0.50, output: 3.00, cachedInput: 0.05 },
+    'gemini-3.1-flash-lite':   { input: 0.25, output: 1.50, cachedInput: 0.025 },
+    'gemini-3.1-pro-preview':  GEMINI_3_1_PRO,
+    // Deprecated 2026-10-08; Google routes it to 3.6 Flash. Kept for runs
+    // still pinned to it, at the price Google listed for it.
+    'gemini-3.5-flash':        { input: 1.50, output: 9.00, cachedInput: 0.15 },
+    'gemini-3.5-flash-lite':   GEMINI_3_5_FLASH_LITE,
+    'gemini-3.6-flash':        GEMINI_3_8_FLASH,
+    'gemini-3.8-flash':        GEMINI_3_8_FLASH,
+    // Gemini 4. Implicit caching only (cached input is 95% off), so the
+    // pipeline's explicit prefix cache does not apply to these.
+    'gemini-4-hydrogen':  { input: 1.50, output:  7.50, cachedInput: 0.075 },
+    'gemini-4-neon':      { input: 3.00, output: 15.00, cachedInput: 0.15 },
+    'gemini-4-carbon':    { input: 4.00, output: 20.00, cachedInput: 0.20 },
+    'gemini-4-argon':     { input: 4.00, output: 20.00, cachedInput: 0.20 },
+    // Floating aliases, priced as the newest model each points at. Google
+    // moves them without a price change on our side, so a stale row here is
+    // the likeliest way for an estimate to drift; the live catalogue path
+    // resolves them to the newest version it lists instead.
+    'gemini-pro-latest':        GEMINI_3_1_PRO,
+    'gemini-flash-latest':      GEMINI_3_8_FLASH,
+    'gemini-flash-lite-latest': GEMINI_3_5_FLASH_LITE,
   },
+}
+
+/** The rate that actually applies to one call: the long-context step when the
+ *  prompt is past it, the base rate otherwise. */
+export function effectiveRate(rate: ModelRate, inputTokens: number): ModelRate {
+  const lc = rate.longContext
+  if (!lc || inputTokens <= lc.aboveInputTokens) return rate
+  return { input: lc.input, output: lc.output, cachedInput: lc.cachedInput ?? rate.cachedInput }
 }
 
 const FALLBACK_RATE: ModelRate = { input: 1.25, output: 10.00 }
@@ -78,11 +145,15 @@ export function rateFor(provider: CloudProvider, tier: GeminiTier | undefined, m
     if (tier === 'free') return { input: 0, output: 0, cachedInput: 0 }
     const exact = GEMINI_PRICING.paid[model]
     if (exact) return exact
-    const m = model.toLowerCase()
-    if (m.includes('lite')) return GEMINI_PRICING.paid[GEMINI_FLASH_LITE]
-    if (m.includes('flash')) return GEMINI_PRICING.paid[GEMINI_FLASH]
-    if (m.includes('pro')) return GEMINI_PRICING.paid[GEMINI_PRO]
-    return FALLBACK_RATE
+    // An id we have no row for is priced as the CURRENT model of its tier.
+    // Pricing it as 2.5 understated every newer generation by 2-3x.
+    switch (classifyGeminiTier(model)) {
+      case 'flash-lite': return GEMINI_PRICING.paid['gemini-flash-lite-latest']
+      case 'flash': return GEMINI_PRICING.paid['gemini-flash-latest']
+      case 'pro': return GEMINI_PRICING.paid['gemini-pro-latest']
+      case 'pro-plus': return GEMINI_PRICING.paid['gemini-4-carbon']
+      default: return FALLBACK_RATE
+    }
   }
   // Claude Code and Codex bill against the user's subscription, not
   // per-token API credit — surface $0 in the cost estimator rather than a
@@ -398,7 +469,10 @@ export function estimateRunCost(args: {
     const billedCachedInputTokens = billed(cachedInputTokens)
     const billedOutputTokens = billed(perChunkBilledOutput * chunks)
 
-    const rate = liveRateFor(args.liveRates ?? null, route.provider, route.tier as GeminiTier | undefined, route.model)
+    const rate = effectiveRate(
+      liveRateFor(args.liveRates ?? null, route.provider, route.tier as GeminiTier | undefined, route.model),
+      perChunkInputTokens,
+    )
     const cachedRate = rate.cachedInput ?? rate.input
     const uncachedInputTokens = Math.max(0, billedInputTokens - billedCachedInputTokens)
     const dollars =

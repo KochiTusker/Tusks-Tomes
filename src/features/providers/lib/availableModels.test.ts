@@ -245,10 +245,11 @@ describe('classifyGeminiTier', () => {
 })
 
 describe('groupModels', () => {
-  it('splits Gemini into tier groups in Pro → Flash → Lite → Uncategorised order', () => {
+  it('splits Gemini into tier groups in Pro+ → Pro → Flash → Lite → Uncategorised order', () => {
     const groups = groupModels(
       geminiPaidOpt,
       [
+        { id: 'gemini-4-carbon', verified: true, tier: 'pro-plus' },
         { id: 'gemini-2.5-flash-lite', verified: true, tier: 'flash-lite' },
         { id: 'gemini-4-ultra', verified: true, tier: 'other' },
         { id: 'gemini-2.5-pro', verified: true, tier: 'pro' },
@@ -257,6 +258,7 @@ describe('groupModels', () => {
       'Gemini Paid',
     )
     expect(groups.map((g) => g.label)).toEqual([
+      'Gemini Paid — Pro+ Tier',
       'Gemini Paid — Pro Tier',
       'Gemini Paid — Flash Tier',
       'Gemini Paid — Flash Lite Tier',
@@ -352,5 +354,62 @@ describe('availableModelsFor — tier propagation', () => {
       },
     })
     expect(models[0].tier).toBeUndefined()
+  })
+})
+
+describe('availableModelsFor — Gemini specialty models', () => {
+  // A cache written before the probe learned to skip them still holds image
+  // and speech models marked accessible. They cannot write a chronicle, so
+  // the picker must not offer them, from a probe or from the catalogue.
+  it('leaves image, speech and music models out of a probed list', () => {
+    const ids = availableModelsFor(geminiPaidOpt, {
+      gemini: {
+        fetchedAt: '2026-12-15T00:00:00Z',
+        keyFingerprint: 'abc123',
+        advertised: [],
+        probed: [
+          { id: 'gemini-4-carbon', accessible: true },
+          { id: 'gemini-3.8-flash-tts', accessible: true },
+          { id: 'gemini-3-pro-image', accessible: true },
+          { id: 'nano-banana-pro-preview', accessible: true },
+        ],
+      },
+    }).map((m) => m.id)
+    expect(ids).toEqual(['gemini-4-carbon'])
+  })
+
+  it('leaves them out of an advertised-only list too', () => {
+    const ids = availableModelsFor(geminiPaidOpt, {
+      gemini: {
+        fetchedAt: '2026-12-15T00:00:00Z',
+        keyFingerprint: 'abc123',
+        advertised: ['gemini-3.5-flash-lite', 'gemini-4-live', 'lyria-4'],
+        probed: [],
+      },
+    }).map((m) => m.id)
+    expect(ids).toEqual(['gemini-3.5-flash-lite'])
+  })
+})
+
+describe('availableModelsFor — tiers from a cache written by an older build', () => {
+  // A probe run before the Pro+ heading existed stored Carbon and Argon as
+  // 'pro'. The picker classifies from the id, so they move under Pro+ without
+  // waiting for the next probe.
+  it('files a cached Carbon under Pro+ even though the cache says pro', () => {
+    const models = availableModelsFor(geminiPaidOpt, {
+      gemini: {
+        fetchedAt: '2026-12-15T00:00:00Z',
+        keyFingerprint: 'abc123',
+        advertised: [],
+        probed: [
+          { id: 'gemini-4-carbon', accessible: true, tier: 'pro' },
+          { id: 'gemini-4-neon', accessible: true, tier: 'pro' },
+        ],
+      },
+    })
+    expect(models.map((m) => [m.id, m.tier])).toEqual([
+      ['gemini-4-carbon', 'pro-plus'],
+      ['gemini-4-neon', 'pro'],
+    ])
   })
 })

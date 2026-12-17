@@ -224,7 +224,7 @@ No. An update replaces only the program's tracked code; your keys, glossary, ses
 
 Inside the program folder, `Sessions/`, `vendor/` and `.env` are gitignored, so an update skips them too.
 
-The in-app updater (Settings → Maintenance) does a guarded `git pull`, shows the `npm install` command when dependencies changed, and refuses to clobber uncommitted edits. See [configuration.md](../settings/configuration.md) for exactly where things live on disk.
+The in-app updater (Settings → Maintenance) does a guarded `git pull`, shows the `npm install` command when dependencies changed, and refuses to clobber uncommitted edits to the app's own files. A file you added yourself, such as a screenshot in the app folder, doesn't block an update. See [configuration.md](../settings/configuration.md) for exactly where things live on disk.
 
 
 </div>
@@ -271,7 +271,7 @@ Three levers, in roughly the order most users reach for them:
 
 See [providers.md](../models/choosing-a-provider.md) for honest per-provider cost estimates and the architectural cost-reduction work shipping in the current release.
 
-> ** If you also have a free-tier Gemini key, the better home for it is [Tusk's Vault](https://github.com/KochiTusker/Tusks-Vault)** — the upcoming AI-chatbot companion that lets you ask questions of your campaign lore. Vault is a single retrieval-augmented query per turn, far lower token use than Tomes' five-phase pipeline, so a free quota carries Vault's workload comfortably. Vault is due to release soon.
+> ** If you also have a free-tier Gemini key, the better home for it is [Tusk's Vault](https://github.com/KochiTusker/Tusks-Vault)** — the companion chatbot that answers questions from your campaign lore. Vault makes one model call per question, where Tomes' five-phase pipeline makes dozens per session, so a free quota carries Vault's workload comfortably.
 
 
 </div>

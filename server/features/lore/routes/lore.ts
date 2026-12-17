@@ -1,9 +1,12 @@
-// API surface for the shared Tusks-Lore sibling folder.
+// API surface for the shared lore folder the user picks.
 //
-//   GET    /api/lore/status         — auto-detect + sessions count
-//   POST   /api/lore/create         — create the sibling folder + marker
+//   GET    /api/lore/status         — where it is + sessions count
+//   POST   /api/lore/location/pick    — native folder dialog + what choosing it would do
+//   POST   /api/lore/location/preview — what choosing a typed path would do
+//   PUT    /api/lore/location         — make a folder the lore folder (set it up if needed)
+//   DELETE /api/lore/location         — forget the chosen folder
 //   POST   /api/lore/save-chronicle — render a chronicle as .docx and
-//                                     drop it under Tusks-Lore/Sessions/
+//                                     drop it under <loreRoot>/Sessions/
 //   GET    /api/lore/documents      — list + parse all .md/.txt/.pdf/.docx
 //                                     under the lore root (incl. Sessions/),
 //                                     used as the KB source for grounding
@@ -17,9 +20,10 @@ import path from 'node:path'
 import { promises as fs } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import {
-  createLoreFolder,
-  defaultLorePath,
+  chooseLoreFolder,
+  clearChosenLoreFolder,
   detectLore,
+  previewLoreChoice,
   LORE_MARKER_FILENAME,
   type LoreStatus,
 } from '../services/detection.js'
@@ -47,9 +51,14 @@ import { resolveObsidianSource } from '../services/source/resolver.js'
 import { buildObsidianAliasIndex } from '../services/obsidian/vaultAdapter.js'
 import { listObsidianDocuments } from '../services/obsidian/vaultKb.js'
 import { readVaultClaudeMd } from '../services/obsidian/vaultClaudeMd.js'
+import { readStoredVaultMap } from '../services/obsidian/vaultMapStore.js'
+import { renderVaultMap, VAULT_MAP_DOC_ID } from '../../../../shared/contracts/vaultMap.js'
 import { spawn } from 'node:child_process'
 import { repoRoot } from '../../../platform/repoRoot.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import { loopbackOnly } from '../../../platform/loopbackGate.js'
+import { pickFolder } from '../services/folderDialog.js'
+import { initAliasIndexManager } from '../services/aliasIndexManager.js'
 
 
 async function writeBufferAtomic(absPath: string, buf: Buffer): Promise<void> {
@@ -94,20 +103,44 @@ const docUpload = multer({
 export function loreRouter(): Router {
   const router = express.Router()
 
-  // Detection status + diagnostics. The UI polls this on Settings load
-  // and after Create, so it always reflects the current folder state.
+  // Detection status + diagnostics. The UI reads this on Settings load and
+  // after a choice, so it always reflects the current folder state.
   router.get('/status', asyncRoute('api/lore/status', async (_req, res) => {
-    const status = await detectLore()
-    // Surface the would-be default path so the UI can preview where
-    // "Create Tusk's Lore" will put the folder.
-    res.json({ ...status, defaultPath: defaultLorePath() })
+    res.json(await detectLore())
   }))
 
-  // Create the sibling folder + marker + Sessions/. Idempotent — if the
-  // folder already exists with a valid marker, this returns the same
-  // status detectLore() would.
-  router.post('/create', asyncRoute('api/lore/create', async (_req, res) => {
-    const status = await createLoreFolder()
+  // Choosing where the lore folder lives. Every one of these is loopback
+  // only: they pick the directory Tomes writes the user's files into, and a
+  // LAN visitor choosing that would decide where this machine writes.
+  router.post('/location/pick', loopbackOnly(), asyncRoute('api/lore/location/pick', async (_req, res) => {
+    const picked = await pickFolder({
+      prompt: "Choose the lore folder Tusk's Tomes saves into and Tusk's Vault reads",
+      allowNewFolder: true,
+    })
+    if (!picked.ok) return res.json(picked)
+    res.json({ ok: true, path: picked.path, preview: await previewLoreChoice(picked.path) })
+  }))
+
+  router.post('/location/preview', loopbackOnly(), asyncRoute('api/lore/location/preview', async (req, res) => {
+    const body = (req.body ?? {}) as { path?: unknown }
+    res.json(await previewLoreChoice(body.path))
+  }))
+
+  router.put('/location', loopbackOnly(), asyncRoute('api/lore/location PUT', async (req, res) => {
+    const body = (req.body ?? {}) as { path?: unknown }
+    const result = await chooseLoreFolder(body.path)
+    if (!result.ok) return res.status(400).json({ error: result.error })
+    // Report the folder Tomes will actually use: TUSKS_LORE_DIR, when set,
+    // still wins over a choice made here. Grounding reads its alias index
+    // from that folder; point it there now rather than at the next restart.
+    const effective = await detectLore()
+    await initAliasIndexManager(effective.found ? effective.loreRoot ?? null : null)
+    res.json({ ok: true, action: result.action, chosen: result.status.loreRoot, ...effective })
+  }))
+
+  router.delete('/location', loopbackOnly(), asyncRoute('api/lore/location DELETE', async (_req, res) => {
+    const status = await clearChosenLoreFolder()
+    await initAliasIndexManager(status.found ? status.loreRoot ?? null : null)
     res.json({ ok: true, ...status })
   }))
 
@@ -161,7 +194,10 @@ export function loreRouter(): Router {
     // Read-only Obsidian vault override (bake-off / add-on path).
     const obsidian = await resolveObsidianSource()
     if (obsidian) {
-      const documents = await listObsidianDocuments(obsidian.vaultPath, { modeB: obsidian.modeB })
+      const documents = await listObsidianDocuments(obsidian.vaultPath, {
+        modeB: obsidian.modeB,
+        excludeDirs: obsidian.excludeDirs,
+      })
       // Opt-in (default OFF): prepend the vault's CLAUDE.md as a bounded
       // navigation-guide context block so grounding/chronicle phases have the
       // vault's own description of its lore. CLAUDE.md is excluded from the
@@ -180,6 +216,23 @@ export function loreRouter(): Router {
             modifiedAt: guide.modifiedAt ?? new Date().toISOString(),
           })
         }
+      }
+      // The vault map, when one has been written, goes first. It carries only
+      // what the map pass saw (folder names, titles, headings) plus the
+      // model's reading of them. The audit and chronicle phases lift it out
+      // by id and put it ahead of the lore in every chunk prompt.
+      const stored = await readStoredVaultMap(obsidian.vaultPath)
+      if (stored) {
+        const text = renderVaultMap(stored.map, obsidian.excludeDirs)
+        documents.unshift({
+          id: VAULT_MAP_DOC_ID,
+          name: 'Vault map',
+          relPath: '(vault map)',
+          type: 'md',
+          text,
+          sizeBytes: Buffer.byteLength(text, 'utf8'),
+          modifiedAt: stored.builtAt,
+        })
       }
       return res.json({
         found: true,
@@ -467,12 +520,15 @@ export function loreRouter(): Router {
     const obsidian = await resolveObsidianSource()
     if (obsidian) {
       try {
-        const built = await buildObsidianAliasIndex(obsidian.vaultPath)
+        const built = await buildObsidianAliasIndex(obsidian.vaultPath, obsidian.excludeDirs)
         return res.json({
           status: 'ok',
           loreRoot: obsidian.vaultPath,
           index: built.index,
           source: 'obsidian-vault',
+          // The folder roles retrieval weighs notes by. Only present when the
+          // lore folder has a layout file, so the answer is unchanged without one.
+          ...(obsidian.layout ? { layout: obsidian.layout } : {}),
         })
       } catch (err) {
         console.error('[api/lore/index obsidian] failed:', err)

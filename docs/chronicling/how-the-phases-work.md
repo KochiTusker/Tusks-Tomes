@@ -117,11 +117,21 @@ genuinely unclear.
 |---|---|
 | Input | **Both** the raw chunk and the grounded chunk, in the same prompt |
 | Knowledge base | **Compact glossary**, the same form Ground takes, so the audit weighs a candidate against canon it can actually read. |
-| Output | A JSON array of questions. Most chunks correctly return `[]`. |
+| Output | A JSON array of questions, plus any transcript fixes. Most chunks correctly return `[]`. |
 | Output/input ratio | ~0.02 |
 | Emits JSON | **Yes** — needs structured-output support |
-| Prompt scaffolding | ~2,220 characters |
+| Prompt scaffolding | ~3,800 characters |
 | Cacheable prefix | **None** — so its prompt is billed in full on every chunk |
+
+**It also fixes obvious slips, lightly.** The audit reads the grounded text a
+few lines at a time and checks that each reply follows from what was just
+said. Where one plainly does not, because a word or name was misheard and the
+right one is obvious, it may propose a fix. Tomes applies a fix only if it
+changes no more than three words on one line, leaves speaker tags alone, and
+names text that appears exactly once, inside the chunk the audit was reading.
+Anything else is left as it was. Fixed text is what the chronicle, the extras
+and the saved transcript all read. Anything uncertain stays a question for the
+DM. The local-model version of the audit asks questions only.
 
 **Worth knowing:** because it sends two copies of the chunk, this phase's input
 is roughly **double** what its chunk size suggests. It is also the cheapest
@@ -211,14 +221,53 @@ and the gore list.
 | Output | JSON: `{ quotes, jests, gore }` |
 | Output/input ratio | ~0.05 |
 | Emits JSON | **Yes** |
-| Prompt scaffolding | ~5,140 characters |
+| Prompt scaffolding | ~9,600 characters, plus up to ~5,000 of neighbouring lines |
 | Cacheable prefix | **None** |
 
 **The subtlety here** is that the unit of capture for a quote is a
 multi-speaker **exchange**, not a single line — a back-and-forth that only
 works as a volley. That has a consequence for chunking: an exchange straddling
-a chunk boundary is lost from both sides. It is a reason not to shrink this
-phase's chunks casually.
+a chunk boundary would be cut in half on both sides. So each chunk is sent with
+a short read-only margin of the lines just before and just after it, and the
+model uses those to finish a moment the boundary cut off. When two chunks both
+report the same moment, the fuller copy is kept.
+
+The prompt also asks the model to find a moment's edges before writing it
+down: the line that stands out is usually the payoff, so it reads back to where
+that conversation started and forward through the reactions until the talk
+moves on.
+
+**Where the table laughed.** Before each chunk is sent, Tomes looks for
+written-out laughter in it ("hahaha", "ha ha", "lol", "(laughs)") and lists
+the line each burst followed, with how many people laughed. Laughter comes
+after the joke, so this points the model at the moments the table actually
+found funny. It is a hint, not a pick list: the model still decides what
+makes the cut, and moments nobody laughed at still count.
+
+**Where someone got loud.** A session recorded as one track per player (Craig)
+has another signal: how loud each player was. When you send such a session to
+Chronicle, Tomes measures every line from that player's own audio track and
+compares it with how loud that player usually is across the session, so a
+naturally loud player or a hot microphone does not count as loud all night. A
+line well above the player's own normal level gets a short `[loud]` tag. Extras
+treats tagged lines like laughter, and counts several people getting loud at
+once, or a loud line together with laughter, as the strongest sign. The tag is
+never copied into a quote. The measurement runs on the CPU the first time you
+send the session, and is saved with the session after that.
+
+**Moments you found funny.** Humour is personal, and no model can know which
+bits your table loved. When Extras is ticked, the output picker (and Reforge)
+has a box for rough notes in your own words, one per line ("the bit where the
+bard tried to bribe the goose"). Each chunk is told to look for those moments,
+capture the real exchange verbatim from the transcript, and include it, on top
+of everything it finds itself.
+
+**A final pick over the whole set.** After the last chunk, one more call looks
+at every quote, jest and gore entry together. It drops duplicates (the same
+moment reported twice, or a jest that only retells a quoted exchange) and
+entries a reader would not react to, and it keeps anything matching your notes.
+It only answers with which entries to keep, so it can shorten the lists but
+never change a quote, and if it fails for any reason every entry is kept.
 
 **Choosing a model for it.** Needs both structured output *and* no moderation
 filter — it is being asked to extract gore into a JSON field. That combination

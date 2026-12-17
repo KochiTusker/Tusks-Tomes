@@ -13,7 +13,7 @@
 //     touches it, so a screen reader is not read the seconds.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { LiveSessionResponse } from '@/features/transcription/lib/liveSession'
 
 vi.mock('sonner', () => ({
@@ -257,7 +257,9 @@ describe('LiveTranscript liveness', () => {
     })) as HTMLButtonElement
     expect(button.disabled).toBe(false)
     fireEvent.click(button)
-    expect(onSend).toHaveBeenCalledWith(sbv)
+    // The tagged copy is fetched first; with no server here the live SBV is
+    // the fallback, so the hand-off still happens.
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(sbv))
     expect(screen.getByText('Transcript ready')).toBeInTheDocument()
     expect(screen.queryByText(/Recording/)).toBeNull()
   })

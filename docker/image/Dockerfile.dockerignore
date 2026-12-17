@@ -1,0 +1,47 @@
+# An allowlist: nothing reaches the image unless it is named below.
+# Local settings, .env, the git history and every user-data folder stay out
+# by construction.
+*
+
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig.json
+!tsconfig.server.json
+!components.json
+!src/
+!server/
+!shared/
+!public/
+!docs/
+!CONTRIBUTING.md
+!LICENSE
+!.github/SECURITY.md
+!.github/CODE_OF_CONDUCT.md
+!scripts/whisper/
+!scripts/lore/
+!scripts/setup/
+!docker/gate/gate.mjs
+!docker/README.md
+!docker/fetch/tomes-fetch.sh
+!docker/image/whisper-constraints.txt
+!docker/image/licenses/generate.py
+!docker/image/licenses/NOTICE.md
+
+# Never shipped, even inside an allowed folder.
+**/CLAUDE.md
+# Maintainer-only tooling that sits inside allowed folders.
+scripts/lore/eval-lore-source.ts
+scripts/lore/eval-quality.ts
+scripts/lore/compare-kb-extraction.mjs
+docs/assets/README.md
+docs/security/public-release-workflow.md
+docs/security/hardening-backlog.md
+**/*.test.ts
+**/*.test.tsx
+**/*.test.mjs
+**/__snapshots__/
+server/testing/
+**/.env
+**/.env.*

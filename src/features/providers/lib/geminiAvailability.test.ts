@@ -2,12 +2,26 @@ import { describe, expect, it } from 'vitest'
 import { isPaidOnlyGeminiModel } from './geminiAvailability'
 
 describe('isPaidOnlyGeminiModel', () => {
-  describe('Gemini 3.x family — paid-only', () => {
+  describe('Gemini 3.x — Pro is paid-only, Flash has a free tier', () => {
     it('flags gemini-3-pro', () => {
       expect(isPaidOnlyGeminiModel('gemini-3-pro-preview')).toBe(true)
+      expect(isPaidOnlyGeminiModel('gemini-3.1-pro-preview')).toBe(true)
     })
-    it('flags gemini-3-flash', () => {
-      expect(isPaidOnlyGeminiModel('gemini-3.0-flash-preview')).toBe(true)
+    it('does not flag the 3.x Flash and Flash-Lite models', () => {
+      expect(isPaidOnlyGeminiModel('gemini-3-flash-preview')).toBe(false)
+      expect(isPaidOnlyGeminiModel('gemini-3.8-flash')).toBe(false)
+      expect(isPaidOnlyGeminiModel('gemini-3.1-flash-lite')).toBe(false)
+    })
+  })
+
+  describe('Gemini 4 — only Hydrogen has a free tier', () => {
+    it('flags Neon, Carbon and Argon', () => {
+      expect(isPaidOnlyGeminiModel('gemini-4-neon')).toBe(true)
+      expect(isPaidOnlyGeminiModel('gemini-4-carbon')).toBe(true)
+      expect(isPaidOnlyGeminiModel('gemini-4-argon')).toBe(true)
+    })
+    it('does not flag Hydrogen', () => {
+      expect(isPaidOnlyGeminiModel('gemini-4-hydrogen')).toBe(false)
     })
   })
 

@@ -31,7 +31,7 @@ Drop a YouTube auto-caption file and the model cleans up hallucinations using yo
 Gemini directly (with free + paid tier handling), or around 400 models through a single [OpenRouter](../models/choosing-a-provider.md) key — including every Anthropic and OpenAI model at pass-through rates. Hot-swap at any time from Settings; no restart required. Local routing (Ollama / LM Studio / Unsloth) and subscription routing through the [Claude Code](../extras/claude-code.md) or [Codex](../extras/codex.md) CLI are built in.
 
 ### Chronicle Reforge
-Re-run the later phases of a finished chronicle on a different model without starting over. Keep the chronicle and redo just the extras (quotes / jests / gore) and condensed recap on, say, Gemini — or regenerate the chronicle itself in a chosen persona voice. Extras can be read from the grounded transcript (thorough) or the chronicle prose (cheaper). Saves a new library entry; your original is kept. See [reforge.md](../chronicling/reforging.md).
+Re-run the later phases of a finished chronicle on a different model without starting over. Keep the chronicle and redo just the extras (quotes / jests / gore) and condensed recap on, say, Gemini — or regenerate the chronicle itself in a chosen persona voice. You can redo just one list, such as the quotes, and keep the jests and gore you already have. Extras can be read from the grounded transcript (thorough) or the chronicle prose (cheaper). Saves a new library entry; your original is kept. See [reforge.md](../chronicling/reforging.md).
 
 ### Refusal markers + targeted repair
 When a provider declines a chunk and the in-run fallback can't recover it, the chunk is marked in the output (visible banner + hidden tag) and recorded. A **Review & Repair Refusals** panel re-processes only the marked chunks on another provider and splices the results back in — no full re-run.
@@ -60,7 +60,7 @@ One-time setup (edited in-app) keeps proper nouns spelled correctly forever. Spe
 Sibling-detect [Tusk's Vault](https://github.com/KochiTusker/Tusks-Vault) install; **Send to Vault** button on every finished chronicle pushes it into the Vault's `Lore/` for `@`-mentionable retrieval.
 
 ### In-app updater
-**Settings → Maintenance** → *Check for updates* → *Apply update*. Runs a guarded `git pull` and prints the `npm install` command when dependencies changed. Refuses to clobber uncommitted edits.
+**Settings → Maintenance** → *Check for updates* → *Apply update*. Runs a guarded `git pull` and prints the `npm install` command when dependencies changed. Refuses to clobber uncommitted edits to the app's own files; a file you added yourself, such as a screenshot in the app folder, doesn't block it.
 
 ### Encrypted-at-rest keystore
 AES-256-GCM with a machine-bound scrypt key (hostname + username + platform). A copied `providers.enc` does not decrypt on a machine with a different host name or user name. The dashboard never shows raw keys back — only "configured / not configured" indicators.

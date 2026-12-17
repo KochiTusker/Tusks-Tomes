@@ -307,6 +307,54 @@ test('Tusks-Lore folder is preserved even when colocated with the repo', () => {
   }
 })
 
+// --- Test 9b: a picked lore folder inside a removable folder is kept -----
+test('a lore folder picked inside a folder the script removes keeps that folder', () => {
+  const parent = mkdtempSync(join(tmpdir(), 'picked-lore-'))
+  try {
+    const config = join(parent, 'tusks-tomes', 'Config')
+    const cache = join(parent, 'tusks-tomes', 'Cache')
+    const lore = join(cache, 'My Campaign')
+    mkdirSync(config, { recursive: true })
+    mkdirSync(lore, { recursive: true })
+    writeFileSync(join(lore, 'campaign-notes.md'), '# my lore')
+    writeFileSync(join(config, 'lore-location.json'), JSON.stringify({ path: lore }))
+    const result = runUninstall({ TUSKS_CONFIG_DIR: config, TUSKS_CACHE_DIR: cache })
+    const combined = result.stdout + result.stderr
+    if (/Tusks cache dir[^\n]*would delete/i.test(combined)) {
+      throw new Error('the folder holding the picked lore folder was listed for deletion')
+    }
+    if (!/Tusks cache dir — preserved \[your lore folder/.test(combined)) {
+      const err = new Error('expected the cache dir to be preserved for the lore folder')
+      err.stdout = result.stdout
+      throw err
+    }
+    if (!existsSync(join(lore, 'campaign-notes.md'))) throw new Error('lore file vanished')
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+// --- Test 9c: a folder inside the picked lore folder is kept ------------
+test('a folder the script removes that lies inside the picked lore folder is kept', () => {
+  const parent = mkdtempSync(join(tmpdir(), 'picked-lore-in-'))
+  try {
+    const lore = join(parent, 'tusks-tomes')
+    const config = join(lore, 'Config')
+    const cache = join(lore, 'Cache')
+    mkdirSync(config, { recursive: true })
+    mkdirSync(cache, { recursive: true })
+    writeFileSync(join(cache, 'probe.json'), '{}')
+    writeFileSync(join(config, 'lore-location.json'), JSON.stringify({ path: lore }))
+    const result = runUninstall({ TUSKS_CONFIG_DIR: config, TUSKS_CACHE_DIR: cache })
+    const combined = result.stdout + result.stderr
+    if (/Tusks cache dir[^\n]*would delete/i.test(combined)) {
+      throw new Error('a folder inside the picked lore folder was listed for deletion')
+    }
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
+
 // --- Test 10: TUSKS_SESSIONS_DIR is never touched -----------------------
 test('TUSKS_SESSIONS_DIR is preserved entirely', () => {
   const sessionsDir = mkdtempSync(join(tmpdir(), 'my-tusks-sessions-'))

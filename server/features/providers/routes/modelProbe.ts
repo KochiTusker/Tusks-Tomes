@@ -15,7 +15,12 @@
 import { createHash } from 'node:crypto'
 import { readJson, writeJson, modelAvailabilityFile } from '../../../platform/appData.js'
 import { type ProviderKey } from '../services/crypto/keyStore.js'
-import { classifyGeminiTier, TIER_PROBE_PRIORITY } from '../../../../shared/models/geminiTier.js'
+import {
+  classifyGeminiTier,
+  geminiVersionOf,
+  isSpecialtyGeminiModel,
+  TIER_PROBE_PRIORITY,
+} from '../../../../shared/models/geminiTier.js'
 import { slog } from '../../../platform/slog.js'
 import type {
   AvailabilityCache as SharedAvailabilityCache,
@@ -69,7 +74,9 @@ type GeminiListedModel = {
   supportedGenerationMethods?: string[]
 }
 
-/** Probe eligibility. `generateContent` support is the only gate.
+/** Probe eligibility: the model answers `generateContent` and is not a
+ *  specialty model (image, speech, music, embedding, agent) that cannot
+ *  write prose. See `isSpecialtyGeminiModel`.
  *
  *  This used to additionally require the id to classify as pro or flash,
  *  which quietly made the app forward-INcompatible: a Gemini family named
@@ -81,10 +88,14 @@ type GeminiListedModel = {
  *  The `generateContent` filter alone already excludes the specialty families
  *  that motivated the old gate — embedding, tts, imagen and veo models do not
  *  advertise it — so dropping the tier restriction costs little quota and
- *  buys automatic support for names we have not seen. */
+ *  buys automatic support for names we have not seen. That filter stopped
+ *  being enough once Google's image and speech models began advertising
+ *  `generateContent` too, so those are now excluded by name, and only by a
+ *  name we recognise: anything unfamiliar is still probed. */
 function shouldProbeModel(m: GeminiListedModel): boolean {
   const id = (m.name ?? '').replace(/^models\//, '')
   if (!id) return false
+  if (isSpecialtyGeminiModel(id)) return false
   return (m.supportedGenerationMethods ?? []).includes('generateContent')
 }
 
@@ -99,7 +110,12 @@ function classifyProbeFailure(status: number, body: string): string {
     return 'Rate-limited (429) — try again later'
   }
   if (status === 403) return 'Forbidden — billing not enabled or model restricted'
-  if (status === 404) return 'Model not found on this key'
+  if (status === 404) {
+    // Google keeps a retired model in the catalogue for keys that already
+    // used it, so "advertised" and "callable" disagree for everyone else.
+    if (/no longer available/i.test(body)) return 'Retired by Google for new keys'
+    return 'Model not found on this key'
+  }
   if (status === 400) return 'Bad request (model may have changed shape)'
   return `HTTP ${status}`
 }
@@ -218,7 +234,12 @@ export async function probeGeminiKey(apiKey: string): Promise<SlotAvailability> 
   const ordered = [...eligible].sort((a, b) => {
     const byTier =
       TIER_PROBE_PRIORITY[classifyGeminiTier(a)] - TIER_PROBE_PRIORITY[classifyGeminiTier(b)]
-    return byTier !== 0 ? byTier : a.localeCompare(b)
+    if (byTier !== 0) return byTier
+    // Newest first within a tier. Alphabetical order spent the budget on the
+    // oldest generation (2.x sorts before 3.x), so a crowded catalogue cut
+    // off exactly the models a user is looking for.
+    const byVersion = geminiVersionOf(b) - geminiVersionOf(a)
+    return byVersion !== 0 ? byVersion : a.localeCompare(b)
   })
   const targets = ordered.slice(0, PROBE_BUDGET)
 

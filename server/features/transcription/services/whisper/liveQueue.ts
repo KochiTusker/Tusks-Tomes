@@ -31,6 +31,7 @@ import {
   type UtteranceEntry,
 } from '../sessions/sessionManifest.js'
 import {
+  activeEngine,
   buildInitialPrompt,
   getEngineInfo,
   isCudaClassError,
@@ -183,7 +184,9 @@ function speakerDisplayFor(
   return manifestDisplayName ?? userId
 }
 
-function fmtSbvTime(ms: number): string {
+/** SBV timestamp for an absolute ms offset. Exported so the loudness pass
+ *  can address a cue by the exact timestamp line written here. */
+export function fmtSbvTime(ms: number): string {
   const totalSeconds = ms / 1000
   const hours = Math.floor(totalSeconds / 3600)
   const minutes = Math.floor((totalSeconds % 3600) / 60)
@@ -229,7 +232,7 @@ const SEGMENT_SPLIT_GAP_MS = 2000
  * the original segment unchanged if it has no word timings or no gap
  * exceeds the threshold.
  */
-function splitSegmentByGaps(segment: Segment): Segment[] {
+export function splitSegmentByGaps(segment: Segment): Segment[] {
   if (!segment.words || segment.words.length === 0) return [segment]
   const groups: Segment['words'][] = []
   let current: Segment['words'] = []
@@ -333,6 +336,13 @@ async function transcribeWithFallback(
   tag: string,
   request: TranscribeOptions
 ): Promise<Attempt> {
+  // The cloud engines have no GPU or CPU here to fall back between, and
+  // ride out their own interruptions (OpenRouter retries each piece; the
+  // GPU job resumes after a lost Spot machine); one attempt is the ladder.
+  const engine = await activeEngine()
+  if (engine === 'openrouter' || engine === 'cloud-gpu') {
+    return { result: await transcribeFile(request), cpuFallback: false }
+  }
   const cpuRequest: TranscribeOptions = { ...request, device: 'cpu', computeType: 'int8' }
   if (gpuUnavailable) {
     setAttempt(state, 3)

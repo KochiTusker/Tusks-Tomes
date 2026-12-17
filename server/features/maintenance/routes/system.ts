@@ -31,23 +31,50 @@ export type SystemInfo = {
     detected: boolean
     name?: string
     vramGb?: number
+    /** The NVIDIA driver version, as nvidia-smi reports it. */
+    driver?: string
+    /** The driver is new enough for the CUDA 12.4 build Whisper installs.
+     *  An older one runs Whisper on the processor, which takes hours. */
+    driverOk?: boolean
     source: 'nvidia-smi' | null
     error?: string
   }
   python: PythonProbe
 }
 
-function nvidiaSmi(): Promise<{ name: string; vramGb: number } | { error: string } | null> {
+/** CUDA 12.4, which the Whisper install's torch build needs, wants an
+ *  NVIDIA driver of 550 or later (the same number on Windows and Linux). */
+export const MIN_NVIDIA_DRIVER = 550
+
+type NvidiaCard = { name: string; vramGb: number; driver?: string; driverOk?: boolean }
+
+/** Parse `nvidia-smi --query-gpu=name,memory.total,driver_version`. */
+export function parseNvidiaSmiLine(line: string): NvidiaCard | { error: string } {
+  const parts = line.split(',').map((s) => s.trim())
+  if (parts.length < 2) return { error: 'unexpected nvidia-smi output' }
+  const name = parts[0]
+  const vramMb = parseInt(parts[1], 10)
+  if (!Number.isFinite(vramMb)) return { error: `could not parse VRAM from "${parts[1]}"` }
+  const card: NvidiaCard = { name, vramGb: Math.round((vramMb / 1024) * 10) / 10 }
+  if (parts[2]) {
+    const major = parseInt(parts[2], 10)
+    card.driver = parts[2]
+    card.driverOk = Number.isFinite(major) && major >= MIN_NVIDIA_DRIVER
+  }
+  return card
+}
+
+function nvidiaSmi(): Promise<NvidiaCard | { error: string } | null> {
   return new Promise((resolve) => {
     let out = ''
     let err = ''
     let resolved = false
     const child = spawn(
       'nvidia-smi',
-      ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'],
+      ['--query-gpu=name,memory.total,driver_version', '--format=csv,noheader,nounits'],
       { stdio: ['ignore', 'pipe', 'pipe'] }
     )
-    const finish = (value: { name: string; vramGb: number } | { error: string } | null) => {
+    const finish = (value: NvidiaCard | { error: string } | null) => {
       if (resolved) return
       resolved = true
       resolve(value)
@@ -60,19 +87,7 @@ function nvidiaSmi(): Promise<{ name: string; vramGb: number } | { error: string
         finish({ error: err.trim() || `nvidia-smi exited ${code}` })
         return
       }
-      const line = out.trim().split(/\r?\n/)[0] ?? ''
-      const parts = line.split(',').map((s) => s.trim())
-      if (parts.length < 2) {
-        finish({ error: 'unexpected nvidia-smi output' })
-        return
-      }
-      const name = parts[0]
-      const vramMb = parseInt(parts[1], 10)
-      if (!Number.isFinite(vramMb)) {
-        finish({ error: `could not parse VRAM from "${parts[1]}"` })
-        return
-      }
-      finish({ name, vramGb: Math.round((vramMb / 1024) * 10) / 10 })
+      finish(parseNvidiaSmiLine(out.trim().split(/\r?\n/)[0] ?? ''))
     })
     setTimeout(() => finish(null), 2500)
   })
@@ -201,7 +216,13 @@ export function systemRouter(): Router {
     }
     const gpu = await nvidiaSmi()
     if (gpu && 'vramGb' in gpu) {
-      info.gpu = { detected: true, name: gpu.name, vramGb: gpu.vramGb, source: 'nvidia-smi' }
+      info.gpu = {
+        detected: true,
+        name: gpu.name,
+        vramGb: gpu.vramGb,
+        ...(gpu.driver ? { driver: gpu.driver, driverOk: gpu.driverOk } : {}),
+        source: 'nvidia-smi',
+      }
     } else if (gpu && 'error' in gpu) {
       info.gpu = { detected: false, source: 'nvidia-smi', error: gpu.error }
     }

@@ -1,6 +1,6 @@
 import { shouldRetrieveVaultKb, type GeminiTier, isLocalProvider } from '@/features/providers'
 import { chunkText } from '../chunker'
-import { compactKb, kbForPhase, retrieveForText, type AliasIndex } from '@/features/lore'
+import { compactKb, kbForPhase, getRetrievalProfile, retrieveForText, splitVaultMap, withVaultMap, type AliasIndex } from '@/features/lore'
 import type { CloudProvider } from '@/features/providers'
 import type { PhaseTarget } from '@/features/routing'
 import { vlog } from '@/features/maintenance'
@@ -64,8 +64,12 @@ export async function runPhase3(args: {
   modelContextTokens?: number | null
   safetyMultiplier?: number | (() => number)
 }): Promise<string> {
-  const { groundedTranscript, dmQuestions, dmAnswers, kb, callbacks } = args
+  const { groundedTranscript, dmQuestions, dmAnswers, callbacks } = args
   const phase: PhaseId = 'phase3_chronicle'
+  // The vault map is lifted out of the lore here and put back in front of it
+  // below, so sizing, compaction and retrieval see only real notes and the
+  // map reaches every chunk whatever they decide.
+  const { mapText, docs: kb } = splitVaultMap(args.kb)
   const local = isLocalProvider()
   const personaTemplate = local ? args.personaTemplates?.local : args.personaTemplates?.cloud
   const phase3ChunkChars =
@@ -119,7 +123,7 @@ export async function runPhase3(args: {
   // a prefix no provider can cache, which would trade the context problem for
   // a cost one.
   const fullKbConcat = buildKbConcat(kb)
-  const localKbConcat = local ? compactKb(fullKbConcat).text : ''
+  const localKbConcat = local ? withVaultMap(mapText, compactKb(fullKbConcat).text) : ''
 
   const fullKbChars = kb.reduce((sum, d) => sum + (d.text?.length ?? 0), 0)
   const modelContextTokens = local
@@ -141,15 +145,19 @@ export async function runPhase3(args: {
   // pipeline.phase3Retrieval.test.ts, which pins that.
   const retrieve = retrievalDecision.retrieve && !local
 
+  // The vault layout's folder roles (session logs, reference material) are
+  // read only when retrieval runs; without a layout file they are null and
+  // retrieval selects exactly as it did before the file existed.
   const retrieval = retrieve
-    ? retrieveForText(groundedTranscript, kb, { index: args.aliasIndex ?? null })
+    ? retrieveForText(groundedTranscript, kb, { index: args.aliasIndex ?? null, profile: await getRetrievalProfile() })
     : null
 
   const cloudKbConcat = local
     ? ''
-    : retrieval
-      ? buildKbConcat(retrieval.docs)
-      : kbForPhase('phase3_chronicle', fullKbConcat).text
+    : withVaultMap(
+        mapText,
+        retrieval ? buildKbConcat(retrieval.docs) : kbForPhase('phase3_chronicle', fullKbConcat).text,
+      )
 
   vlog('pipeline', {
     event: 'phase3_kb_retrieval',
@@ -158,6 +166,7 @@ export async function runPhase3(args: {
     modelContextTokens,
     fullKbChars,
     sentKbChars: cloudKbConcat.length,
+    vaultMap: mapText !== null,
     ...(retrieval
       ? {
           selectedDocs: retrieval.stats.selectedDocs,

@@ -9,20 +9,34 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 let WORK: string
+/** The lore folder the store sees (a temp dir); null = none. Always a temp dir or null,
+ *  so a test run never reads the developer's own chosen or sibling folder. */
+let tmpDir: string | null
 
 beforeEach(async () => {
   WORK = await fs.mkdtemp(path.join(tmpdir(), 'chronlib-test-'))
+  tmpDir = null
   vi.resetModules()
   vi.doMock('../../../platform/appData.js', async () => {
     const actual = await vi.importActual<typeof import('../../../platform/appData')>('../../../platform/appData.js')
     return { ...actual, chronicleLibraryDir: () => WORK }
   })
+  vi.doMock('../../../platform/loreRoot.js', async () => {
+    const actual = await vi.importActual<typeof import('../../../platform/loreRoot')>('../../../platform/loreRoot.js')
+    return {
+      ...actual,
+      resolveLoreRoot: async () =>
+        tmpDir ? { root: tmpDir, source: 'chosen' as const, notes: [] } : { root: null, source: 'none' as const, notes: [] },
+    }
+  })
 })
 
 afterEach(async () => {
-  vi.doUnmock('../appData.js')
+  vi.doUnmock('../../../platform/appData.js')
+  vi.doUnmock('../../../platform/loreRoot.js')
   vi.resetModules()
   await fs.rm(WORK, { recursive: true, force: true })
+  if (tmpDir) await fs.rm(tmpDir, { recursive: true, force: true })
 })
 
 async function withServer<T>(fn: (baseUrl: string) => Promise<T>): Promise<T> {
@@ -116,13 +130,13 @@ describe('chronicle-library store', () => {
           chronicle: 'The party marched at dawn.',
           refusals,
           dmQuestions: [{ id: 'q1', question: 'Who opened the gate?' }],
-          dmAnswers: { q1: 'Ingrid did.' },
+          dmAnswers: { q1: 'Janus did.' },
         })
       ).json()
       const afterPost = await (await fetch(`${base}/${saved.id}`)).json()
       expect(afterPost.refusals).toEqual(refusals)
       expect(afterPost.dmQuestions).toEqual([{ id: 'q1', question: 'Who opened the gate?' }])
-      expect(afterPost.dmAnswers).toEqual({ q1: 'Ingrid did.' })
+      expect(afterPost.dmAnswers).toEqual({ q1: 'Janus did.' })
 
       // PUT flips the refusal to repaired; untouched fields persist.
       const repaired = [{ ...refusals[0], repaired: true }]
@@ -202,5 +216,86 @@ describe('chronicle-library store', () => {
       expect((await fetch(`${base}/bad.id`)).status).toBe(400)
       expect((await fetch(`${base}/has.dot`, { method: 'DELETE' })).status).toBe(400)
     })
+  })
+})
+
+describe('chronicle-library with a Tusk\'s Lore folder', () => {
+  async function makeLore(): Promise<string> {
+    const dir = await fs.mkdtemp(path.join(tmpdir(), 'chronlib-lore-'))
+    await fs.writeFile(path.join(dir, 'tusks-lore.json'), JSON.stringify({ version: 1, createdAt: '' }))
+    return dir
+  }
+
+  it('keeps the library inside the lore folder and moves existing records there', async () => {
+    // A record saved before any lore folder existed.
+    await fs.writeFile(
+      path.join(WORK, 'old-record.json'),
+      JSON.stringify({ id: 'old-record', createdAt: '2026-01-01T00:00:00.000Z', campaign: 'PC-Alpha Saga', sessionNumber: 1, chronicle: 'Old.' }),
+    )
+    tmpDir = await makeLore()
+    await withServer(async (base) => {
+      const list = await (await fetch(base)).json()
+      expect(list.chronicles.map((c: { id: string }) => c.id)).toEqual(['old-record'])
+      const saved = await (await post(base, { campaign: 'PC-Alpha Saga', sessionNumber: 2, chronicle: 'New.' })).json()
+      const libDir = path.join(tmpDir!, '.tomes', 'chronicle-library')
+      expect((await fs.readdir(libDir)).sort()).toEqual([`${saved.id}.json`, 'old-record.json'].sort())
+    })
+    // Moved, not copied: nothing is left behind in the data directory.
+    expect(await fs.readdir(WORK)).toEqual([])
+  })
+
+  it('never overwrites a lore-folder record that differs from the one being moved', async () => {
+    tmpDir = await makeLore()
+    const libDir = path.join(tmpDir, '.tomes', 'chronicle-library')
+    await fs.mkdir(libDir, { recursive: true })
+    await fs.writeFile(path.join(libDir, 'same-id.json'), '{"id":"same-id","chronicle":"lore copy"}')
+    await fs.writeFile(path.join(WORK, 'same-id.json'), '{"id":"same-id","chronicle":"data-dir copy"}')
+    await withServer(async (base) => {
+      await fetch(base)
+    })
+    expect(await fs.readFile(path.join(libDir, 'same-id.json'), 'utf8')).toContain('lore copy')
+    expect(await fs.readFile(path.join(WORK, 'same-id.json'), 'utf8')).toContain('data-dir copy')
+  })
+
+  it('writes the cleaned transcript beside, not among, the chronicles', async () => {
+    tmpDir = await makeLore()
+    await withServer(async (base) => {
+      const saved = await (
+        await post(base, {
+          campaign: 'PC-Alpha Saga',
+          sessionNumber: 7,
+          chronicle: 'They marched at dawn.',
+          groundedTranscript: '(Zuri) We march at dawn.',
+        })
+      ).json()
+      const date = String(saved.createdAt).slice(0, 10)
+      const file = path.join(tmpDir!, 'Transcripts', 'PC-Alpha Saga', `Session-07-${date}-transcript.md`)
+      const text = await fs.readFile(file, 'utf8')
+      expect(text).toContain('# PC-Alpha Saga: Session 7 (cleaned transcript)')
+      expect(text).toContain('(Zuri) We march at dawn.')
+      // Marked so a lore indexer leaves raw transcripts out of the corpus.
+      await expect(fs.access(path.join(tmpDir!, 'Transcripts', '.tusks-not-lore'))).resolves.toBeUndefined()
+
+      // A later PUT carrying a repaired transcript rewrites the same file.
+      await fetch(`${base}/${saved.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ groundedTranscript: '(Zuri) We march at noon.' }),
+      })
+      expect(await fs.readFile(file, 'utf8')).toContain('We march at noon.')
+    })
+  })
+
+  it('writes no transcript file without a lore folder', async () => {
+    await withServer(async (base) => {
+      const res = await post(base, {
+        campaign: 'PC-Alpha Saga',
+        sessionNumber: 7,
+        chronicle: 'They marched at dawn.',
+        groundedTranscript: '(Zuri) We march at dawn.',
+      })
+      expect(res.status).toBe(201)
+    })
+    expect((await fs.readdir(WORK)).every((n) => n.endsWith('.json'))).toBe(true)
   })
 })

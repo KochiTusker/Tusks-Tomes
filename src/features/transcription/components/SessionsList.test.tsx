@@ -47,7 +47,7 @@ vi.mock('@/features/transcription/lib/sessionsClient', () => ({
   listSessions: vi.fn(),
   getTranscribeStatus: vi.fn(),
   deleteSession: vi.fn(),
-  downloadSbv: vi.fn(),
+  sbvForChronicle: vi.fn(),
   sbvDownloadUrl: (id: string) => `/api/sessions/${id}/sbv`,
   startTranscribe: vi.fn(),
 }))

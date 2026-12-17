@@ -12,6 +12,7 @@ import {
   detectLore,
   initAliasIndexManager,
   vaultRouter,
+  clearBrowserCopies,
 } from './features/lore/index.js'
 import { configDir, migrateLegacyAppData } from './platform/appData.js'
 import ffmpegStatic from 'ffmpeg-static'
@@ -365,6 +366,8 @@ async function start() {
   // is open a request can reach a router that reads the config dir, and
   // it must find the files where the current layout puts them.
   await migrateLegacyAppData()
+  // A vault read in the browser lasts one run: none survives a restart.
+  clearBrowserCopies()
 
   // Wire the error handler on httpServer before binding; otherwise
   // EADDRINUSE shows up as an unhandled "error" event with no actionable

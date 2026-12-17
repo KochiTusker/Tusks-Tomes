@@ -110,7 +110,7 @@ export class ClaudeCodeProvider implements LLMProvider {
           [
             `Claude Code returned an empty response for model "${req.model}".`,
             '',
-            'Possible causes: the CLI is not logged in (run `claude login`),',
+            'Possible causes: the CLI is not signed in (Settings → Claude Code → Sign in),',
             'a usage limit was reached, or the model id is unavailable on your',
             'plan. Run a status check in Settings → Claude Code.',
           ].join('\n'),

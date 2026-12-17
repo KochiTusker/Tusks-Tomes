@@ -36,7 +36,7 @@ Reforge is a guided, three-step panel.
    | Option | Choices |
    |---|---|
    | Chronicle | Keep existing, or Rewrite on Gemini (needs the grounded transcript) |
-   | Extras | Read from the transcript or from the chronicle |
+   | Extras | Which lists to redo (quotes, jests, gore), and whether to read from the transcript or from the chronicle |
    | Condensed recap | Tick it and set the length |
    | Voice | Bard, or any persona |
 
@@ -44,7 +44,7 @@ Reforge is a guided, three-step panel.
 
 The result is a new entry in Saved Chronicles; your original stays as it was.
 
-You can also paste or upload a chronicle file, optionally with its grounded transcript. The panel shows what the source carries (chronicle, grounded transcript, DM Q&A), which decides what is available. **Rewrite on Gemini** needs the grounded transcript; it regenerates the prose, applies the selected narrator voice, and improves the distinction between a player *describing their character's actions* and the character *speaking in character*. **Keep existing** is the default. For the extras, reading the *grounded transcript* is the most thorough (verbatim table dialogue) at a higher token cost; reading the *chronicle prose* is cheaper but limited to what the narrative preserved. The condensed recap is a tightened retelling plus catch-up bullets, in the selected voice. Any installed [Persona](../extras/personas.md), or the default Bard, supplies the voice for the rewritten chronicle and the condense.
+You can also paste or upload a chronicle file, optionally with its grounded transcript. The panel shows what the source carries (chronicle, grounded transcript, DM Q&A), which decides what is available. **Rewrite on Gemini** needs the grounded transcript; it regenerates the prose, applies the selected narrator voice, and improves the distinction between a player *describing their character's actions* and the character *speaking in character*. **Keep existing** is the default. Under **Extras**, untick any list you are happy with: to redo only the quotes, untick **jests** and **gore**. The model is then asked for the quotes alone, and the new entry keeps your existing jests and gore exactly as they were. For the extras, reading the *grounded transcript* is the most thorough (verbatim table dialogue) at a higher token cost; reading the *chronicle prose* is cheaper but limited to what the narrative preserved. The condensed recap is a tightened retelling plus catch-up bullets, in the selected voice. Any installed [Persona](../extras/personas.md), or the default Bard, supplies the voice for the rewritten chronicle and the condense.
 
 ## If a Reforge stops part-way
 

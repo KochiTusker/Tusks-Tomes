@@ -30,7 +30,7 @@ const phases = vi.hoisted(() => {
   type Spy = ReturnType<typeof vi.fn>
   const g = globalThis as unknown as { __interruptedPhases?: Record<string, Spy> }
   g.__interruptedPhases ??= {
-    runPhase2: vi.fn(async () => []),
+    runPhase2: vi.fn(async (a: { groundedTranscript: string }) => ({ questions: [], groundedTranscript: a.groundedTranscript, fixes: [] })),
     runPhase3: vi.fn(async () => 'Fresh chronicle.'),
     runPhase4: vi.fn(async () => ({ jests: [], gore: [], quotes: [] })),
     runPhase5Polish: vi.fn(async (a: { chronicle: string }) => a.chronicle),
@@ -131,7 +131,11 @@ describe('interrupted run screen', () => {
     })
 
     it('runs Phase 2 on the saved grounded transcript, then asks the questions', async () => {
-      phases.runPhase2.mockResolvedValueOnce([{ id: 'q1', question: 'Who is Person-Beta?' }])
+      phases.runPhase2.mockResolvedValueOnce({
+        questions: [{ id: 'q1', question: 'Who is Person-Beta?' }],
+        groundedTranscript: 'Grounded session text.',
+        fixes: [],
+      })
       await bootInterrupted(state)
       await app!.user.click(continueButton()!)
       await settle(scenario)

@@ -132,3 +132,22 @@ describe('GET /api/system/cli-detect', () => {
     expect(body.restartRequired).toBe(false)
   })
 })
+
+describe('parseNvidiaSmiLine', () => {
+  it('reads name, VRAM and driver, and judges the driver against CUDA 12.4', async () => {
+    const { parseNvidiaSmiLine } = await import('./system.js')
+    expect(parseNvidiaSmiLine('NVIDIA GeForce RTX 3070 Ti, 8192, 617.42')).toEqual({
+      name: 'NVIDIA GeForce RTX 3070 Ti',
+      vramGb: 8,
+      driver: '617.42',
+      driverOk: true,
+    })
+    expect(parseNvidiaSmiLine('NVIDIA GeForce GTX 1060, 6144, 472.12')).toMatchObject({ driverOk: false })
+  })
+
+  it('still reads the old two-column answer', async () => {
+    const { parseNvidiaSmiLine } = await import('./system.js')
+    expect(parseNvidiaSmiLine('Tesla T4, 15360')).toEqual({ name: 'Tesla T4', vramGb: 15 })
+    expect(parseNvidiaSmiLine('garbage')).toEqual({ error: 'unexpected nvidia-smi output' })
+  })
+})

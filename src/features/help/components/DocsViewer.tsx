@@ -56,16 +56,30 @@ type DocEntry = {
 
 type DocContent = DocEntry & { content: string }
 
+/** The page a deep link asked for that no mounted viewer has shown yet.
+ *  The Help panel is only mounted while its tab is active, so when a button
+ *  on another tab fires the event, no viewer is listening: the viewer that
+ *  mounts once App has switched tabs picks the slug up from here instead. */
+let pendingSlug: string | null = null
+
+function takePendingSlug(): string | null {
+  const slug = pendingSlug
+  pendingSlug = null
+  return slug
+}
+
 /** Dispatch helper for other components (AddonsManager, WhisperSettings) that
  *  want to deep-link the Help tab to a specific doc. App.tsx switches to the
- *  Help tab when this fires; DocsViewer reads it and loads the doc. */
+ *  Help tab when this fires; DocsViewer loads the doc, whether it was already
+ *  showing (the event) or mounts because of the switch (`pendingSlug`). */
 export function openHelpDoc(slug: string): void {
+  pendingSlug = slug
   window.dispatchEvent(new CustomEvent(HELP_DOC_EVENT, { detail: { slug } }))
 }
 
 export function DocsViewer() {
   const [docs, setDocs] = useState<DocEntry[]>([])
-  const [activeSlug, setActiveSlug] = useState<string | null>(null)
+  const [activeSlug, setActiveSlug] = useState<string | null>(takePendingSlug)
   const [activeDoc, setActiveDoc] = useState<DocContent | null>(null)
   const [loadingList, setLoadingList] = useState(true)
   const [loadingDoc, setLoadingDoc] = useState(false)
@@ -95,7 +109,11 @@ export function DocsViewer() {
   useEffect(() => {
     function handler(e: Event) {
       const detail = (e as CustomEvent).detail as { slug?: string } | undefined
-      if (detail?.slug) setActiveSlug(detail.slug)
+      if (detail?.slug) {
+        // Shown here, so a later mount must not open it again.
+        takePendingSlug()
+        setActiveSlug(detail.slug)
+      }
     }
     window.addEventListener(HELP_DOC_EVENT, handler)
     return () => window.removeEventListener(HELP_DOC_EVENT, handler)

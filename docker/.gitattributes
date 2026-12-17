@@ -1,0 +1,14 @@
+# Windows launchers must keep CRLF: cmd.exe misreads labels in LF files.
+*.bat text eol=crlf
+# Everything Docker and Linux read keeps LF on every PC.
+image/Dockerfile text eol=lf
+image/Dockerfile.dockerignore text eol=lf
+*.yaml text eol=lf
+*.mjs text eol=lf
+*.sh text eol=lf
+*.command text eol=lf
+*.txt text eol=lf
+# Read by sh on macOS and Linux: the installer's list, and the stand-in
+# programs of the launcher tests, which have no extension to match above.
+*.conf text eol=lf
+qa/launchers/posix/stubs/* text eol=lf

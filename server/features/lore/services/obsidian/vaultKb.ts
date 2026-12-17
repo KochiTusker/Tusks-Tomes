@@ -83,6 +83,9 @@ export type VaultKbResult = {
 export type VaultKbOptions = {
   /** Prepend the Mode-B relationship header per note. Default false. */
   modeB?: boolean
+  /** Folders the note walk skips. Default: the built-in list
+   *  (VAULT_EXCLUDE_DIRS); the active source passes the layout file's. */
+  excludeDirs?: readonly string[]
 }
 
 /** A note rendered as a Knowledge-Base document, shaped like
@@ -106,7 +109,7 @@ export async function listObsidianDocuments(
   opts: VaultKbOptions = {},
 ): Promise<VaultDocument[]> {
   const docs: VaultDocument[] = []
-  for await (const { absPath, relPath } of walkVaultNotes(vaultPath)) {
+  for await (const { absPath, relPath } of walkVaultNotes(vaultPath, opts.excludeDirs)) {
     let raw: string
     let stat: import('node:fs').Stats
     try {
@@ -142,7 +145,7 @@ export async function buildObsidianKbConcat(
 ): Promise<VaultKbResult> {
   const blocks: string[] = []
   let noteCount = 0
-  for await (const { absPath, relPath } of walkVaultNotes(vaultPath)) {
+  for await (const { absPath, relPath } of walkVaultNotes(vaultPath, opts.excludeDirs)) {
     let raw: string
     try {
       raw = await fs.readFile(absPath, 'utf8')

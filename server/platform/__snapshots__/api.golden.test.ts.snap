@@ -444,6 +444,7 @@ exports[`HTTP golden — ordered scenarios > 01 first run: GET routes against an
   },
   {
     "body": {
+      "browserCopy": null,
       "claudeMdPresent": false,
       "enabled": false,
       "entityCount": null,
@@ -4261,43 +4262,26 @@ exports[`HTTP golden — ordered scenarios > 09 lore folder and documents 1`] = 
 [
   {
     "body": {
-      "found": true,
-      "loreRoot": "<TMP>/lore",
-      "ok": true,
-      "sessionsCount": 0,
-      "sessionsDir": "<TMP>/lore/Sessions",
-      "source": "sibling",
-      "writable": true,
+      "found": false,
+      "notes": [
+        "TUSKS_LORE_DIR points at "<TMP>/lore", which doesn't exist or isn't a folder. Fix the path, or choose a folder here.",
+        "No lore folder chosen yet. Choose the folder Tusk's Tomes saves into and Tusk's Vault reads, for example one in Google Drive.",
+      ],
+      "source": "none",
     },
     "contentType": "application/json; charset=utf-8",
-    "request": "POST /api/lore/create",
-    "sent": {},
+    "note": "named folder missing",
+    "request": "GET /api/lore/status",
     "status": 200,
   },
   {
     "body": {
-      "found": true,
-      "loreRoot": "<TMP>/lore",
-      "ok": true,
-      "sessionsCount": 0,
-      "sessionsDir": "<TMP>/lore/Sessions",
-      "source": "sibling",
-      "writable": true,
-    },
-    "contentType": "application/json; charset=utf-8",
-    "note": "idempotent",
-    "request": "POST /api/lore/create",
-    "sent": {},
-    "status": 200,
-  },
-  {
-    "body": {
-      "defaultPath": "<TMP>/lore",
       "found": true,
       "loreRoot": "<TMP>/lore",
       "sessionsCount": 0,
       "sessionsDir": "<TMP>/lore/Sessions",
       "source": "env",
+      "transcriptsDir": "<TMP>/lore/Transcripts",
       "writable": true,
     },
     "contentType": "application/json; charset=utf-8",
@@ -4556,6 +4540,135 @@ A fixture note.
     "request": "POST /api/lore/remove-docx",
     "sent": {},
     "status": 400,
+  },
+  {
+    "body": {
+      "error": "Choose a folder first.",
+      "ok": false,
+    },
+    "contentType": "application/json; charset=utf-8",
+    "request": "POST /api/lore/location/preview",
+    "sent": {},
+    "status": 200,
+  },
+  {
+    "body": {
+      "error": "Enter the full path of a folder, for example G:\\My Drive\\Campaign Lore.",
+      "ok": false,
+    },
+    "contentType": "application/json; charset=utf-8",
+    "request": "POST /api/lore/location/preview",
+    "sent": {
+      "path": "relative/dir",
+    },
+    "status": 200,
+  },
+  {
+    "body": {
+      "error": ""<TMP>/missing" doesn't exist or can't be opened.",
+      "ok": false,
+    },
+    "contentType": "application/json; charset=utf-8",
+    "request": "POST /api/lore/location/preview",
+    "sent": {
+      "path": "<TMP>/missing",
+    },
+    "status": 200,
+  },
+  {
+    "body": {
+      "action": "create",
+      "ok": true,
+      "target": "<TMP>/chosen-parent",
+    },
+    "contentType": "application/json; charset=utf-8",
+    "request": "POST /api/lore/location/preview",
+    "sent": {
+      "path": "<TMP>/chosen-parent",
+    },
+    "status": 200,
+  },
+  {
+    "body": {
+      "action": "use",
+      "ok": true,
+      "target": "<TMP>/lore",
+    },
+    "contentType": "application/json; charset=utf-8",
+    "note": "an existing lore folder",
+    "request": "POST /api/lore/location/preview",
+    "sent": {
+      "path": "<TMP>/lore",
+    },
+    "status": 200,
+  },
+  {
+    "body": {
+      "error": "Enter the full path of a folder, for example G:\\My Drive\\Campaign Lore.",
+    },
+    "contentType": "application/json; charset=utf-8",
+    "request": "PUT /api/lore/location",
+    "sent": {
+      "path": "relative/dir",
+    },
+    "status": 400,
+  },
+  {
+    "body": {
+      "action": "create",
+      "chosen": "<TMP>/chosen-parent",
+      "found": true,
+      "loreRoot": "<TMP>/lore",
+      "ok": true,
+      "sessionsCount": 0,
+      "sessionsDir": "<TMP>/lore/Sessions",
+      "source": "env",
+      "transcriptsDir": "<TMP>/lore/Transcripts",
+      "writable": true,
+    },
+    "contentType": "application/json; charset=utf-8",
+    "note": "creates Tusks-Lore inside",
+    "request": "PUT /api/lore/location",
+    "sent": {
+      "path": "<TMP>/chosen-parent",
+    },
+    "status": 200,
+  },
+  {
+    "body": {
+      "action": "use",
+      "chosen": "<TMP>/chosen-parent",
+      "found": true,
+      "loreRoot": "<TMP>/lore",
+      "ok": true,
+      "sessionsCount": 0,
+      "sessionsDir": "<TMP>/lore/Sessions",
+      "source": "env",
+      "transcriptsDir": "<TMP>/lore/Transcripts",
+      "writable": true,
+    },
+    "contentType": "application/json; charset=utf-8",
+    "note": "then uses it",
+    "request": "PUT /api/lore/location",
+    "sent": {
+      "path": "<TMP>/chosen-parent",
+    },
+    "status": 200,
+  },
+  {
+    "body": {
+      "found": true,
+      "loreRoot": "<TMP>/lore",
+      "ok": true,
+      "sessionsCount": 0,
+      "sessionsDir": "<TMP>/lore/Sessions",
+      "source": "env",
+      "transcriptsDir": "<TMP>/lore/Transcripts",
+      "writable": true,
+    },
+    "contentType": "application/json; charset=utf-8",
+    "request": "DELETE /api/lore/location",
+    "status": 200,
   },
 ]
 `;
@@ -5549,6 +5662,7 @@ exports[`HTTP golden — ordered scenarios > 12 local runners, whisper.cpp, obsi
   },
   {
     "body": {
+      "browserCopy": null,
       "claudeMdPresent": false,
       "enabled": false,
       "entityCount": null,
@@ -5624,6 +5738,49 @@ exports[`HTTP golden — ordered scenarios > 12 local runners, whisper.cpp, obsi
   },
   {
     "body": {
+      "error": "Give the folder's name.",
+      "ok": false,
+    },
+    "contentType": "application/json; charset=utf-8",
+    "request": "POST /api/obsidian/copy/begin",
+    "sent": {},
+    "status": 400,
+  },
+  {
+    "body": {
+      "error": "That upload has ended. Choose the folder again.",
+      "ok": false,
+    },
+    "contentType": "application/json; charset=utf-8",
+    "request": "POST /api/obsidian/copy/files",
+    "sent": {
+      "files": [],
+      "uploadId": "no-such-upload",
+    },
+    "status": 400,
+  },
+  {
+    "body": {
+      "error": "That upload has ended. Choose the folder again.",
+      "ok": false,
+    },
+    "contentType": "application/json; charset=utf-8",
+    "request": "POST /api/obsidian/copy/finish",
+    "sent": {
+      "uploadId": "no-such-upload",
+    },
+    "status": 400,
+  },
+  {
+    "body": {
+      "ok": false,
+    },
+    "contentType": "application/json; charset=utf-8",
+    "request": "DELETE /api/obsidian/copy",
+    "status": 200,
+  },
+  {
+    "body": {
       "error": "vaultPath must be an absolute path.",
     },
     "contentType": "application/json; charset=utf-8",
@@ -5679,6 +5836,7 @@ exports[`HTTP golden — ordered scenarios > 12 local runners, whisper.cpp, obsi
   },
   {
     "body": {
+      "browserCopy": null,
       "claudeMdPresent": false,
       "enabled": true,
       "entityCount": 1,
@@ -6695,6 +6853,7 @@ exports[`HTTP golden — ordered scenarios > 14 state left on disk after every g
       "<CONFIG>/addons.json",
       "<CONFIG>/diagnostics-config.json",
       "<CONFIG>/glossary.json",
+      "<CONFIG>/lore-location.json",
       "<CONFIG>/obsidian-vault.json",
       "<CONFIG>/personas.json",
       "<CONFIG>/profiles.json",
@@ -6702,6 +6861,8 @@ exports[`HTTP golden — ordered scenarios > 14 state left on disk after every g
       "<CONFIG>/settings.json",
       "<CONFIG>/speakers.json",
       "<CONFIG>/whisper-cpp.json",
+      "chosen-parent/tusks-lore.json",
+      "lore/.tusks-lore.index.json",
       "lore/tusks-lore.json",
       "obsidian-vault/CLAUDE.md",
       "obsidian-vault/Place-Delta.md",
@@ -6725,6 +6886,7 @@ exports[`HTTP golden — routes deliberately not exercised > lists the skipped r
   "POST /api/diagnose/bundle": "writes .diagnose/ into the working directory (the repo) and runs git",
   "POST /api/diagnose/capture-blocked-chunk (valid body)": "writes into the working directory (the repo); validation errors are pinned",
   "POST /api/lore/index/rebuild": "rebuilds from the real alias-index manager state",
+  "POST /api/lore/location/pick": "opens a native folder dialog",
   "POST /api/lore/migration/apply": "spawns node on scripts/lore/extract-aliases.mjs",
   "POST /api/obsidian/graphify-build": "spawns the graphify CLI",
   "POST /api/obsidian/pick-folder": "opens a native folder dialog",

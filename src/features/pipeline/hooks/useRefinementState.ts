@@ -103,10 +103,13 @@ export function useRefinementState() {
       patch({ groundedTranscript, partialOutput: '', countdownMs: 0 }),
     [patch]
   )
+  /** The audit's questions, and the grounded transcript with the audit's
+   *  clear-cut fixes applied (unchanged when it made none). */
   const completePhase2 = useCallback(
-    (dmQuestions: DMQuestion[]) =>
+    ({ questions: dmQuestions, groundedTranscript }: { questions: DMQuestion[]; groundedTranscript: string }) =>
       patch({
         dmQuestions,
+        groundedTranscript,
         status: 'awaiting_dm',
         partialOutput: '',
         countdownMs: 0,
@@ -156,6 +159,10 @@ export function useRefinementState() {
   )
   const setOutputSelection = useCallback(
     (outputSelection: OutputSelection) => patch({ outputSelection }),
+    [patch]
+  )
+  const setFunnyMoments = useCallback(
+    (funnyMoments: string) => patch({ funnyMoments }),
     [patch]
   )
 
@@ -219,6 +226,7 @@ export function useRefinementState() {
       completePhase6,
       markRunComplete,
       setOutputSelection,
+      setFunnyMoments,
       setSavedChronicleId,
       setRefusals,
       appendRefusal,

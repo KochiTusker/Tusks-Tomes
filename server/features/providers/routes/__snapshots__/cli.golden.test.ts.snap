@@ -1383,7 +1383,7 @@ USER: describe Place-Delta",
     "case": "non-zero exit, JSON error wrapper (auth)",
     "response": {
       "body": {
-        "error": "Claude Code CLI failed: OAuth token has expired. Run \`claude\` in a terminal and sign in again (/login), then resume the run.",
+        "error": "Claude Code CLI failed: OAuth token has expired. Sign in again under Settings → Claude Code, then resume the run.",
       },
       "contentType": "application/json; charset=utf-8",
       "status": 502,
@@ -1853,7 +1853,7 @@ USER: describe Place-Delta",
     "case": "spawn error ENOENT",
     "response": {
       "body": {
-        "error": "Claude Code CLI not found. Install it and run \`claude login\` with your Pro/Max plan.",
+        "error": "Claude Code CLI not found. Install it, then sign in under Settings → Claude Code with your Pro/Max plan.",
       },
       "contentType": "application/json; charset=utf-8",
       "status": 500,

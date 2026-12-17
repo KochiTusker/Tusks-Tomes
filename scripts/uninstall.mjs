@@ -16,8 +16,9 @@
  *
  *   • Anything outside the repo, the Tusks-Tomes app-data dir, and the
  *     legacy "silence-beyond-the-sea" app-data dir.
- *   • A `Tusks-Lore` folder anywhere on disk — your lore documents are
- *     yours.
+ *   • A `Tusks-Lore` folder anywhere on disk, or the lore folder you
+ *     picked in the app (any folder, any name), or anything holding it —
+ *     your lore documents are yours.
  *   • `TUSKS_SESSIONS_DIR` if set — you explicitly chose a custom
  *     location, the script assumes you want it kept.
  *   • The repo directory itself (`node_modules`, `dist`, `vendor` etc.
@@ -714,7 +715,7 @@ async function requireAcknowledgement() {
   console.log('  • Every resolved path must live under the repo OR contain a')
   console.log('    "tusks-tomes"/"silence-beyond-the-sea" exact segment;')
   console.log('    anything else aborts the run')
-  console.log('  • A Tusks-Lore folder is never touched, anywhere on disk')
+  console.log('  • Your lore folder (Tusks-Lore, or the one you picked) is never touched, anywhere on disk')
   console.log('  • TUSKS_SESSIONS_DIR is never touched if you set it')
   console.log('  • The repo source itself is left alone (final-step command')
   console.log('    is printed for you to run manually if you want)\n')
@@ -770,6 +771,42 @@ const ledger = []
 const record = (outcome, label, path, sizeBytes = 0) =>
   ledger.push({ outcome, label, path, sizeBytes })
 
+// Layer 4: the lore folder the user picked can be any folder, with any name,
+// so no name check can see it. Whatever is about to be removed is kept when
+// it is that folder, holds it, or lies inside it (the app's choice, or
+// TUSKS_LORE_DIR): a lore folder picked as the data dir must not lose its
+// Sessions folder either.
+async function chosenLoreFolders() {
+  const found = []
+  try {
+    const doc = JSON.parse(await readFile(join(PATHS.config, 'lore-location.json'), 'utf8'))
+    if (typeof doc?.path === 'string' && doc.path.trim()) found.push(doc.path.trim())
+  } catch {
+    // No choice recorded, or an unreadable one: nothing to keep here.
+  }
+  const env = process.env.TUSKS_LORE_DIR?.trim()
+  if (env) found.push(resolve(env))
+  const real = []
+  for (const p of found) {
+    try {
+      real.push(await realpath(p))
+    } catch {
+      // A chosen folder that no longer exists cannot be inside anything.
+    }
+  }
+  return real
+}
+
+async function holdsChosenLore(real) {
+  const fold = (p) => (platform() === 'win32' ? p.toLowerCase() : p)
+  const target = fold(real)
+  for (const lore of await chosenLoreFolders()) {
+    const l = fold(lore)
+    if (l === target || l.startsWith(target + sep) || target.startsWith(l + sep)) return lore
+  }
+  return null
+}
+
 async function removeIfPresent(label, path, opts = {}) {
   const { userContent = false } = opts
   if (!(await exists(path))) {
@@ -779,13 +816,23 @@ async function removeIfPresent(label, path, opts = {}) {
   }
   // Safety gate: never delete a path that resolves outside our managed
   // footprint. Throws if the check fails so the run aborts loudly.
+  let real
   try {
-    await assertSafePath(path)
+    real = await assertSafePath(path)
   } catch (err) {
     console.log(red(`  ✗ ${label} — SAFETY ABORT`))
     console.log(red(`      ${err.message.split('\n').join('\n      ')}`))
     summary.failed++
     throw err
+  }
+  const lore = real ? await holdsChosenLore(real) : null
+  if (lore) {
+    console.log(yellow(`  ⊘ ${label} — preserved [your lore folder, or holds it, or is inside it]`))
+    console.log(dim(`      ${path}`))
+    console.log(dim(`      lore folder: ${lore}`))
+    summary.preserved++
+    record('preserved', label, path, 0)
+    return
   }
   const size = await dirSize(path)
   const sizeStr = formatSize(size)
@@ -889,7 +936,7 @@ async function main() {
   console.log('  • Every path is realpath-resolved before deletion; symlinks/junctions cannot escape')
   console.log('  • Every resolved path must live under the repo OR contain a "tusks-tomes"/"silence-')
   console.log('    beyond-the-sea" segment; anything else aborts the run')
-  console.log('  • A `Tusks-Lore` folder is never touched, anywhere on disk')
+  console.log('  • Your lore folder (`Tusks-Lore`, or the one you picked) is never touched, anywhere on disk')
   console.log('  • TUSKS_SESSIONS_DIR is never touched if set (your chosen custom session location)')
   console.log('  • The repo directory itself stays — exact removal command is printed at the end\n')
 

@@ -1,7 +1,7 @@
 // Read-only summary of the active Obsidian vault, shown in the Tome of Lore tab
 // IN PLACE OF the Tusks-Lore Knowledge Base manager whenever the vault is the
 // active lore source. Makes it unmistakable that grounding reads the vault
-// (read-only) and the Tusks-Lore folder is on standby — there are deliberately
+// (read-only) and the lore folder is on standby — there are deliberately
 // no upload/delete/convert affordances here.
 //
 // When BOTH the Obsidian and Claude Code add-ons are loaded, it also offers the
@@ -14,6 +14,7 @@ import { toast } from 'sonner'
 import { Button } from '@/platform/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/platform/ui/card'
 import { refreshLoreDocuments } from '@/features/lore/hooks/useLoreDocuments'
+import { startVaultMapPass } from '@/features/lore/lib/vaultMap'
 import { SWITCH_TAB_EVENT } from '@/platform/lib/appEvents'
 
 type ObsidianStatus = {
@@ -61,6 +62,7 @@ export function VaultSummaryCard() {
       toast.success(`Reindexed vault — ${body.entityCount} entities.`)
       await refresh()
       await refreshLoreDocuments()
+      startVaultMapPass()
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -119,9 +121,9 @@ export function VaultSummaryCard() {
             </CardTitle>
             <CardDescription>
               Grounding and the chronicle Knowledge Base are read from your Obsidian vault. The
-              Tusks-Lore folder is on standby and not used while this source is active. Tusk's Tomes
+              lore folder is on standby and not used while this source is active. Tusk's Tomes
               never writes into the vault (except the explicit actions below). Edit your lore in
-              Obsidian; switch back to Tusks-Lore from the Lore Source card above.
+              Obsidian; switch back to the lore folder from the Lore Source card above.
             </CardDescription>
           </div>
           <Button variant="ghost" size="sm" onClick={() => void refresh()} disabled={busy} aria-label="Refresh vault status">

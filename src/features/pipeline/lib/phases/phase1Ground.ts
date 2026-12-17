@@ -13,7 +13,8 @@ import { vlog } from '@/features/maintenance'
 import type { Phase1InputSnapshot } from '../runCheckpoint'
 import { combineRules, pickHintsFor, preGround, getGlossary } from '@/features/corrections'
 import { detachSpeakers, reattachSpeakers, type DetachResult } from '../speakerDetach'
-import { phase1GroundLocal, phase1GroundParts } from '../prompts'
+import { LOUD_MARKER_GROUNDING_NOTE, phase1GroundLocal, phase1GroundParts } from '../prompts'
+import { LOUD_MARKER } from '@shared/contracts/transcriptMarkers'
 import { cleanupTranscript } from '../transcriptCleanup'
 import type { KBDocument, PhaseId } from '@/features/pipeline/lib/types'
 import { buildKbConcat } from '../buildKbConcat'
@@ -242,7 +243,10 @@ export async function runPhase1(args: {
       // forms actually appear in THIS chunk's text — drops the per-chunk
       // hint shipment from ~5 kB to ~0-1 kB without losing accuracy on
       // any hint that's actually relevant.
-      const contextualHintsBlock = pickHintsFor(chunk, glossary.contextualHints)
+      const contextualHintsBlock =
+        [pickHintsFor(chunk, glossary.contextualHints), chunk.includes(LOUD_MARKER) ? LOUD_MARKER_GROUNDING_NOTE : '']
+          .filter(Boolean)
+          .join('\n\n')
       // Fuzzy alias hints — only on when phase1AliasHints toggle is set.
       // The annotated chunk has inline [≈Name? NN%] markers that the
       // prompt's rule #8 teaches the model to interpret + strip.

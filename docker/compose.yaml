@@ -1,0 +1,66 @@
+# Tusk's Tomes in Docker.
+#
+# Start it with the launcher for your system, which also signs your browser in:
+#   Windows        Start-Tomes.bat
+#   macOS          Start Tomes.command
+#   Linux          ./tomes.sh start
+#
+# Every setting below can be changed in a `.env` file beside this file; see
+# README.md. The launchers add compose.gpu.yaml on a PC with a usable NVIDIA
+# card, compose.linux-engine.yaml on Linux without Docker Desktop, and
+# compose.build.yaml when this folder sits inside the source tree.
+#
+# Never run `docker compose down -v`: the volumes below hold your keys, your
+# Chronicle library, your recordings and your Claude Code / Codex logins.
+
+name: tusks-tomes-docker
+
+services:
+  tomes:
+    image: ${TOMES_IMAGE:-tusks-tomes:local}
+    # Saved API keys are sealed to this name (and to the user `node` inside
+    # the image). Changing it makes them unreadable.
+    hostname: tusks-tomes
+    init: true
+    restart: unless-stopped
+    # Room for Tomes to finish what it is writing before Docker ends it.
+    stop_grace_period: 20s
+    # The program cannot change its own files; only the mounts below are writable.
+    read_only: true
+    ports:
+      # Bound to this computer's loopback only: nothing on your network can reach it.
+      - "127.0.0.1:${TOMES_PORT:-5180}:5180"
+    extra_hosts:
+      # Docker Desktop provides this name already; Linux engines need the line.
+      - "host.docker.internal:host-gateway"
+    environment:
+      GATE_PUBLIC_PORT: "${TOMES_PORT:-5180}"
+      # Local model runners on this computer, reached on their usual ports.
+      # Add a port here if you moved a runner (comma-separated).
+      FORWARD_PORTS: "${TOMES_FORWARD_PORTS:-11434,1234,8080,8888}"
+      # Optional, as in a normal install's .env: API keys that fill Tomes'
+      # saved keys on the first start (while it has none saved). After that,
+      # Settings → API Keys is where keys live and change.
+      PAID_GEMINI_API_KEY: "${PAID_GEMINI_API_KEY:-}"
+      VITE_GEMINI_API_KEY: "${VITE_GEMINI_API_KEY:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+    volumes:
+      - tomes-home:/tomes/home
+      - tomes-models:/models
+      - tomes-tmp:/tmp
+      - ${TOMES_DATA:-./data}/Sessions:/tomes/Tusks-Tomes/Sessions
+      - ${TOMES_DATA:-./data}/diagnose:/tomes/Tusks-Tomes/.diagnose
+      # Each of these can point at a folder elsewhere on your computer.
+      - ${TOMES_LORE_DIR:-${TOMES_DATA:-./data}/Tusks-Lore}:/tomes/Tusks-Lore
+      - ${TOMES_TUSKS_VAULT_DIR:-${TOMES_DATA:-./data}/tusks-vault}:/tomes/tusks-vault
+      # In Settings, an Obsidian vault is at /tomes/obsidian-vault.
+      - ${TOMES_OBSIDIAN_VAULT:-${TOMES_DATA:-./data}/obsidian-vault}:/tomes/obsidian-vault
+
+volumes:
+  # Settings, keys, the Chronicle library, recordings and the CLI logins.
+  tomes-home:
+  # Whisper model weights, downloaded on the first transcription.
+  tomes-models:
+  # Uploads in progress; on disk rather than in memory, since a session's
+  # audio can run to gigabytes.
+  tomes-tmp:

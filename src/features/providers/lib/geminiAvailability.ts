@@ -78,8 +78,13 @@ async function listAvailableModelsForTier(
  * deliberately don't match anything below.
  */
 const PAID_ONLY_PATTERNS: RegExp[] = [
-  // gemini-3.x — the entire 3.x family currently requires billing.
-  /^gemini-3(\.\d+)?-/i,
+  // gemini-3.x Pro. The 3.x Flash and Flash-Lite models gained a free tier
+  // during 2026 (Google's pricing page lists free input and output for
+  // 3 Flash, 3.1 Flash-Lite and 3.5 Flash), so only Pro stays here.
+  /^gemini-3(\.\d+)?-pro/i,
+  // Gemini 4: Neon, Carbon and Argon list no free tier. Hydrogen, the
+  // Flash-class model, has a rate-limited one and is deliberately absent.
+  /^gemini-4(\.\d+)?-(neon|carbon|argon)/i,
   // Deep Research preview models.
   /^deep-research-/i,
   // Lyria audio models.

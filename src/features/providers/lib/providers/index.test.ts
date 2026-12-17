@@ -184,3 +184,39 @@ describe('getActiveProvider — honors current selection', () => {
     expect(p.name).toBe('local')
   })
 })
+
+describe('provider registry — every call reaches the spend meter', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('records a successful call made through a registry singleton', async () => {
+    const spend = await import('../spendMeter')
+    const record = vi.spyOn(spend, 'recordSpend')
+    stubKeysResponse({ openrouter: 'or-key' })
+    await refreshProviders()
+    const { OpenRouterProvider } = await import('./openrouter')
+    vi.spyOn(OpenRouterProvider.prototype, 'generate').mockResolvedValue({
+      text: 'ok',
+      usage: { inputTokens: 10, outputTokens: 5, costUsd: 0.01 },
+    })
+    await getCloudProvider('openrouter').generate({
+      systemPrompt: '', userPrompt: 'x', model: 'z-ai/glm-5.2', maxOutputTokens: 10,
+    })
+    expect(record).toHaveBeenCalledWith('openrouter', 'z-ai/glm-5.2', { inputTokens: 10, outputTokens: 5, costUsd: 0.01 })
+  })
+
+  it('does not record a call that failed', async () => {
+    const spend = await import('../spendMeter')
+    const record = vi.spyOn(spend, 'recordSpend')
+    stubKeysResponse({ openrouter: 'or-key' })
+    await refreshProviders()
+    const { OpenRouterProvider } = await import('./openrouter')
+    vi.spyOn(OpenRouterProvider.prototype, 'generate').mockRejectedValue(new Error('503'))
+    await expect(
+      getCloudProvider('openrouter').generate({ systemPrompt: '', userPrompt: 'x', model: 'm', maxOutputTokens: 10 }),
+    ).rejects.toThrow('503')
+    expect(record).not.toHaveBeenCalled()
+  })
+})

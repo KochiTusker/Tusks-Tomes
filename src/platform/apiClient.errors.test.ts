@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getProfiles, putProfiles } from '@/features/providers/lib/profiles'
 import { getRouting } from '@/features/routing/lib/routing'
-import { createLoreFolder, getLoreStatus, saveChronicleToLore } from '@/features/lore/lib/lore'
+import { getLoreStatus, resetLoreLocation, saveChronicleToLore } from '@/features/lore/lib/lore'
 import { exportChronicleToVault, getVaultPairStatus } from '@/features/lore/lib/vault'
 import {
   deleteProviderKey,
@@ -65,7 +65,7 @@ const CASES: Case[] = [
   },
   { name: 'getRouting', call: () => getRouting(), url: '/api/routing', message: 'GET /api/routing failed: HTTP 503' },
   { name: 'getLoreStatus', call: () => getLoreStatus(), url: '/api/lore/status', message: 'GET /api/lore/status failed: HTTP 503. nope' },
-  { name: 'createLoreFolder', call: () => createLoreFolder(), url: '/api/lore/create', init: { method: 'POST' }, message: 'HTTP 503' },
+  { name: 'resetLoreLocation', call: () => resetLoreLocation(), url: '/api/lore/location', init: { method: 'DELETE' }, message: 'HTTP 503' },
   {
     name: 'saveChronicleToLore',
     call: () => saveChronicleToLore({ chronicle: 'c' } as never),
@@ -220,7 +220,7 @@ describe('error text and request shape, module by module', () => {
     vi.mocked(fetch).mockImplementation(
       async () => new Response(JSON.stringify({ error: 'Vault is read-only' }), { status: 403 }),
     )
-    await expect(createLoreFolder()).rejects.toThrow(new Error('Vault is read-only'))
+    await expect(resetLoreLocation()).rejects.toThrow(new Error('Vault is read-only'))
     await expect(exportChronicleToVault({ campaign: 'c' } as never)).rejects.toThrow(
       new Error('Vault is read-only'),
     )

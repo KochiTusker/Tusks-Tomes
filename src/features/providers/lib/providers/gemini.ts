@@ -13,12 +13,13 @@
 // the provider falls back to inline concatenation transparently — no
 // chunk is ever blocked on a cache miss.
 
-import {
+import type {
   GoogleGenAI,
   HarmBlockThreshold,
   HarmCategory,
-  type GenerateContentResponse,
+  GenerateContentResponse,
 } from '@google/genai'
+import { loadGeminiSdk, loadedGeminiSdk } from './sdkLoader'
 import {
   EXHAUSTION_RETRY_MS,
   MAX_RETRIES,
@@ -49,13 +50,18 @@ import { sleep, wrapWithContext as wrapShared } from './shared'
  *  and the models called on the same version. */
 const GEMINI_API_VERSION = 'v1beta'
 
+type GeminiSdk = typeof import('@google/genai')
+
 /** Map the user's per-category guardrail toggles to Gemini safetySettings.
  *  Each toggle that is OFF (false — the default) forces BLOCK_NONE on that
  *  category. Each toggle that is ON is omitted from the list so Gemini's
  *  API default threshold (BLOCK_MEDIUM_AND_ABOVE) applies. When all four
  *  toggles are on, the returned array is empty, which the SDK treats the
  *  same as not sending safetySettings at all. */
-function buildGeminiSafetySettings(): Array<{ category: HarmCategory; threshold: HarmBlockThreshold }> {
+function buildGeminiSafetySettings(
+  sdk: GeminiSdk,
+): Array<{ category: HarmCategory; threshold: HarmBlockThreshold }> {
+  const { HarmBlockThreshold, HarmCategory } = sdk
   const g = getGuardrails()
   const out: Array<{ category: HarmCategory; threshold: HarmBlockThreshold }> = []
   if (!g.harassment) {
@@ -429,8 +435,11 @@ export class GeminiProvider implements LLMProvider {
   private freeKey: string | null
   private tier: GeminiTier
 
-  private paidClient: GoogleGenAI | null
-  private freeClient: GoogleGenAI | null
+  /** Built from the keys once the SDK has loaded (see sdkLoader.ts):
+   *  straight away in the constructor when it already has, else on the
+   *  first call that needs a client. */
+  private paidClient: GoogleGenAI | null = null
+  private freeClient: GoogleGenAI | null = null
 
   private consecutiveExhaustions = 0
   private useFallback = false
@@ -480,8 +489,8 @@ export class GeminiProvider implements LLMProvider {
     this.paidKey = primary
     this.freeKey = fallback
     this.tier = args?.tier ?? 'auto'
-    this.paidClient = primary ? new GoogleGenAI({ apiKey: primary, apiVersion: GEMINI_API_VERSION }) : null
-    this.freeClient = fallback ? new GoogleGenAI({ apiKey: fallback, apiVersion: GEMINI_API_VERSION }) : null
+    const sdk = loadedGeminiSdk()
+    if (sdk) this.buildClients(sdk)
     // 'free' tier locks the dispatcher to the fallback client.
     if (this.tier === 'free') this.useFallback = true
 
@@ -540,26 +549,64 @@ export class GeminiProvider implements LLMProvider {
     return this.rateLimit.delayBeforeNextCall(estimatedInputTokens, extraMultiplier)
   }
 
-  hasKey(): boolean {
-    if (this.tier === 'paid') return !!this.paidClient
-    if (this.tier === 'free') return !!this.freeClient
-    return !!(this.paidClient || this.freeClient)
+  /** One client per configured key, paid first. Runs once per instance. */
+  private clientsBuilt = false
+  private buildClients(sdk: GeminiSdk): void {
+    if (this.clientsBuilt) return
+    this.clientsBuilt = true
+    this.paidClient = this.paidKey
+      ? new sdk.GoogleGenAI({ apiKey: this.paidKey, apiVersion: GEMINI_API_VERSION })
+      : null
+    this.freeClient = this.freeKey
+      ? new sdk.GoogleGenAI({ apiKey: this.freeKey, apiVersion: GEMINI_API_VERSION })
+      : null
   }
 
-  private activeClient(): GoogleGenAI {
+  /** A client exists exactly when its key is non-empty, so the key answers
+   *  without waiting for the SDK. */
+  hasKey(): boolean {
+    if (this.tier === 'paid') return !!this.paidKey
+    if (this.tier === 'free') return !!this.freeKey
+    return !!(this.paidKey || this.freeKey)
+  }
+
+  /** The client for whichever key dispatches the next call, with the SDK
+   *  it came from. Synchronous once the SDK has loaded, which is the usual
+   *  case by the first call (ensureProvidersInitialized starts the fetch as
+   *  soon as it sees a key), so a call goes out exactly when it did before
+   *  the SDK was split from the page; otherwise it waits for the load.
+   *  Throws when the tier has no key, as it always has. */
+  private activeClient():
+    | { client: GoogleGenAI; sdk: GeminiSdk }
+    | Promise<{ client: GoogleGenAI; sdk: GeminiSdk }> {
+    const slot = this.activeSlot()
+    const sdk = loadedGeminiSdk()
+    if (sdk) return this.clientFor(slot, sdk)
+    return loadGeminiSdk().then((loaded) => this.clientFor(slot, loaded))
+  }
+
+  private clientFor(slot: 'paid' | 'free', sdk: GeminiSdk): { client: GoogleGenAI; sdk: GeminiSdk } {
+    this.buildClients(sdk)
+    const client = slot === 'paid' ? this.paidClient : this.freeClient
+    return { client: client as GoogleGenAI, sdk }
+  }
+
+  private activeSlot(): 'paid' | 'free' {
     // For 'paid' / 'free' tier locks, always pick the locked key. For 'auto',
     // honour the soft fallback flipped on 429/limit:0.
-    let client: GoogleGenAI | null
+    const paid = !!this.paidKey
+    const free = !!this.freeKey
+    let slot: 'paid' | 'free' | null
     if (this.tier === 'paid') {
-      client = this.paidClient
+      slot = paid ? 'paid' : null
     } else if (this.tier === 'free') {
-      client = this.freeClient
+      slot = free ? 'free' : null
+    } else if (this.useFallback) {
+      slot = free ? 'free' : paid ? 'paid' : null
     } else {
-      client = this.useFallback
-        ? (this.freeClient ?? this.paidClient)
-        : (this.paidClient ?? this.freeClient)
+      slot = paid ? 'paid' : free ? 'free' : null
     }
-    if (!client) {
+    if (!slot) {
       const which =
         this.tier === 'paid'
           ? 'paid Gemini key'
@@ -570,12 +617,12 @@ export class GeminiProvider implements LLMProvider {
         `No ${which} configured. Add one in Settings → API Keys, then pick the matching tier in the run-start modal.`
       )
     }
-    return client
+    return slot
   }
 
   private canSwapToFallback(): boolean {
     // Soft swap only applies in 'auto' tier.
-    return this.tier === 'auto' && !this.useFallback && this.freeClient !== null
+    return this.tier === 'auto' && !this.useFallback && !!this.freeKey
   }
 
   private emitProviderEvent(opts: GenerateOptions | undefined, event: ProviderEvent): void {
@@ -672,8 +719,12 @@ export class GeminiProvider implements LLMProvider {
       try {
         let response: GenerateContentResponse
         try {
-          const safetySettings = buildGeminiSafetySettings()
-          response = await this.activeClient().models.generateContent({
+          // Not `await` on the synchronous result: that adds a tick, and the
+          // request must go out on the same turn as before (see activeClient).
+          const active = this.activeClient()
+          const { client, sdk } = active instanceof Promise ? await active : active
+          const safetySettings = buildGeminiSafetySettings(sdk)
+          response = await client.models.generateContent({
             model: req.model,
             contents: composedPrompt,
             config: {
@@ -759,6 +810,8 @@ export class GeminiProvider implements LLMProvider {
           // the size of the prose itself.
           outputTokens: visibleOut + thinkingTokens,
           ...(thinkingTokens > 0 ? { thinkingTokens } : {}),
+          // Which key answered decides whether Google bills it at all.
+          ...(this.activeTier() === 'free' ? { billing: 'free-tier' as const } : {}),
         }
         this.consecutiveExhaustions = 0
         // K.2.2 / W5 — clear the heuristic's stale exhaustion history.
@@ -981,7 +1034,8 @@ export class GeminiProvider implements LLMProvider {
     // round trip per phase when the KB is tiny.
     if (cacheable.length < 4000) return null
 
-    const client = this.activeClient()
+    const active = this.activeClient()
+    const { client } = active instanceof Promise ? await active : active
     try {
       const cache = await client.caches.create({
         model: req.model,
@@ -1010,7 +1064,9 @@ export class GeminiProvider implements LLMProvider {
    *  failures are swallowed since the cache expires on its own via TTL. */
   async deletePrefixCache(handle: string): Promise<void> {
     try {
-      await this.activeClient().caches.delete({ name: handle })
+      const active = this.activeClient()
+      const { client } = active instanceof Promise ? await active : active
+      await client.caches.delete({ name: handle })
     } catch (err) {
       console.warn(`[gemini cache] delete failed for ${handle}:`, (err as Error).message)
     }

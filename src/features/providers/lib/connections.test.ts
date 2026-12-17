@@ -40,7 +40,7 @@ describe('probeClaudeCode', () => {
     mockFetchJson({ '/api/claude-code/status': { installed: true, version: '2.1.229', authenticated: false } })
     const r = await probeClaudeCode()
     expect(r.state).toBe('attention')
-    expect(r.remedy).toContain('claude login')
+    expect(r.remedy).toContain('Sign in')
   })
   it('absent with an install remedy when the CLI is missing', async () => {
     mockFetchJson({ '/api/claude-code/status': { installed: false, version: null, authenticated: false } })

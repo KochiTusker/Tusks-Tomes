@@ -4,6 +4,7 @@
 // they use; an import that would loop back through here stays deep and is
 // listed, with its reason, in engineering/tests/boundaries.allowlist.json.
 export { CondenseSlider } from './components/CondenseSlider'
+export { FunnyMomentsField } from './components/FunnyMomentsField'
 export { PhaseThinking } from './components/PhaseThinking'
 export { PipelineTuningCard } from './components/PipelineTuningCard'
 export { chunkSizeFor } from './lib/chunking'
@@ -20,11 +21,12 @@ export { geminiAvailableForRestore, runChronicleRestore, runExtrasRestore } from
 export { fetchRunSettings } from './lib/runSettings'
 export { cleanupTranscript } from './lib/transcriptCleanup'
 export type { CleanupReport } from './lib/transcriptCleanup'
-export { initialRefinementState, initialSbvRepairState } from './lib/types'
+export { EXTRAS_CATEGORIES, initialRefinementState, initialSbvRepairState } from './lib/types'
 export type {
   CondenseOutput,
   DMAnswers,
   DMQuestion,
+  ExtrasCategory,
   ExtrasOutput,
   KBDocument,
   Quote,

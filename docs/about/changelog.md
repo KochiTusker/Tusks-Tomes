@@ -4,6 +4,66 @@ What changed between versions. The rest of the documentation describes how the
 current version works and does not carry version history — if you want to know
 what something used to do, this is the page for it.
 
+## 2026-12 — One folder for Tomes and Vault, and Docker in the box
+
+**Version 2.9.0: the Docker version ships with Tomes, transcription can run
+in the cloud, and the lore folder and Obsidian vault can be anywhere.**
+
+**The Docker version ships with the app.** The `docker/` folder lives in this
+repository and is released from the same commit as the install without
+Docker, so the two always match. Docker is the recommended way to install
+Tomes, and the install without Docker keeps working as it is. The image runs
+Node 24 LTS, every Whisper package in it is pinned, and the launchers
+recommend the latest NVIDIA driver when your card's is too old. Windows is
+proven; the macOS and Linux launchers are not yet.
+
+**Cloud transcription through OpenRouter.** The **Transcription engine** card
+in **Settings → Transcription** can send the speech in each Craig track to
+Whisper large-v3 through OpenRouter, on your own prepaid key, for computers
+without a working NVIDIA card. It is off until you choose it. Before
+**Start**, the upload panel shows the cost at live OpenRouter prices, worked
+out from how much speech each track holds. Only the speech is sent, not the
+silence.
+
+**Choose your Obsidian vault in a real folder window.** **Browse…** on the
+Obsidian card opens the full folder window on Windows. Where Tomes cannot open
+a window on your computer, your browser opens its own and reads the vault for
+Tomes, read-only, with a one-click **Reconnect** after a restart.
+
+**Put your lore folder anywhere, with any name.** On the Tome of Lore tab,
+**Choose folder…** picks the folder Tomes saves into and Tusk's Vault reads.
+A Google Drive folder works. Each run's files, including its cleaned
+transcript, are saved there.
+
+**Tomes and Vault read any vault layout.** The vault map gives each folder a
+role (canon, session log, reference or exclude) and saves the roles in your
+lore folder, where Tusk's Vault reads them too. A vault with no saved roles is
+read as before.
+
+**Sign in to Claude Code from Settings.** The Claude Code row in **Settings →
+Providers & models** has a **Sign in to Claude Code** button that shows the
+link and takes the code you paste back, so no terminal is needed. **Sign
+out** is beside it.
+
+**See what a run spent.** The Chronicle tab lists what each model really
+cost, line by line. After three finished runs, the estimate on the Run button
+adjusts to your own runs.
+
+**Better Extras.** Quote and jest capture finds whole funny exchanges,
+including ones that cross a chunk boundary. Reforge has a tick box for each
+list, so you can redo only the quotes and keep the jests and gore.
+
+**Smaller fixes.**
+- Tomes opens faster and shows an "opening…" page while it loads, and
+  `Start_Tusks_Tomes.bat` opens the built app in about a second.
+- The Session label starts from the header's campaign and session number.
+- Chronicles save under the session number you typed.
+- Gemini's Flash-Lite models are back in the picker, and Gemini 4 Carbon and
+  Argon sit under a Pro+ heading.
+- A file you added to the app folder no longer blocks **Apply update**.
+- **Read docs** opens the page it names.
+- Audio transcription works with the newest PyAV.
+
 ## 2026-11 — Runs that finish what they start
 
 **Version 2.8.0: pick up where a run stopped, edit a chronicle, and

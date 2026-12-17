@@ -147,7 +147,7 @@ Found under **Settings → Voice & content**.
 - A **Claude Code** connection row in **Settings → Providers & models** — detects whether the CLI is installed and logged in
 - **Claude Code (your subscription)** as a routing target, per-phase like any other
 
-**Cost:** nothing to download from us. Requires Claude Code installed and `claude login` with a Pro/Max plan. Generation counts against that subscription's usage limits, not a per-token meter.
+**Cost:** nothing to download from us. Requires Claude Code installed and signed in with a Pro/Max plan (from Settings, or `claude login`). Generation counts against that subscription's usage limits, not a per-token meter.
 
 **Deep dive:** [docs/extras/claude-code.md](claude-code.md)
 
@@ -182,7 +182,7 @@ The two subscription modules are completely independent — use either, both, or
 
 ### Obsidian Vault lore
 
-**Ground chronicles against an Obsidian vault** instead of the Tusks-Lore folder. Point it at a vault and the app reads your notes' frontmatter aliases and bodies to build the grounding index — so the names, places and factions in your chronicle match the canon you already maintain.
+**Ground chronicles against an Obsidian vault** instead of your lore folder. Point it at a vault and the app reads your notes' frontmatter aliases and bodies to build the grounding index — so the names, places and factions in your chronicle match the canon you already maintain.
 
 **Read-only while it grounds.** Chronicling never writes into your vault. The only writes are three actions you start yourself: **Build graphify map**, **Generate CLAUDE.md for your vault** (on the vault summary in the Tome of Lore tab) and the Recommended Setup step that makes `.md` copies of Word and PDF notes beside the originals. The derived entity index is cached outside the vault.
 

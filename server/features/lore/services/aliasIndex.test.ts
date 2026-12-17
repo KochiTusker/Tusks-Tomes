@@ -9,21 +9,21 @@ describe('parseInlineList', () => {
   it('returns [] for empty / non-bracketed input', () => {
     expect(parseInlineList('')).toEqual([])
     expect(parseInlineList('  ')).toEqual([])
-    expect(parseInlineList('Ingrid')).toEqual([])
+    expect(parseInlineList('Janus')).toEqual([])
   })
 
   it('parses bare bracketed list', () => {
-    expect(parseInlineList('[Ingrid, Maeve, Eamon]')).toEqual([
-      'Ingrid',
-      'Maeve',
-      'Eamon',
+    expect(parseInlineList('[Janus, Lucian, Emeka]')).toEqual([
+      'Janus',
+      'Lucian',
+      'Emeka',
     ])
   })
 
   it('strips double quotes from quoted items', () => {
-    expect(parseInlineList('["Granite Vanguard", Ingrid]')).toEqual([
+    expect(parseInlineList('["Granite Vanguard", Janus]')).toEqual([
       'Granite Vanguard',
-      'Ingrid',
+      'Janus',
     ])
   })
 

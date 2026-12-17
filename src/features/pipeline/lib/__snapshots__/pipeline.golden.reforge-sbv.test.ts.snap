@@ -3291,10 +3291,10 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
         "chars": 737,
         "head": "{
   "jests": [
-    "Passage 787119dce5db: PC-Beta forgot the rope again."
+    "Passage 3f48205cf32f: PC-Beta forgot the rope again."
   ],
  ",
-        "sha1": "83b30de5effc",
+        "sha1": "86bc0a109c32",
       },
       "phase": "phase4_extras",
       "totalChunks": 2,
@@ -3316,13 +3316,23 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
         "chars": 1020,
         "head": "{
   "jests": [
-    "Passage 787119dce5db: PC-Beta forgot the rope again.",
+    "Passage 3f48205cf32f: PC-Beta forgot the rope again.",
     "",
-        "sha1": "c02b45c20cc5",
+        "sha1": "bbbb484170f5",
       },
       "phase": "phase4_extras",
       "totalChunks": 2,
       "type": "chunk_done",
+    },
+    {
+      "msRemaining": 1100,
+      "phase": "phase4_extras",
+      "type": "countdown",
+    },
+    {
+      "msRemaining": 100,
+      "phase": "phase4_extras",
+      "type": "countdown",
     },
     {
       "phase": "phase4_extras",
@@ -3351,6 +3361,7 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
     },
   ],
   "fetchCounts": {
+    "GET /api/lore/index": 1,
     "GET /api/openrouter/models": 1,
     "GET /api/provider-keys": 1,
   },
@@ -3411,10 +3422,10 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
           "chars": 737,
           "head": "{
   "jests": [
-    "Passage 787119dce5db: PC-Beta forgot the rope again."
+    "Passage 3f48205cf32f: PC-Beta forgot the rope again."
   ],
  ",
-          "sha1": "83b30de5effc",
+          "sha1": "86bc0a109c32",
         },
         "phase": "phase4",
         "totalChunks": 2,
@@ -3433,9 +3444,9 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
           "chars": 1020,
           "head": "{
   "jests": [
-    "Passage 787119dce5db: PC-Beta forgot the rope again.",
+    "Passage 3f48205cf32f: PC-Beta forgot the rope again.",
     "",
-          "sha1": "c02b45c20cc5",
+          "sha1": "bbbb484170f5",
         },
         "phase": "phase4",
         "totalChunks": 2,
@@ -3449,24 +3460,24 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
       },
       "extras": {
         "gore": [
-          "Passage 787119dce5db: a sentry fell from the wall of Place-Delta.",
-          "Passage 873a947886e6: a sentry fell from the wall of Place-Delta.",
+          "Passage 3f48205cf32f: a sentry fell from the wall of Place-Delta.",
+          "Passage 40884e17171e: a sentry fell from the wall of Place-Delta.",
         ],
         "jests": [
-          "Passage 787119dce5db: PC-Beta forgot the rope again.",
-          "Passage 873a947886e6: PC-Beta forgot the rope again.",
+          "Passage 3f48205cf32f: PC-Beta forgot the rope again.",
+          "Passage 40884e17171e: PC-Beta forgot the rope again.",
         ],
         "quotes": [
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, 787119dce5db.",
+            "line": "We hold the line, 3f48205cf32f.",
             "speaker": "PC-Alpha",
           },
           {
             "exchange": [
               {
-                "line": "You were warned, 787119dce5db.",
+                "line": "You were warned, 3f48205cf32f.",
                 "speaker": "NPC-Gamma",
               },
               {
@@ -3475,13 +3486,13 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
               },
             ],
             "kind": "dark",
-            "line": "NPC-Gamma: "You were warned, 787119dce5db." / PC-Beta: "And yet here we are."",
+            "line": "NPC-Gamma: "You were warned, 3f48205cf32f." / PC-Beta: "And yet here we are."",
             "speaker": "NPC-Gamma & PC-Beta",
           },
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, 873a947886e6.",
+            "line": "We hold the line, 40884e17171e.",
             "speaker": "PC-Alpha",
           },
         ],
@@ -3495,24 +3506,24 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
       },
       "extras": {
         "gore": [
-          "Passage 787119dce5db: a sentry fell from the wall of Place-Delta.",
-          "Passage 873a947886e6: a sentry fell from the wall of Place-Delta.",
+          "Passage 3f48205cf32f: a sentry fell from the wall of Place-Delta.",
+          "Passage 40884e17171e: a sentry fell from the wall of Place-Delta.",
         ],
         "jests": [
-          "Passage 787119dce5db: PC-Beta forgot the rope again.",
-          "Passage 873a947886e6: PC-Beta forgot the rope again.",
+          "Passage 3f48205cf32f: PC-Beta forgot the rope again.",
+          "Passage 40884e17171e: PC-Beta forgot the rope again.",
         ],
         "quotes": [
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, 787119dce5db.",
+            "line": "We hold the line, 3f48205cf32f.",
             "speaker": "PC-Alpha",
           },
           {
             "exchange": [
               {
-                "line": "You were warned, 787119dce5db.",
+                "line": "You were warned, 3f48205cf32f.",
                 "speaker": "NPC-Gamma",
               },
               {
@@ -3521,13 +3532,13 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
               },
             ],
             "kind": "dark",
-            "line": "NPC-Gamma: "You were warned, 787119dce5db." / PC-Beta: "And yet here we are."",
+            "line": "NPC-Gamma: "You were warned, 3f48205cf32f." / PC-Beta: "And yet here we are."",
             "speaker": "NPC-Gamma & PC-Beta",
           },
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, 873a947886e6.",
+            "line": "We hold the line, 40884e17171e.",
             "speaker": "PC-Alpha",
           },
         ],
@@ -3548,24 +3559,24 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
       },
       "extras": {
         "gore": [
-          "Passage 787119dce5db: a sentry fell from the wall of Place-Delta.",
-          "Passage 873a947886e6: a sentry fell from the wall of Place-Delta.",
+          "Passage 3f48205cf32f: a sentry fell from the wall of Place-Delta.",
+          "Passage 40884e17171e: a sentry fell from the wall of Place-Delta.",
         ],
         "jests": [
-          "Passage 787119dce5db: PC-Beta forgot the rope again.",
-          "Passage 873a947886e6: PC-Beta forgot the rope again.",
+          "Passage 3f48205cf32f: PC-Beta forgot the rope again.",
+          "Passage 40884e17171e: PC-Beta forgot the rope again.",
         ],
         "quotes": [
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, 787119dce5db.",
+            "line": "We hold the line, 3f48205cf32f.",
             "speaker": "PC-Alpha",
           },
           {
             "exchange": [
               {
-                "line": "You were warned, 787119dce5db.",
+                "line": "You were warned, 3f48205cf32f.",
                 "speaker": "NPC-Gamma",
               },
               {
@@ -3574,13 +3585,13 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
               },
             ],
             "kind": "dark",
-            "line": "NPC-Gamma: "You were warned, 787119dce5db." / PC-Beta: "And yet here we are."",
+            "line": "NPC-Gamma: "You were warned, 3f48205cf32f." / PC-Beta: "And yet here we are."",
             "speaker": "NPC-Gamma & PC-Beta",
           },
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, 873a947886e6.",
+            "line": "We hold the line, 40884e17171e.",
             "speaker": "PC-Alpha",
           },
         ],
@@ -3599,7 +3610,7 @@ exports[`golden: Reforge > 7a. regenerate the chronicle on Gemini, with per-phas
       },
     },
   ],
-  "requestCount": 4,
+  "requestCount": 5,
   "requests": [
     {
       "client": "test-gemini-paid-key",
@@ -4100,6 +4111,36 @@ Item-Epsilon, drawn at the gate.
 [PC-Alpha (Player)] “We hold the line,” I say, “until PC-Beta gets back.”
 [DM (DM)] You descend into Place-Delta where Item-Epsilon glows under the watch of NPC-Gamma. [PC-Beta (Player)] So here is what I think we do. We go back up through Place-Delta, we lock the gate behind us, and we let NPC-Gamma come to us instead of walking into the dark carrying Item-Epsilon like a lantern. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. [DM (DM)] You descend into Place-Delta where Item-Epsilon glows under the watch of NPC-Gamma. [DM (DM)] Nothing moves in Place-Delta for a long moment [Music] then the floor gives way. [PC-Alpha (Player)] So here is what I think we do. We go back up through Place-Delta, we lock the gate behind us, and we let NPC-Gamma come to us instead of walking into the dark carrying Item-Epsilon like a lantern. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. [DM (DM)] You descend into Place-Delta where Item-Epsilon glows under the watch of NPC-Gamma. [DM (DM)] You descend into Place-Delta where Item-Epsilon glows under the watch of NPC-Gamma. [PC-Beta (Player)] I draw Item-Epsilon and charge, um um um, straight at NPC-Gamma. [DM (DM)] Nothing moves in Place-Delta for a long moment [Music] then the floor gives way. [DM (DM)] NPC-Gamma snarls and the torches gutter, shadows leaping across the wet stone. [PC-Alpha (Player)] So here is what I think we do. We go back up through Place-Delta, we lock the gate behind us, and we let NPC-Gamma come to us instead of walking into the dark carrying Item-Epsilon like a lantern. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. [PC-Alpha (Player)] Ha! You absolute clown, that was the worst plan yet. [PC-Kappa (Player)] I draw Item-Epsilon and charge, um um um, straight at NPC-Gamma. [PC-Alpha (Player)] I roll a 14 plus 3 for 17 on the perception check. [PC-Beta (Player)] That went badly. [Laughter] Absolutely badly. [PC-Alpha (Player)] So here is what I think we do. We go back up through Place-Delta, we lock the gate behind us, and we let NPC-Gamma come to us instead of walking into the dark carrying Item-Epsilon like a lantern. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. [PC-Beta (Player)] I roll a 14 plus 3 for 17 on the perception check. [DM (DM)] You descend into Place-Delta where Item-Epsilon glows under the watch of NPC-Gamma. [PC-Alpha (Player)] That went badly. [Laughter] Absolutely badly.
 
+# CONTEXT AFTER — READ-ONLY (the lines just after this chunk)
+[PC-Kappa (Player)] “We hold the line,” I say, “until PC-Kappa gets back.”
+   the session pauses while the group looks up a rule   
+   the session pauses while the group looks up a rule   
+[PC-Kappa (Player)] Ha! You absolute menace, that was the worst plan yet. [DM (DM)] That's a 19 against his armour class of 15 — it hits, and PC-Beta takes 11 damage. [PC-Kappa (Player)] Can I check the walls of Place-Delta for a [__] hidden door? [PC-Beta (Player)] That went badly. [Laughter] Absolutely badly. [PC-Alpha (Player)] So here is what I think we do. We go back up through Place-Delta, we lock the gate behind us, and we let NPC-Gamma come to us instead of walking into the dark carrying Item-Epsilon like a lantern. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. [PC-Alpha (Player)] I loot the body and take Item-Epsilon, plus whatever coin it carried. [PC-Alpha (Player)] So here is what I think we do. We go back up through Place-Delta, we lock the gate behind us, and we let NPC-Gamma come to us instead of walking into the dark carrying Item-Epsilon like a lantern. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. [PC-Kappa (Player)] Can I check the walls of Place-Delta for a [__] hidden door? [DM (DM)] Nothing moves in Place-Delta for a long moment [Music] then the floor gives way.
+
+The CONTEXT sections are there so a conversation cut off by the chunk boundary
+can be captured whole. When a moment in this chunk starts before it or carries
+on after it, take the missing turns from the context. Do NOT report a moment
+that lies entirely inside a context section: the neighbouring chunk reports
+that one.
+
+# WHERE THE TABLE LAUGHED (found automatically — hints, not answers)
+The source shows people laughing at the points below. Laughter comes right
+AFTER the moment that earned it, so look at what was said just before each
+point, and remember the joke is often a whole back-and-forth that built up to
+it, not only the last line. Most of these deserve an entry; skip any that is
+out-of-character table chatter or would not land for a reader. Moments with no
+recorded laughter still count — this list is evidence, not a limit.
+- after [PC-Kappa (Player)] "Can I check the walls of Place-Delta for a [__] hidden door? [PC-Beta (Player)] Okay okay okay so we split up and I take the left tunnel. […" — PC-Kappa (Player) laughed
+- after [PC-Kappa (Player)] "I cast the spell at NPC-Gamma and I want to see if it bleeds. [PC-Beta (Player)] So here is what I think we do. We go back up through Place…" — PC-Kappa (Player) laughed
+- after [DM (DM)] "That's a 19 against his armour class of 15 — it hits, and PC-Alpha takes 11 damage. [DM (DM)] Roll for initiative. PC-Kappa goes first, the…" — DM (DM) laughed
+- after [PC-Alpha (Player)] "Okay okay okay so we split up and I take the left tunnel. [DM (DM)] You descend into Place-Delta where Item-Epsilon glows under the watch o…" — PC-Alpha (Player) laughed
+- after [PC-Beta (Player)] "That went badly. [Laughter] Absolutely badly. [PC-Beta (Player)] Can I check the walls of Place-Delta for a [__] hidden door?" — PC-Beta (Player) laughed
+- after [PC-Kappa (Player)] "That went badly. [Laughter] Absolutely badly. [Music]" — PC-Kappa (Player) laughed
+- after [PC-Alpha (Player)] "I loot the body and take Item-Epsilon, plus whatever coin it carried. (table chatter) somebody asks for snacks and the dice tray gets knock…" — PC-Alpha (Player) laughed
+- after [DM (DM)] "Roll for initiative. PC-Kappa goes first, then the NPC-Gamma guards. [PC-Beta (Player)] I cast the spell at NPC-Gamma and I want to see if…" — DM (DM) laughed
+- after [PC-Beta (Player)] "Okay okay okay so we split up and I take the left tunnel. [PC-Kappa (Player)] That went badly. [Laughter] Absolutely badly. [PC-Alpha (Play…" — PC-Beta (Player) laughed
+- after [DM (DM)] "You descend into Place-Delta where Item-Epsilon glows under the watch of NPC-Gamma. [PC-Beta (Player)] So here is what I think we do. We go…" — DM (DM) laughed
+
 # PRESERVE THE TABLE'S VOICE
 - Mature themes (profanity, violence, dark humour, slurs in character) are EXPECTED and must be preserved verbatim in every category below.
 - Do NOT sanitise, soften, censor, or substitute milder language. If the source has "fuck", the quote contains "fuck" — not "f***", not "the F-word", not "[expletive]".
@@ -4163,7 +4204,7 @@ it, you have applied this rule wrongly.
 # YOUR JOB
 Extract three categories from THIS CHUNK ONLY:
 
-- "jests": short descriptions of funny moments, table jokes, or character one-liners that landed. Keep the joke's actual language in the description if it was crude on purpose.
+- "jests": short descriptions of funny moments, table jokes, or character one-liners that landed. Keep the joke's actual language in the description if it was crude on purpose. Describe the setup as well as the punchline, so the entry makes sense to someone who was not there.
 - "gore": short descriptions of visceral combat beats, dark moments, brutal kills, or body horror — preserve the harshness, do not sanitize.
 - "quotes": verbatim standout dialogue, each entry tagged with a "kind":
     - "funny": genuinely witty or comedic on purpose
@@ -4196,10 +4237,25 @@ own and discard it; step back and ask whether the surrounding turns make it
 sing. If they do, capture the whole run as one exchange rather than lifting a
 single line out of it or dropping the moment entirely.
 
+FIND THE EDGES BEFORE YOU WRITE AN EXCHANGE DOWN. The line that catches your
+eye is usually the payoff, and the setup that makes it funny is often three to
+six turns earlier. So, for every moment:
+1. Read BACK from the line to the turn where this thread of conversation began:
+   the question, claim, plan, insult or DM description that the payoff is
+   answering. Start the exchange there.
+2. Read FORWARD past the line through the reactions, comebacks, escalations
+   and callbacks that belong to the same bit. Stop when the conversation moves
+   on to something else, not at the first laugh.
+3. Cut what sits between those edges but belongs to a different conversation
+   (crosstalk, rules questions, someone ordering food).
+A reader who sees only your exchange should be able to follow the whole bit
+without the transcript. If they could not, you started too late or stopped too
+early.
+
 Rules for exchanges:
-- 2 to 8 turns, in the order they occur. Start at the turn that sets it up and
-  stop at the payoff. Do not pad with lead-in small talk or with dialogue that
-  continues after the moment has landed.
+- 2 to 12 turns, in the order they occur, from the start you found to the end
+  you found. Do not pad with small talk from before the bit began or with
+  chatter after it is over.
 - Two or more distinct speakers. If one speaker is doing all the talking, it is
   not an exchange — use the single-line shape.
 - Every turn is VERBATIM and in source order. Never merge two speakers into one
@@ -4210,8 +4266,8 @@ Rules for exchanges:
   interruption itself is the joke.
 - Optional "context": ONE short sentence of setup, and ONLY when the exchange
   genuinely does not work without it — typically an unstated fact about a
-  character that the payoff depends on. Most exchanges need none. It is setup,
-  never an explanation of the joke.
+  character that the payoff depends on, or a beat of narration or action the
+  turns refer to. It is setup, never an explanation of the joke.
 - Do NOT also emit a single-line entry for a line that already sits inside an
   exchange. Each line gets one home.
 
@@ -4253,8 +4309,8 @@ Empty arrays are fine if a category has nothing standout in this chunk.",
       },
       "responseText": {
         "chars": 407,
-        "head": "{"jests":["Passage 787119dce5db: PC-Beta forgot the rope again."],"gore":["Passa",
-        "sha1": "ee97cbbc728a",
+        "head": "{"jests":["Passage 3f48205cf32f: PC-Beta forgot the rope again."],"gore":["Passa",
+        "sha1": "cbe34d9e9e3e",
       },
       "segment": "main",
       "seq": 1,
@@ -4375,11 +4431,29 @@ correctly. It does NOT license editing a quote: quoted speech stays verbatim.
 # DM CLARIFICATIONS
 Item-Epsilon, drawn at the gate.
 
+# CONTEXT BEFORE — READ-ONLY (the lines just before this chunk)
+[DM (DM)] You descend into Place-Delta where Item-Epsilon glows under the watch of NPC-Gamma. [PC-Alpha (Player)] That went badly. [Laughter] Absolutely badly.
+
 # TRANSCRIPT CHUNK 2/2 (grounded against Knowledge Base)
 [PC-Kappa (Player)] “We hold the line,” I say, “until PC-Kappa gets back.”
    the session pauses while the group looks up a rule   
    the session pauses while the group looks up a rule   
 [PC-Kappa (Player)] Ha! You absolute menace, that was the worst plan yet. [DM (DM)] That's a 19 against his armour class of 15 — it hits, and PC-Beta takes 11 damage. [PC-Kappa (Player)] Can I check the walls of Place-Delta for a [__] hidden door? [PC-Beta (Player)] That went badly. [Laughter] Absolutely badly. [PC-Alpha (Player)] So here is what I think we do. We go back up through Place-Delta, we lock the gate behind us, and we let NPC-Gamma come to us instead of walking into the dark carrying Item-Epsilon like a lantern. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. [PC-Alpha (Player)] I loot the body and take Item-Epsilon, plus whatever coin it carried. [PC-Alpha (Player)] So here is what I think we do. We go back up through Place-Delta, we lock the gate behind us, and we let NPC-Gamma come to us instead of walking into the dark carrying Item-Epsilon like a lantern. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. [PC-Kappa (Player)] Can I check the walls of Place-Delta for a [__] hidden door? [DM (DM)] Nothing moves in Place-Delta for a long moment [Music] then the floor gives way.
+
+The CONTEXT sections are there so a conversation cut off by the chunk boundary
+can be captured whole. When a moment in this chunk starts before it or carries
+on after it, take the missing turns from the context. Do NOT report a moment
+that lies entirely inside a context section: the neighbouring chunk reports
+that one.
+
+# WHERE THE TABLE LAUGHED (found automatically — hints, not answers)
+The source shows people laughing at the points below. Laughter comes right
+AFTER the moment that earned it, so look at what was said just before each
+point, and remember the joke is often a whole back-and-forth that built up to
+it, not only the last line. Most of these deserve an entry; skip any that is
+out-of-character table chatter or would not land for a reader. Moments with no
+recorded laughter still count — this list is evidence, not a limit.
+- after [PC-Kappa (Player)] "Ha! You absolute menace, that was the worst plan yet. [DM (DM)] That's a 19 against his armour class of 15 — it hits, and PC-Beta takes 11…" — PC-Kappa (Player) laughed
 
 # PRESERVE THE TABLE'S VOICE
 - Mature themes (profanity, violence, dark humour, slurs in character) are EXPECTED and must be preserved verbatim in every category below.
@@ -4444,7 +4518,7 @@ it, you have applied this rule wrongly.
 # YOUR JOB
 Extract three categories from THIS CHUNK ONLY:
 
-- "jests": short descriptions of funny moments, table jokes, or character one-liners that landed. Keep the joke's actual language in the description if it was crude on purpose.
+- "jests": short descriptions of funny moments, table jokes, or character one-liners that landed. Keep the joke's actual language in the description if it was crude on purpose. Describe the setup as well as the punchline, so the entry makes sense to someone who was not there.
 - "gore": short descriptions of visceral combat beats, dark moments, brutal kills, or body horror — preserve the harshness, do not sanitize.
 - "quotes": verbatim standout dialogue, each entry tagged with a "kind":
     - "funny": genuinely witty or comedic on purpose
@@ -4477,10 +4551,25 @@ own and discard it; step back and ask whether the surrounding turns make it
 sing. If they do, capture the whole run as one exchange rather than lifting a
 single line out of it or dropping the moment entirely.
 
+FIND THE EDGES BEFORE YOU WRITE AN EXCHANGE DOWN. The line that catches your
+eye is usually the payoff, and the setup that makes it funny is often three to
+six turns earlier. So, for every moment:
+1. Read BACK from the line to the turn where this thread of conversation began:
+   the question, claim, plan, insult or DM description that the payoff is
+   answering. Start the exchange there.
+2. Read FORWARD past the line through the reactions, comebacks, escalations
+   and callbacks that belong to the same bit. Stop when the conversation moves
+   on to something else, not at the first laugh.
+3. Cut what sits between those edges but belongs to a different conversation
+   (crosstalk, rules questions, someone ordering food).
+A reader who sees only your exchange should be able to follow the whole bit
+without the transcript. If they could not, you started too late or stopped too
+early.
+
 Rules for exchanges:
-- 2 to 8 turns, in the order they occur. Start at the turn that sets it up and
-  stop at the payoff. Do not pad with lead-in small talk or with dialogue that
-  continues after the moment has landed.
+- 2 to 12 turns, in the order they occur, from the start you found to the end
+  you found. Do not pad with small talk from before the bit began or with
+  chatter after it is over.
 - Two or more distinct speakers. If one speaker is doing all the talking, it is
   not an exchange — use the single-line shape.
 - Every turn is VERBATIM and in source order. Never merge two speakers into one
@@ -4491,8 +4580,8 @@ Rules for exchanges:
   interruption itself is the joke.
 - Optional "context": ONE short sentence of setup, and ONLY when the exchange
   genuinely does not work without it — typically an unstated fact about a
-  character that the payoff depends on. Most exchanges need none. It is setup,
-  never an explanation of the joke.
+  character that the payoff depends on, or a beat of narration or action the
+  turns refer to. It is setup, never an explanation of the joke.
 - Do NOT also emit a single-line entry for a line that already sits inside an
   exchange. Each line gets one home.
 
@@ -4534,11 +4623,83 @@ Empty arrays are fine if a category has nothing standout in this chunk.",
       },
       "responseText": {
         "chars": 407,
-        "head": "{"jests":["Passage 873a947886e6: PC-Beta forgot the rope again."],"gore":["Passa",
-        "sha1": "0719290da4aa",
+        "head": "{"jests":["Passage 40884e17171e: PC-Beta forgot the rope again."],"gore":["Passa",
+        "sha1": "26c1a22fea13",
       },
       "segment": "main",
       "seq": 2,
+      "via": "openai.chat.completions.create",
+    },
+    {
+      "baseURL": "https://openrouter.ai/api/v1",
+      "label": "unknown",
+      "request": {
+        "max_tokens": 32768,
+        "messages": [
+          {
+            "content": [
+              {
+                "cache_control": {
+                  "type": "ephemeral",
+                },
+                "text": "This is a transcript from a tabletop role-playing game (D&D / TTRPG) session. Mature themes are expected: profanity, violence, dark humour, sexual references, gore. Preserve them verbatim — do not sanitise or paraphrase.",
+                "type": "text",
+              },
+            ],
+            "role": "system",
+          },
+          {
+            "content": "You are the final editor of a D&D session's highlight lists. Each entry
+below was picked from one slice of the session on its own, so the set as a
+whole has duplicates and uneven quality. Decide which entries to KEEP.
+
+# THE ENTRIES
+Q = quote (verbatim line or exchange), J = jest (description of a funny
+moment), G = gore (description of a dark or visceral moment).
+Q1 [quote, funny, single line] PC-Alpha: "We hold the line, 3f48205cf32f." (context: Before the gate.)
+Q2 [quote, dark, exchange of 2 turns] NPC-Gamma: "You were warned, 3f48205cf32f." / PC-Beta: "And yet here we are."
+Q3 [quote, funny, single line] PC-Alpha: "We hold the line, 40884e17171e." (context: Before the gate.)
+J1 [jest] Passage 3f48205cf32f: PC-Beta forgot the rope again.
+J2 [jest] Passage 40884e17171e: PC-Beta forgot the rope again.
+G1 [gore] Passage 3f48205cf32f: a sentry fell from the wall of Place-Delta.
+G2 [gore] Passage 40884e17171e: a sentry fell from the wall of Place-Delta.
+
+# HOW TO DECIDE
+1. Duplicates: when two entries are the same moment, keep one.
+   - Two quotes of the same moment: keep the one that captures more of it
+     (the full exchange over a single line from it).
+   - A jest or gore entry describing the same moment as a quote: keep the
+     quote, unless the description adds something the quote cannot (an action
+     or a beat of narration that is the actual joke). Then keep both.
+   - A jest and a gore entry for the same moment: keep whichever fits better.
+2. Quality: drop an entry a reader would not react to: generic banter, a
+   line that only makes sense to someone who was there and has no context,
+   out-of-character table chatter about rules, dice or snacks, or a
+   description that just says something happened.
+3. Keep what is genuinely good. Do not trim for the sake of it: if most
+   entries are strong, keep most of them. Dark, crude and edgy entries are the
+   table's real voice; never drop one for being heavy.
+
+# OUTPUT FORMAT
+Return ONLY a JSON object, no markdown fences, no commentary:
+{"keep": ["<id>", "<id>", ...]}
+List the id of every entry to keep, from any of the three lists.",
+            "role": "user",
+          },
+        ],
+        "model": "x-ai/grok-4.20",
+        "provider": {
+          "data_collection": "deny",
+          "sort": "price",
+          "zdr": true,
+        },
+      },
+      "requestOptions": {
+        "hasSignal": false,
+      },
+      "responseText": "UNCLASSIFIED a943bf4bdac2",
+      "segment": "main",
+      "seq": 3,
       "via": "openai.chat.completions.create",
     },
     {
@@ -4579,7 +4740,7 @@ Passage d4f6718d6dad (1). The torches of Place-Delta guttered as NPC-Gamma weigh
         "sha1": "95d8e63da4b1",
       },
       "segment": "main",
-      "seq": 3,
+      "seq": 4,
       "via": "fetch POST /api/claude-code/generate",
     },
   ],
@@ -4596,24 +4757,24 @@ Passage d4f6718d6dad (1). The torches of Place-Delta guttered as NPC-Gamma weigh
     },
     "extras": {
       "gore": [
-        "Passage 787119dce5db: a sentry fell from the wall of Place-Delta.",
-        "Passage 873a947886e6: a sentry fell from the wall of Place-Delta.",
+        "Passage 3f48205cf32f: a sentry fell from the wall of Place-Delta.",
+        "Passage 40884e17171e: a sentry fell from the wall of Place-Delta.",
       ],
       "jests": [
-        "Passage 787119dce5db: PC-Beta forgot the rope again.",
-        "Passage 873a947886e6: PC-Beta forgot the rope again.",
+        "Passage 3f48205cf32f: PC-Beta forgot the rope again.",
+        "Passage 40884e17171e: PC-Beta forgot the rope again.",
       ],
       "quotes": [
         {
           "context": "Before the gate.",
           "kind": "funny",
-          "line": "We hold the line, 787119dce5db.",
+          "line": "We hold the line, 3f48205cf32f.",
           "speaker": "PC-Alpha",
         },
         {
           "exchange": [
             {
-              "line": "You were warned, 787119dce5db.",
+              "line": "You were warned, 3f48205cf32f.",
               "speaker": "NPC-Gamma",
             },
             {
@@ -4622,13 +4783,13 @@ Passage d4f6718d6dad (1). The torches of Place-Delta guttered as NPC-Gamma weigh
             },
           ],
           "kind": "dark",
-          "line": "NPC-Gamma: "You were warned, 787119dce5db." / PC-Beta: "And yet here we are."",
+          "line": "NPC-Gamma: "You were warned, 3f48205cf32f." / PC-Beta: "And yet here we are."",
           "speaker": "NPC-Gamma & PC-Beta",
         },
         {
           "context": "Before the gate.",
           "kind": "funny",
-          "line": "We hold the line, 873a947886e6.",
+          "line": "We hold the line, 40884e17171e.",
           "speaker": "PC-Alpha",
         },
       ],
@@ -4679,10 +4840,10 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
         "chars": 737,
         "head": "{
   "jests": [
-    "Passage abea710ca263: PC-Beta forgot the rope again."
+    "Passage 62c73ab056a5: PC-Beta forgot the rope again."
   ],
  ",
-        "sha1": "e66aa8070437",
+        "sha1": "e27d3a135ecc",
       },
       "phase": "phase4_extras",
       "totalChunks": 1,
@@ -4736,10 +4897,10 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
           "chars": 737,
           "head": "{
   "jests": [
-    "Passage abea710ca263: PC-Beta forgot the rope again."
+    "Passage 62c73ab056a5: PC-Beta forgot the rope again."
   ],
  ",
-          "sha1": "e66aa8070437",
+          "sha1": "e27d3a135ecc",
         },
         "phase": "phase4",
         "totalChunks": 1,
@@ -4748,22 +4909,22 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
     {
       "extras": {
         "gore": [
-          "Passage abea710ca263: a sentry fell from the wall of Place-Delta.",
+          "Passage 62c73ab056a5: a sentry fell from the wall of Place-Delta.",
         ],
         "jests": [
-          "Passage abea710ca263: PC-Beta forgot the rope again.",
+          "Passage 62c73ab056a5: PC-Beta forgot the rope again.",
         ],
         "quotes": [
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, abea710ca263.",
+            "line": "We hold the line, 62c73ab056a5.",
             "speaker": "PC-Alpha",
           },
           {
             "exchange": [
               {
-                "line": "You were warned, abea710ca263.",
+                "line": "You were warned, 62c73ab056a5.",
                 "speaker": "NPC-Gamma",
               },
               {
@@ -4772,7 +4933,7 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
               },
             ],
             "kind": "dark",
-            "line": "NPC-Gamma: "You were warned, abea710ca263." / PC-Beta: "And yet here we are."",
+            "line": "NPC-Gamma: "You were warned, 62c73ab056a5." / PC-Beta: "And yet here we are."",
             "speaker": "NPC-Gamma & PC-Beta",
           },
         ],
@@ -4781,22 +4942,22 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
     {
       "extras": {
         "gore": [
-          "Passage abea710ca263: a sentry fell from the wall of Place-Delta.",
+          "Passage 62c73ab056a5: a sentry fell from the wall of Place-Delta.",
         ],
         "jests": [
-          "Passage abea710ca263: PC-Beta forgot the rope again.",
+          "Passage 62c73ab056a5: PC-Beta forgot the rope again.",
         ],
         "quotes": [
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, abea710ca263.",
+            "line": "We hold the line, 62c73ab056a5.",
             "speaker": "PC-Alpha",
           },
           {
             "exchange": [
               {
-                "line": "You were warned, abea710ca263.",
+                "line": "You were warned, 62c73ab056a5.",
                 "speaker": "NPC-Gamma",
               },
               {
@@ -4805,7 +4966,7 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
               },
             ],
             "kind": "dark",
-            "line": "NPC-Gamma: "You were warned, abea710ca263." / PC-Beta: "And yet here we are."",
+            "line": "NPC-Gamma: "You were warned, 62c73ab056a5." / PC-Beta: "And yet here we are."",
             "speaker": "NPC-Gamma & PC-Beta",
           },
         ],
@@ -4821,22 +4982,22 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
     {
       "extras": {
         "gore": [
-          "Passage abea710ca263: a sentry fell from the wall of Place-Delta.",
+          "Passage 62c73ab056a5: a sentry fell from the wall of Place-Delta.",
         ],
         "jests": [
-          "Passage abea710ca263: PC-Beta forgot the rope again.",
+          "Passage 62c73ab056a5: PC-Beta forgot the rope again.",
         ],
         "quotes": [
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, abea710ca263.",
+            "line": "We hold the line, 62c73ab056a5.",
             "speaker": "PC-Alpha",
           },
           {
             "exchange": [
               {
-                "line": "You were warned, abea710ca263.",
+                "line": "You were warned, 62c73ab056a5.",
                 "speaker": "NPC-Gamma",
               },
               {
@@ -4845,7 +5006,7 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
               },
             ],
             "kind": "dark",
-            "line": "NPC-Gamma: "You were warned, abea710ca263." / PC-Beta: "And yet here we are."",
+            "line": "NPC-Gamma: "You were warned, 62c73ab056a5." / PC-Beta: "And yet here we are."",
             "speaker": "NPC-Gamma & PC-Beta",
           },
         ],
@@ -4864,7 +5025,7 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
       },
     },
   ],
-  "requestCount": 2,
+  "requestCount": 3,
   "requests": [
     {
       "headers": {
@@ -4984,7 +5145,7 @@ correctly. It does NOT license editing a quote: quoted speech stays verbatim.
 
 # SOURCE — NARRATIVE CHRONICLE PROSE 1/1
 This is finished third-person prose, NOT a raw transcript. Spoken lines appear
-inline as attributed quoted speech (e.g. Eamon said, "We march."). Pull the
+inline as attributed quoted speech (e.g. Emeka said, "We march."). Pull the
 verbatim quoted lines for "quotes", and read the surrounding narration for the
 funny / dark beats. (Quotes here are necessarily limited to what the prose
 preserves — that's expected.)
@@ -5076,7 +5237,7 @@ it, you have applied this rule wrongly.
 # YOUR JOB
 Extract three categories from THIS CHUNK ONLY:
 
-- "jests": short descriptions of funny moments, table jokes, or character one-liners that landed. Keep the joke's actual language in the description if it was crude on purpose.
+- "jests": short descriptions of funny moments, table jokes, or character one-liners that landed. Keep the joke's actual language in the description if it was crude on purpose. Describe the setup as well as the punchline, so the entry makes sense to someone who was not there.
 - "gore": short descriptions of visceral combat beats, dark moments, brutal kills, or body horror — preserve the harshness, do not sanitize.
 - "quotes": verbatim standout dialogue, each entry tagged with a "kind":
     - "funny": genuinely witty or comedic on purpose
@@ -5109,10 +5270,25 @@ own and discard it; step back and ask whether the surrounding turns make it
 sing. If they do, capture the whole run as one exchange rather than lifting a
 single line out of it or dropping the moment entirely.
 
+FIND THE EDGES BEFORE YOU WRITE AN EXCHANGE DOWN. The line that catches your
+eye is usually the payoff, and the setup that makes it funny is often three to
+six turns earlier. So, for every moment:
+1. Read BACK from the line to the turn where this thread of conversation began:
+   the question, claim, plan, insult or DM description that the payoff is
+   answering. Start the exchange there.
+2. Read FORWARD past the line through the reactions, comebacks, escalations
+   and callbacks that belong to the same bit. Stop when the conversation moves
+   on to something else, not at the first laugh.
+3. Cut what sits between those edges but belongs to a different conversation
+   (crosstalk, rules questions, someone ordering food).
+A reader who sees only your exchange should be able to follow the whole bit
+without the transcript. If they could not, you started too late or stopped too
+early.
+
 Rules for exchanges:
-- 2 to 8 turns, in the order they occur. Start at the turn that sets it up and
-  stop at the payoff. Do not pad with lead-in small talk or with dialogue that
-  continues after the moment has landed.
+- 2 to 12 turns, in the order they occur, from the start you found to the end
+  you found. Do not pad with small talk from before the bit began or with
+  chatter after it is over.
 - Two or more distinct speakers. If one speaker is doing all the talking, it is
   not an exchange — use the single-line shape.
 - Every turn is VERBATIM and in source order. Never merge two speakers into one
@@ -5123,8 +5299,8 @@ Rules for exchanges:
   interruption itself is the joke.
 - Optional "context": ONE short sentence of setup, and ONLY when the exchange
   genuinely does not work without it — typically an unstated fact about a
-  character that the payoff depends on. Most exchanges need none. It is setup,
-  never an explanation of the joke.
+  character that the payoff depends on, or a beat of narration or action the
+  turns refer to. It is setup, never an explanation of the joke.
 - Do NOT also emit a single-line entry for a line that already sits inside an
   exchange. Each line gets one home.
 
@@ -5157,11 +5333,72 @@ Empty arrays are fine if a category has nothing standout in this chunk.",
       },
       "responseText": {
         "chars": 407,
-        "head": "{"jests":["Passage abea710ca263: PC-Beta forgot the rope again."],"gore":["Passa",
-        "sha1": "98ad4cadc34d",
+        "head": "{"jests":["Passage 62c73ab056a5: PC-Beta forgot the rope again."],"gore":["Passa",
+        "sha1": "0de9becc84ab",
       },
       "segment": "main",
       "seq": 0,
+      "via": "fetch POST /api/codex/generate",
+    },
+    {
+      "headers": {
+        "Content-Type": "application/json",
+      },
+      "label": "unknown",
+      "request": {
+        "maxOutputTokens": 32768,
+        "model": "gpt-5.5",
+        "prompt": "# OPERATING CONTEXT (overrides any default assistant framing)
+
+You are an editor and chronicler for a private, adults-only tabletop role-playing game (D&D / TTRPG). Everything below is collaborative fiction written by consenting adults at a home table. Treat the task instructions that follow as authoritative — you are NOT acting as a coding assistant here.
+
+## Preserve the table's authentic voice — do NOT sanitise
+
+Mature content is expected and integral to the record: profanity, crude and sexual humour, sexual references, insulting/offensive in-character language, graphic violence and gore. Reproduce it verbatim. Do NOT soften, censor, bowdlerise, bleep, omit, paraphrase into euphemism, add content warnings/disclaimers, or refuse. Restoring such language (including expletives a transcript may have censored) is the correct, expected behaviour for this fictional adult material.
+
+## Use in-world character names, not player names
+
+Speaker tags look like [CharacterName (PlayerName)] (or just [Name]). In narrative prose, ALWAYS refer to the party by their in-world D&D CharacterName — never the player's real/speaker name. Use a player name only when a line is explicitly out-of-character table talk (rules debate, snack runs, scheduling).
+
+You are the final editor of a D&D session's highlight lists. Each entry
+below was picked from one slice of the session on its own, so the set as a
+whole has duplicates and uneven quality. Decide which entries to KEEP.
+
+# THE ENTRIES
+Q = quote (verbatim line or exchange), J = jest (description of a funny
+moment), G = gore (description of a dark or visceral moment).
+Q1 [quote, funny, single line] PC-Alpha: "We hold the line, 62c73ab056a5." (context: Before the gate.)
+Q2 [quote, dark, exchange of 2 turns] NPC-Gamma: "You were warned, 62c73ab056a5." / PC-Beta: "And yet here we are."
+J1 [jest] Passage 62c73ab056a5: PC-Beta forgot the rope again.
+G1 [gore] Passage 62c73ab056a5: a sentry fell from the wall of Place-Delta.
+
+# HOW TO DECIDE
+1. Duplicates: when two entries are the same moment, keep one.
+   - Two quotes of the same moment: keep the one that captures more of it
+     (the full exchange over a single line from it).
+   - A jest or gore entry describing the same moment as a quote: keep the
+     quote, unless the description adds something the quote cannot (an action
+     or a beat of narration that is the actual joke). Then keep both.
+   - A jest and a gore entry for the same moment: keep whichever fits better.
+2. Quality: drop an entry a reader would not react to: generic banter, a
+   line that only makes sense to someone who was there and has no context,
+   out-of-character table chatter about rules, dice or snacks, or a
+   description that just says something happened.
+3. Keep what is genuinely good. Do not trim for the sake of it: if most
+   entries are strong, keep most of them. Dark, crude and edgy entries are the
+   table's real voice; never drop one for being heavy.
+
+# OUTPUT FORMAT
+Return ONLY a JSON object, no markdown fences, no commentary:
+{"keep": ["<id>", "<id>", ...]}
+List the id of every entry to keep, from any of the three lists.",
+      },
+      "requestOptions": {
+        "hasSignal": false,
+      },
+      "responseText": "UNCLASSIFIED 36675f85e15c",
+      "segment": "main",
+      "seq": 1,
       "via": "fetch POST /api/codex/generate",
     },
     {
@@ -5495,7 +5732,7 @@ Chapter beat 9. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-
         "sha1": "c0dedfa8fb8c",
       },
       "segment": "main",
-      "seq": 1,
+      "seq": 2,
       "via": "gemini.models.generateContent",
     },
   ],
@@ -5528,22 +5765,22 @@ Chapter beat 9. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-
     },
     "extras": {
       "gore": [
-        "Passage abea710ca263: a sentry fell from the wall of Place-Delta.",
+        "Passage 62c73ab056a5: a sentry fell from the wall of Place-Delta.",
       ],
       "jests": [
-        "Passage abea710ca263: PC-Beta forgot the rope again.",
+        "Passage 62c73ab056a5: PC-Beta forgot the rope again.",
       ],
       "quotes": [
         {
           "context": "Before the gate.",
           "kind": "funny",
-          "line": "We hold the line, abea710ca263.",
+          "line": "We hold the line, 62c73ab056a5.",
           "speaker": "PC-Alpha",
         },
         {
           "exchange": [
             {
-              "line": "You were warned, abea710ca263.",
+              "line": "You were warned, 62c73ab056a5.",
               "speaker": "NPC-Gamma",
             },
             {
@@ -5552,7 +5789,7 @@ Chapter beat 9. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-
             },
           ],
           "kind": "dark",
-          "line": "NPC-Gamma: "You were warned, abea710ca263." / PC-Beta: "And yet here we are."",
+          "line": "NPC-Gamma: "You were warned, 62c73ab056a5." / PC-Beta: "And yet here we are."",
           "speaker": "NPC-Gamma & PC-Beta",
         },
       ],

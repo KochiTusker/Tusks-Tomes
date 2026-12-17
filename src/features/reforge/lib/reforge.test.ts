@@ -8,6 +8,7 @@ vi.mock('../../pipeline/lib/pipeline', () => ({
 }))
 
 import {
+  combineExtras,
   hasResumableWork,
   phasesAlreadyDone,
   runReforge,
@@ -171,6 +172,41 @@ describe('runReforge — phase dispatch', () => {
   it('falls back to an explicit targetWordCount when no percentage is set', async () => {
     await runReforge(baseInput, cfg({ doExtras: false, targetWordCount: 1234 }), cb)
     expect(vi.mocked(runPhase6).mock.calls[0][0].targetWordCount).toBe(1234)
+  })
+})
+
+describe('runReforge — redoing only some extras', () => {
+  const prior = { jests: ['old jest'], gore: ['old gore'], quotes: [{ speaker: 'PC-Alpha', line: 'old line' }] }
+
+  it('quotes only: asks Phase 4 for quotes and keeps the old jests and gore', async () => {
+    const res = await runReforge(
+      { ...baseInput, priorExtras: prior },
+      cfg({ extrasCategories: ['quotes'], doCondense: false }),
+      cb,
+    )
+    expect(vi.mocked(runPhase4).mock.calls[0][0].categories).toEqual(['quotes'])
+    // The stub returns quotes: [] — that is the redone list, not a fallback.
+    expect(res.extras).toEqual({ jests: ['old jest'], gore: ['old gore'], quotes: [] })
+  })
+
+  it('no selector: every list is redone, as before', async () => {
+    const res = await runReforge({ ...baseInput, priorExtras: prior }, cfg({ doCondense: false }), cb)
+    expect(vi.mocked(runPhase4).mock.calls[0][0].categories).toBeUndefined()
+    expect(res.extras).toEqual({ jests: ['j'], gore: ['g'], quotes: [] })
+  })
+
+  it('no prior extras: the lists not redone stay as the run left them', async () => {
+    const res = await runReforge(baseInput, cfg({ extrasCategories: ['gore'], doCondense: false }), cb)
+    expect(res.extras).toEqual({ jests: ['j'], gore: ['g'], quotes: [] })
+  })
+
+  it('rejects Extras with no list chosen', () => {
+    expect(validateReforge(baseInput, cfg({ extrasCategories: [] }))).toMatch(/no list is chosen/i)
+  })
+
+  it('combineExtras takes each list from exactly one side', () => {
+    const fresh = { jests: ['new'], gore: [], quotes: [] }
+    expect(combineExtras(fresh, prior, ['jests'])).toEqual({ jests: ['new'], gore: ['old gore'], quotes: prior.quotes })
   })
 })
 

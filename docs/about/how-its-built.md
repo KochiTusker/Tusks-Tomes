@@ -23,7 +23,7 @@ are encrypted at rest and are sent only to the provider they belong to, and no
 other device on the network can fetch them. The server binds to `127.0.0.1` by default and a same-origin middleware
 on `/api/*` rejects cross-origin POSTs so a malicious page can't drive-by-trigger
 an add-on install. Finished chronicles are saved back into the repo tree as
-portable Markdown, and (when the optional sibling `Tusks-Lore/` folder is set
+portable Markdown, and (when the optional lore folder you pick is set
 up) also as structured `.docx` files inside a shared archive both Tomes and
 Tusk's Vault read from.
 
@@ -36,7 +36,7 @@ Tusk's Vault read from.
 
 ![A drawing of how the pieces fit. A dashed box for your machine holds the browser app, which runs the pipeline and calls Gemini and OpenRouter itself. It talks to the local server on 127.0.0.1 through the /api routes. The server holds the keystore, which keeps your API keys encrypted on this machine, the Audio Transcription module for uploads and Whisper, and your sessions and saved chronicles. Below the server sit the local runners Ollama, LM Studio and Unsloth, and the claude or codex CLI, which uses your subscription. Beside the machine, a separate dashed box holds the cloud models: Gemini and OpenRouter, reached by the app directly, and Claude and OpenAI, reached through your own CLI.](../assets/diagrams/how-the-pieces-fit.svg)
 
-The server mounts JSON routes for the glossary, speakers, provider keys, routing, runs, sessions, chronicle, chronicle-library, lore and vault, behind three gates on `/api`: a host allowlist, a same-origin check and a LAN-write gate. The built-in modules (local runners, the Claude Code and Codex bridges, whisper.cpp, Personas, Obsidian) mount at start; Audio Transcription is the one module that installs. `RateLimitState` paces each provider. A finished chronicle is saved as Markdown under `Sessions/<campaign>/` and in `chronicle-library/`; **Save full .docx** writes into `../Tusks-Lore/Sessions/<campaign>/`. The Help tab renders these docs from `/api/docs`.
+The server mounts JSON routes for the glossary, speakers, provider keys, routing, runs, sessions, chronicle, chronicle-library, lore and vault, behind three gates on `/api`: a host allowlist, a same-origin check and a LAN-write gate. The built-in modules (local runners, the Claude Code and Codex bridges, whisper.cpp, Personas, Obsidian) mount at start; Audio Transcription is the one module that installs. `RateLimitState` paces each provider. A finished chronicle is saved as Markdown under `Sessions/<campaign>/` and in `chronicle-library/`; **Save full .docx** writes into `<lore folder>/Sessions/<campaign>/`. The Help tab renders these docs from `/api/docs`.
 
 The server is launched as `npm run dev` (Vite middleware in dev) or
 `npm start` (static `dist/` in prod). Both modes serve a single bundle to
@@ -98,6 +98,11 @@ All three converge on the same chunked, multi-phase generation in
 - **OpenRouter** over its OpenAI-compatible HTTP API — one key, around 400
   models. This is how Anthropic and OpenAI models are reached; the `openai`
   SDK is the client for it.
+- Both SDKs load on demand (`src/features/providers/lib/providers/sdkLoader.ts`)
+  rather than with the page: between them they are about 2 MB of
+  JavaScript the first screen never uses. The app fetches the SDK behind
+  each configured key as soon as it has read your keys, so the first run
+  does not wait for it, and someone with neither key never downloads either.
 - **Subscription CLIs** — the signed-in `claude` and `codex` binaries, invoked
   headlessly. No API key is involved and the app never handles the login.
 - **OpenAI-compatible HTTP** for Ollama / LM Studio / llama.cpp /
@@ -200,6 +205,7 @@ src/
       llm.ts              # LLMProvider interface (incl. getNextDelayMs)
       gemini.ts           # GeminiProvider (paid/free + static tier RateLimitState)
       openrouter.ts       # OpenRouterProvider: one key, ~400 models
+      sdkLoader.ts        # Loads the Gemini and OpenAI SDKs on first need
       claudeCode.ts       # Claude Code subscription CLI
       codex.ts            # Codex subscription CLI
       localAdapter.ts     # LLMProvider wrapper for the user-selected local provider
@@ -219,7 +225,7 @@ src/
 <div class="docs-section-body">
 
 
-Durable state lives at the platform app-data roots via `env-paths`, apart from the repo's `Sessions/` folder and the sibling `Tusks-Lore/` folder. The
+Durable state lives at the platform app-data roots via `env-paths`, apart from the repo's `Sessions/` folder and the lore folder you pick. The
 React app never touches the filesystem directly — it goes through Express
 APIs. `localStorage` is reserved for ephemeral UI state (refinement
 workflow position, KB documents, last-active-tab feel).
@@ -241,7 +247,10 @@ workflow position, KB documents, last-active-tab feel).
 | `{configDir}/openrouter-providers.json`                    | Cached provider data policies  | JSON         |
 | `{configDir}/addons.json`                                  | Module toggle (installable modules only) | JSON `{ [name]: { configEnabled } }` |
 | `{configDir}/runs/{runId}.json`                            | Pause/resume checkpoints       | JSON (20 MB cap) |
-| `{dataDir}/chronicle-library/{id}.json`                    | Saved Chronicles library       | JSON         |
+| `{dataDir}/chronicle-library/{id}.json`                    | Saved Chronicles library, when there is no lore folder | JSON |
+| `<lore>/.tomes/chronicle-library/{id}.json`                | Saved Chronicles library, when there is one (moved in from `{dataDir}`) | JSON |
+| `<lore>/Transcripts/<campaign>/Session-NN-YYYY-MM-DD-transcript.md` | Cleaned transcript of each saved run | Markdown |
+| `{configDir}/lore-location.json`                           | The lore folder chosen in the app | JSON `{ path? }` |
 | `{cacheDir}/capability.json`                               | Local-model probe runner       | JSON         |
 | `{dataDir}/sessions/{id}/manifest.json`                    | Upload extractor + live queue (audio-addon) | JSON |
 | `{dataDir}/sessions/{id}/audio/{speakerId}/*.{wav,flac,…}` | Upload extractor (audio-addon) | per-speaker audio |
@@ -250,8 +259,9 @@ workflow position, KB documents, last-active-tab feel).
 | `<repo>/vendor/python-venv/`                               | audio-addon install            | Python venv (1.5–2.5 GB download) |
 | `<repo>/Sessions/<campaign>/<campaign> - Session <n>.md` | Chronicle auto-save | Markdown |
 | `~/.cache/huggingface/hub` (`HF_HOME` moves it)            | Whisper model weights, first transcription (Audio Transcription module) | Hugging Face cache |
-| `<parent>/Tusks-Lore/tusks-lore.json`                      | Lore detection marker          | JSON `{ version, createdAt, notes? }` |
-| `<parent>/Tusks-Lore/Sessions/<campaign>/Session-NN-YYYY-MM-DD-<full\|condensed>.docx` | Save-to-Lore button | Word `.docx` (via `docx` package) |
+| `<lore>/tusks-lore.json`                                   | Lore folder marker             | JSON `{ version, createdAt, notes? }` |
+| `<lore>/.tusks-vault-layout.json`                          | Vault map pass (Obsidian source) | JSON `{ version: 1, writtenBy, builtAt, roles, coreNotes? }` (`shared/contracts/vaultLayout.ts`) |
+| `<lore>/Sessions/<campaign>/Session-NN-YYYY-MM-DD-<full\|condensed>.docx` | Save-to-Lore button | Word `.docx` (via `docx` package) |
 
 Env-var overrides for the disk roots:
 
@@ -260,8 +270,10 @@ Env-var overrides for the disk roots:
   `%LOCALAPPDATA%` / `~/.local/share`).
 - `TUSKS_VAULT_DIR` — explicit path to a Tusk's Vault checkout when the
   sibling-directory auto-detect doesn't find it.
-- `TUSKS_LORE_DIR` — explicit path to the shared `Tusks-Lore/` folder
-  when it isn't a sibling of the repo root.
+- `TUSKS_LORE_DIR` — explicit path to the shared `Tusks-Lore/` folder.
+  It wins over a folder chosen in the app (Tome of Lore → Lore source),
+  which in turn wins over the sibling auto-detect. `<lore>` above is
+  whichever of the three resolved.
 
 ### Writes are atomic
 
@@ -341,8 +353,19 @@ the per-chunk `userPrompt` holds only the variable parts.
   `cachedContent` (60-minute TTL); later chunks send only the
   `userPrompt` and the handle. It is skipped for a prefix under about 4,000
   characters (roughly 1,000 tokens), and if creation fails the prefix goes
-  inline. Cached input tokens are priced at about a quarter of normal input
-  (a ~75% discount) in `pricing.ts`.
+  inline. Cached input tokens are priced at Google's cached rate, a tenth of
+  normal input on current models, in `pricing.ts`. Google also charges for
+  keeping the cache per hour (about $1 per million tokens per hour on Flash,
+  $4.50 on Pro); neither the estimate nor the spend meter counts that, and on
+  a typical lore prefix it is cents per run. Gemini 4 caches implicitly only,
+  so on those models cache creation is refused and the prefix goes inline.
+
+After every successful call, the registry in
+`src/features/providers/lib/providers/index.ts` hands the call's usage to the
+spend meter (`spendMeter.ts`), which prices it (OpenRouter's billed figure,
+or Google's token counts at the price list) and keeps a per-run record the
+Chronicle tab shows. One hook in the registry covers every caller, so a
+refusal repair or a restore pass is counted alongside the chunk loop.
 - **Claude Code, Codex and the local runners** — no cache primitive: the
   framing, system prompt, prefix and user prompt are joined into one
   prompt.
@@ -624,7 +647,7 @@ type SessionManifest = {
   sessionId: string
   guildId: string             // empty for uploads
   voiceChannelId: string      // empty for uploads
-  voiceChannelName: string    // user-supplied "session label" or "Uploaded session"
+  voiceChannelName: string    // the upload's "session label" (prefilled from the header's campaign and Session №) or "Uploaded session"
   startedAt: string           // ISO-8601
   endedAt: string | null
   participants: ParticipantEntry[]
@@ -1142,6 +1165,8 @@ explicitly pick "slow down" see the dilated pacing.
 - `npm run dev` — Express + Vite middleware on `127.0.0.1:5173`.
 - `npm run build` — `vite build` (SPA bundle) +
   `tsc -p tsconfig.server.json` (`dist-server/`).
+- `node scripts/launch/start-app.mjs` — what the launchers run: builds when
+  the code changed since the last build, then `npm start`.
 - `npm start` — production: static `dist/` served by Express, same
   routes.
 - `npm run typecheck` — frontend + server type-check (both
@@ -1344,29 +1369,33 @@ respects the `configEnabled` toggle.
 </details>
 
 <details class="docs-section">
-<summary><h2>16. Tusks-Lore — shared sibling folder</h2></summary>
+<summary><h2>16. The lore folder Tomes and Vault share</h2></summary>
 <div class="docs-section-body">
 
 
-Optional sibling folder both Tusk's Tomes and Tusk's Vault read from.
-Holds a `.docx` archive of finished chronicles and (in future) a
-shared lore corpus. Not an add-on — it's a sibling-detected
-filesystem feature analogous to Vault pairing.
+The folder both Tusk's Tomes and Tusk's Vault use: Tomes saves the
+`.docx` chronicles, cleaned transcripts and its saved-run library into
+it, and Vault reads it. The user picks it, any folder with any name, so
+it is not an add-on.
 
-### Detection (`server/features/lore/services/detection.ts`)
+### Resolution (`server/platform/loreRoot.ts`, `server/features/lore/services/detection.ts`)
 
 First match wins:
 
-1. `$TUSKS_LORE_DIR` env override (absolute or relative to repo root).
-2. Sibling lookup: `<repoRoot>/../{Tusks-Lore, tusks-lore, tusks_lore}`.
+1. `$TUSKS_LORE_DIR`, the folder an install names for itself (the Docker
+   version mounts one there).
+2. The folder chosen with **Choose folder…** on the Tome of Lore tab,
+   recorded in `lore-location.json` in the config directory.
+3. Once, while nothing has ever been chosen: an older install's folder
+   beside the repository (`../Tusks-Lore`, in any of its spellings) is
+   recorded as the choice, under the name the disk gives it.
 
-A directory counts as a Lore install if it has a `tusks-lore.json`
-marker file with a parseable `version` field. The marker prevents
-random folders named "Tusks-Lore" from triggering false positives.
-
-`createLoreFolder()` writes the marker + an empty `Sessions/`
-subdirectory at the default sibling path. Idempotent: re-running
-preserves an existing marker's `createdAt`.
+A directory counts as a lore folder only while it holds a
+`tusks-lore.json` marker with a numeric `version`, so a stale choice
+never sends writes into a folder the user did not set up.
+`initialiseLoreFolder()` writes the marker and an empty `Sessions/`
+folder when the user picks a folder that has neither, and leaves
+everything already there alone.
 
 ### DOCX rendering (`server/features/library/services/docxRenderer.ts`)
 
@@ -1390,15 +1419,17 @@ differs.
 
 | Method | Path                        | Behaviour |
 |--------|-----------------------------|-----------|
-| GET    | `/api/lore/status`          | Detection result + sessions count + `defaultPath` |
-| POST   | `/api/lore/create`          | Scaffold the sibling folder; idempotent |
+| GET    | `/api/lore/status`          | Detection result + sessions count |
+| POST   | `/api/lore/location/pick`   | Open the computer's folder window; returns what choosing the folder would do (loopback only) |
+| PUT    | `/api/lore/location`        | Make the folder picked the lore folder, set up in place when needed (loopback only) |
+| DELETE | `/api/lore/location`        | Forget the chosen folder; nothing on disk changes (loopback only) |
 | POST   | `/api/lore/save-chronicle`  | Render the .docx and write to `<lore>/Sessions/<campaign>/Session-NN-YYYY-MM-DD-<mode>.docx` |
 
 ### Client surface
 
 - `src/features/lore/components/LoreCard.tsx` — Settings card showing detection
-  status, sessions count, writability, and the **Create Tusk's Lore**
-  button when not detected.
+  status, sessions count, writability, and **Choose folder…** to pick the
+  lore folder (any folder, any name).
 - `src/features/library/components/ChronicleView.tsx` — adds **Save full .docx** and
   **Save condensed .docx** buttons (the condensed one only when a
   Phase 5 output exists) when the Lore folder is detected.

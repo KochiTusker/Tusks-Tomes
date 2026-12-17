@@ -38,6 +38,7 @@ import { getPersonas } from '@/features/personas'
 import {
   hasResumableWork,
   phasesAlreadyDone,
+  reforgedCategories,
   runReforge,
   validateReforge,
   type ReforgeConfig,
@@ -53,7 +54,7 @@ import {
   type StoppedReforge,
 } from '@/features/reforge/lib/reforgeResume'
 import type { CloudProvider } from '@/features/providers'
-import { CondenseSlider, fetchRunSettings } from '@/features/pipeline'
+import { CondenseSlider, EXTRAS_CATEGORIES, FunnyMomentsField, fetchRunSettings } from '@/features/pipeline'
 import { ReforgeModelPicker, type ReforgeModelSelection } from './ReforgeModelPicker'
 import { ReforgeComparison } from './ReforgeComparison'
 import { countWords } from '@/platform/lib/wordCount'
@@ -64,6 +65,7 @@ import type {
   CondenseOutput,
   DMAnswers,
   DMQuestion,
+  ExtrasCategory,
   ExtrasOutput,
   KBDocument,
 } from '@/features/pipeline'
@@ -177,6 +179,10 @@ export function ReforgePanel() {
   const [doExtras, setDoExtras] = useState(true)
   const [doCondense, setDoCondense] = useState(true)
   const [extrasSource, setExtrasSource] = useState<'transcript' | 'chronicle'>('transcript')
+  // Which extras lists to redo. All three by default; untick some to keep
+  // those from the source (e.g. redo the quotes, keep the jests and gore).
+  const [extrasCategories, setExtrasCategories] = useState<ExtrasCategory[]>([...EXTRAS_CATEGORIES])
+  const [funnyMoments, setFunnyMoments] = useState('')
   const [condensePercentage, setCondensePercentage] = useState(20)
   const [personas, setPersonas] = useState<PersonasDocument | null>(null)
   const [personaId, setPersonaId] = useState('')
@@ -321,6 +327,9 @@ export function ReforgePanel() {
     doExtras,
     doCondense,
     extrasSource: hasTranscript ? extrasSource : 'chronicle',
+    // All three ticked is the historical config, so it carries no selector.
+    extrasCategories: extrasCategories.length === EXTRAS_CATEGORIES.length ? undefined : extrasCategories,
+    funnyMoments,
     geminiTier: 'auto',
     condensePercentage,
     personaTemplates,
@@ -336,7 +345,12 @@ export function ReforgePanel() {
     const steps: string[] = []
     if (config.regenerateChronicle) steps.push(`rewrite the chronicle ${voice}`)
     if (config.doExtras) {
-      steps.push(`extract quotes / jests / gore from the ${config.extrasSource === 'transcript' ? 'grounded transcript' : 'chronicle prose'}`)
+      const redone = reforgedCategories(config)
+      const kept = EXTRAS_CATEGORIES.filter((c) => !redone.includes(c))
+      steps.push(
+        `extract ${redone.join(' / ')} from the ${config.extrasSource === 'transcript' ? 'grounded transcript' : 'chronicle prose'}` +
+          (kept.length ? ` (keeping the existing ${kept.join(' and ')})` : ''),
+      )
     }
     if (config.doCondense) steps.push(`write a condensed version ${voice} (~${condensePercentage}% length)`)
     if (!steps.length) return ''
@@ -461,6 +475,8 @@ export function ReforgePanel() {
       const runSettings = await fetchRunSettings()
       const inputWithLore: ReforgeInput = {
         ...input,
+        // Whatever extras this run does not redo are kept from here.
+        priorExtras: priorOutputs.extras,
         retrieveVaultKb: runSettings.retrieveVaultKb,
         aliasIndex: await getAliasIndex(),
       }
@@ -874,6 +890,29 @@ export function ReforgePanel() {
                   </label>
                   {doExtras && (
                     <div className="mt-2 space-y-1.5 pl-6">
+                      <div className="flex flex-wrap gap-3" role="group" aria-label="Extras to redo">
+                        {EXTRAS_CATEGORIES.map((c) => (
+                          <label key={c} className="flex items-center gap-1.5 text-xs capitalize">
+                            <input
+                              type="checkbox"
+                              checked={extrasCategories.includes(c)}
+                              onChange={(e) =>
+                                setExtrasCategories((cur) =>
+                                  e.target.checked
+                                    ? EXTRAS_CATEGORIES.filter((x) => x === c || cur.includes(x))
+                                    : cur.filter((x) => x !== c),
+                                )
+                              }
+                            />
+                            {c}
+                          </label>
+                        ))}
+                      </div>
+                      {extrasCategories.length > 0 && extrasCategories.length < EXTRAS_CATEGORIES.length && (
+                        <p className="text-xs text-muted-foreground">
+                          Unticked lists are kept from the source as they are.
+                        </p>
+                      )}
                       <Segmented
                         value={config.extrasSource}
                         onChange={(v) => setExtrasSource(v)}
@@ -888,6 +927,7 @@ export function ReforgePanel() {
                           ? 'Most thorough — reads the full grounded transcript (verbatim dialogue). Higher token cost.'
                           : 'Cheaper — reads only the chronicle prose. May miss verbatim lines the narrative paraphrased.'}
                       </p>
+                      <FunnyMomentsField value={funnyMoments} onChange={setFunnyMoments} />
                     </div>
                   )}
                 </div>

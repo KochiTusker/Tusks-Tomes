@@ -49,6 +49,68 @@ The **Sessions** tab is the history view of everything you've uploaded — re-op
 </details>
 
 <details class="docs-section">
+<summary><h2>Cloud transcription (optional, off by default)</h2></summary>
+<div class="docs-section-body">
+
+
+Without an NVIDIA card, Whisper runs on the processor, and a long session can
+take hours. The **Transcription engine** card in **Settings → Transcription**
+offers a second engine: the same
+Whisper large-v3 model, run by a provider through
+[OpenRouter](https://openrouter.ai/docs) on your own prepaid OpenRouter key.
+The card warns you when it finds no NVIDIA card or a driver older than 550.
+Nothing is sent to OpenRouter until you press **Check key and prices**, and the
+cloud choice stays greyed out until your key is checked and has credit. Once it
+is chosen, only the computer running Tomes can start a transcription. In the
+Docker version that means anyone who has signed in to its page, since the
+page's own sign-in already decides who can use it.
+
+**What changes, and what doesn't.** Uploading, the per-player Craig tracks and
+how their words are merged into one conversation are exactly the same. Only the
+step that turns audio into words runs somewhere else. Your local engine is not
+touched, and switching back is one click.
+
+**What leaves your computer.** The speech in each track, cut into short pieces
+(silence is never sent), goes to OpenRouter. Every request asks for a provider
+that keeps no data and does not train on it (OpenRouter's zero-data-retention
+routing); there is no setting to turn that off. Your campaign's names list
+(the hint the local engine gets) is not sent, because OpenRouter does not use
+it. If your recordings must not leave the computer, keep the local engine.
+
+**What it costs.** After you upload, and before you press Start, Tomes measures
+how much speech each track holds (on your computer, a few seconds per hour of
+audio) and shows the estimated cost for the chosen model at OpenRouter's live
+prices, including any per-request minimum. Only speech is sent, which is about a
+fifth of a typical Craig recording, so a long session usually costs well under
+a dollar on Whisper large-v3. A microphone that was never muted between lines in
+a noisy room can count as speech throughout; the estimate then shows nearly the
+whole track being sent, and you can decide before you press Start.
+
+**Which model.** The list shows every speech-to-text model OpenRouter offers.
+Only models marked **tested** have been checked for word timings that line up
+with the local engine; Tomes needs those timings to put each player's lines in
+the right order, so an untested model may produce a muddled transcript.
+
+**Tomes running in the cloud.** A copy of Tomes hosted on Google Cloud has no
+graphics card of its own. There, the default engine is a GPU job in the same
+cloud project, running this same Whisper on the same speech pieces. It starts
+on a cheaper Spot machine first; if that machine is taken away mid-run,
+transcription pauses and carries on from the pieces already done. Trying the
+same track again reuses a finished job rather than paying for it twice, and the
+uploaded speech is deleted from the bucket once the answers are read. Copies on
+your own computer, Docker included, always use your own card.
+
+**Cut silence before local Whisper too (experimental).** The same card has a switch
+that sends the local engine only the speech too, using the same pieces. It is
+off by default while it is being compared against whole-track transcription.
+
+---
+
+
+</div>
+</details>
+
+<details class="docs-section">
 <summary><h2>Installation</h2></summary>
 <div class="docs-section-body">
 
@@ -154,7 +216,7 @@ This is the workflow Tusk's Tomes was originally designed around. **[Craig](http
 **After the session:**
 
 1. Click the link → **Multi-track FLAC** (the default). You'll get a `.zip` per Craig chunk (Craig rolls hourly). Download all of them.
-2. Tusk's Tomes → **Sessions** tab → drag all the zips in. Either upload everything at once OR use the **staged batch upload** flow:
+2. Tusk's Tomes → **Sessions** tab → drag all the zips in. The **Session label** box starts as the Campaign and Session № from the top of the page (for example "The Underdark Crusade — Session 42"); type over it if you want a different name. Either upload everything at once OR use the **staged batch upload** flow:
    - Drop your first set → **Save Part 1** → green confirmation appears.
    - Click **Add another batch** → drop the next set → **Save Part 2**. Repeat as needed.
    - Click **All audio uploaded — start transcription**.
@@ -164,6 +226,11 @@ This is the workflow Tusk's Tomes was originally designed around. **[Craig](http
 ![Zips are dropped on the Sessions tab. Each zip holds one track per player, here PC-Alpha, PC-Beta and the DM, and the zips are laid end to end: each zip starts where the last one ends. Whisper transcribes one track at a time, on your GPU or the CPU, and the result is one transcript in time order, each line tagged with who said it.](../assets/diagrams/craig-to-transcript.svg)
 
 Every line of the resulting `.sbv` carries a `[Character (Player)]` label.
+
+When you send the transcript to Chronicle, lines a player said much louder than
+their own usual level also get a `[loud]` tag at the end. The extras step uses
+it to find the moments the table reacted to. The **Download SBV** copy stays
+untagged. See [How the phases work](../chronicling/how-the-phases-work.md#phase-4--extras).
 
 ---
 

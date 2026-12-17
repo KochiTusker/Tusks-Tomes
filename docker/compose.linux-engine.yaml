@@ -1,0 +1,34 @@
+# Linux with Docker Engine (not Docker Desktop). tomes.sh adds this file
+# when it first finds such an engine, records TOMES_NETWORK=host in .env, and
+# keeps using it from then on.
+#
+# Why: Ollama and LM Studio listen on 127.0.0.1 by default. Docker Desktop
+# carries a container's requests for the computer through to that address;
+# Docker Engine on Linux cannot, so the container shares the computer's
+# network instead and reaches them directly, on any port.
+#
+# What changes with it:
+# - The sign-in gate listens on 127.0.0.1 only, so the network still cannot
+#   reach Tomes. Tomes itself moves to TOMES_APP_PORT (default 5199) so it
+#   never meets a normal Tomes install on 5173.
+# - The container takes the computer's own name, so saved API keys are sealed
+#   to it. Switching this mode off later means entering keys again.
+# - `:z` lets Docker use the folders on SELinux systems (Fedora, RHEL); it
+#   does nothing elsewhere.
+
+services:
+  tomes:
+    network_mode: host
+    ports: !reset []
+    extra_hosts: !reset []
+    environment:
+      GATE_LISTEN: "127.0.0.1"
+      GATE_PORT: "${TOMES_PORT:-5180}"
+      APP_PORT: "${TOMES_APP_PORT:-5199}"
+      FORWARD_PORTS: ""
+    volumes:
+      - ${TOMES_DATA:-./data}/Sessions:/tomes/Tusks-Tomes/Sessions:z
+      - ${TOMES_DATA:-./data}/diagnose:/tomes/Tusks-Tomes/.diagnose:z
+      - ${TOMES_LORE_DIR:-${TOMES_DATA:-./data}/Tusks-Lore}:/tomes/Tusks-Lore:z
+      - ${TOMES_TUSKS_VAULT_DIR:-${TOMES_DATA:-./data}/tusks-vault}:/tomes/tusks-vault:z
+      - ${TOMES_OBSIDIAN_VAULT:-${TOMES_DATA:-./data}/obsidian-vault}:/tomes/obsidian-vault:z

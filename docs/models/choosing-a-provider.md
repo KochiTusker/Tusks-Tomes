@@ -101,9 +101,24 @@ Best price/quality for this workload — typically the cheapest of the cloud opt
 4. In Tomes: **Settings → Providers & models**, paste under **Paid tier (billing-enabled) — primary key, required**. The keystore encrypts it immediately.
 
 > [!WARNING]
-> Gemini 3.x requires billing enabled on the project. Default Tomes models are
-> `gemini-2.5-pro` / `gemini-2.5-flash`; override with `VITE_MODEL_PRO` in
-> `.env` if you want to pin a specific one.
+> Gemini 3.x Pro and Gemini 4 Neon, Carbon and Argon need billing enabled on
+> the project; the 3.x Flash models and Gemini 4 Hydrogen also have a
+> rate-limited free tier. Default Tomes models are `gemini-2.5-pro` /
+> `gemini-2.5-flash`; override with `VITE_MODEL_PRO` in `.env` if you want to
+> pin a specific one. Google now limits the 2.5 models to accounts that used
+> them recently, so a new key may not reach them: probe the key and pick from
+> what it lists.
+
+**Gemini 4's names.** Gemini 4 drops the Flash and Pro words. Tomes files each
+model under the tier it is priced as, so the model picker still groups them:
+**Hydrogen** under Flash (the fast, cheap everyday model), **Neon** under Pro,
+and **Carbon** and **Argon**, Google's frontier models and the most expensive
+Gemini models, under their own **Pro+** heading above Pro. The probe checks the
+newest model in each tier first, so a new release is tested before an older
+one. It skips Google's image, speech, music and agent models, which cannot
+write a chronicle. Google has withdrawn Argon for keys that had not used it
+before, and points them to Carbon; the probe shows such a model as "Retired by
+Google for new keys".
 
 **Optional second key — a free tier.** If you also have a free-tier Gemini key (without billing), you can paste it under **Free tier (optional)**. A phase's tier setting decides which key it uses:
 
@@ -161,7 +176,7 @@ Models are grouped by **how the call is billed** rather than by who made the mod
 
 Power the pipeline with your locally-installed [Claude Code](https://docs.claude.com/en/docs/claude-code) (Pro/Max) plan instead of a per-token API key. Tomes shells out to the `claude` CLI you've already logged into; it never handles your credentials.
 
-1. **Install Claude Code** and run `claude login`, choosing your Pro/Max plan. Make sure `claude` is on your `PATH`. Tomes has no Anthropic key slot, and it removes any Anthropic key left in your shell from the call, so the run always bills your subscription.
+1. **Install Claude Code** and sign in with your Pro/Max plan: press **Sign in to Claude Code** in its row in Settings (or run `claude login`). Make sure `claude` is on your `PATH`. Tomes has no Anthropic key slot, and it removes any Anthropic key left in your shell from the call, so the run always bills your subscription.
 2. In Tomes: **Settings → Providers & models**. The Claude Code row detects the CLI and its login state on its own — there is nothing to install and no restart.
 3. Assign it per phase in the routing rows, or pick a subscription rung in guided routing.
 

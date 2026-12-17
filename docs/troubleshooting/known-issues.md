@@ -88,19 +88,19 @@ Bugs the v1.1.0 bug-hunt closed. Listed for transparency so you can see what cha
 
 ## Walkthrough doc claimed Phase 5 was "user-triggered" — actually now auto-runs
 
-**Was:** `docs/walkthrough.md` described Phase 5 Condense as *"Optional, user-triggered. One click after Phase 4 finishes."* That described the v1.0 behaviour. v1.1.0's OutputPicker runs Phase 5 automatically when the "Condensed" checkbox is checked at run-start. The walkthrough is the canonical first-time-user entry point linked from the README, so this drift was a real first-impression mismatch.
+**Was:** docs/walkthrough.md described Phase 5 Condense as *"Optional, user-triggered. One click after Phase 4 finishes."* That described the v1.0 behaviour. v1.1.0's OutputPicker runs Phase 5 automatically when the "Condensed" checkbox is checked at run-start. The walkthrough is the canonical first-time-user entry point linked from the README, so this drift was a real first-impression mismatch.
 
 **Fixed:** walkthrough.md table now describes Phase 5 as *"Length controlled by the Condense Slider on the Output Picker (default 20%). Runs automatically when Condensed is checked at run start."* The audio-addon install estimate was also corrected from "~2-minute" to a more honest "5-15 minutes" since the Whisper venv + `torch` wheels are ~1.5 GB.
 
 ## Doc anchor in `SETUP.md` pointed at the old "Free tier available" heading
 
-**Was:** `SETUP.md:34` linked to `docs/providers.md#google-gemini--free-tier-available-` — but the v1.1.0 doc rewrite renamed that heading to "Google Gemini — paid key required ". The anchor silently 404'd. A first-time user clicking the "How to get a Gemini key" link from the setup page jumped to nowhere.
+**Was:** `SETUP.md:34` linked to docs/providers.md#google-gemini--free-tier-available- — but the v1.1.0 doc rewrite renamed that heading to "Google Gemini — paid key required ". The anchor silently 404'd. A first-time user clicking the "How to get a Gemini key" link from the setup page jumped to nowhere.
 
 **Fixed:** anchor corrected to `#google-gemini--paid-key-required-`. The link's surrounding copy ("Google Gemini — has a free tier; the path with the lowest barrier") was also rewritten to match the v1.1.0 positioning.
 
 ## Stale Phase 5 `min(2000, 25%)` formula in recommended-settings + faq
 
-**Was:** Two docs still described Phase 5 with the legacy static formula — `docs/recommended-settings.md:71` table row, and `docs/faq.md:30` end-to-end walkthrough. Users reading either would expect a static formula that no longer exists in the UI.
+**Was:** Two docs still described Phase 5 with the legacy static formula — docs/recommended-settings.md:71 table row, and docs/faq.md:30 end-to-end walkthrough. Users reading either would expect a static formula that no longer exists in the UI.
 
 **Fixed:** both lines now describe the **Condense Slider** (0-100%, default 20%, set per run on the Output Picker) and the ±10% target contract.
 
@@ -173,20 +173,6 @@ Bugs we know about and either haven't fixed yet, have a deliberate trade-off, or
 **Workaround:** Reload the page. If the failure persists, the diagnostics surface (Settings → Maintenance → Diagnostics) will tell you whether the server endpoint or the client request is the culprit.
 
 **Status:** Slated for the next release — error state + retry button.
-
----
-
-## qs/express moderate vulnerability in transitive dependencies
-
-**Affects:** Anyone exposing Tusk's Tomes to the network (`TUSKS_HOST=0.0.0.0`).
-
-**What you'll see:** Running `npm audit` reports 2 moderate-severity advisories: `qs` is exposed to a `qs.stringify` DoS when handling untrusted comma-format arrays with `encodeValuesOnly` set.
-
-**Why:** Indirect dependency via `express`. The fix requires Express to bump its qs dependency, which is pending upstream.
-
-**Workaround:** The default deployment binds to `127.0.0.1` (loopback only), so the vulnerable surface is unreachable from the network. The `qs.stringify` path is not in our own code's request handling. The vuln is genuinely safe to defer for local-only use.
-
-**Status:** Will be patched as soon as Express ships the fix.
 
 ---
 

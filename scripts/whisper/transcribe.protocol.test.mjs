@@ -15,7 +15,7 @@
 // requested, so the envelopes must say `cpu`.
 
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -87,6 +87,9 @@ class WhisperModel:
         self.model = _Backend()
 
     def transcribe(self, audio, **kwargs):
+        # A piece named like this fails, as a machine taken away would.
+        if "lost-machine" in str(audio):
+            raise RuntimeError("CUDA error: device lost")
         info = SimpleNamespace(duration=2.5, language=kwargs.get("language") or "en")
 
         def gen():
@@ -298,6 +301,119 @@ describe.skipIf(!python)(
       expect(doc.durationMs).toBe(2500)
       expect(doc.segments).toHaveLength(3)
       expect(doc.segments.map((s) => s.text)).toEqual(['segment 1', 'segment 2', 'segment 3'])
+    })
+
+    // The cloud GPU job (batch mode). A Spot machine can be taken away at
+    // any moment; the job is started again and must carry on, not redo.
+    it('batch mode answers each piece once, and a restart skips what is done', async () => {
+      const job = path.join(root, 'job-1')
+      const inDir = path.join(job, 'in')
+      const outDir = path.join(job, 'out')
+      mkdirSync(inDir, { recursive: true })
+      mkdirSync(outDir, { recursive: true })
+      for (const f of ['piece-00000.wav', 'piece-00001.wav', 'piece-00002.wav']) writeFileSync(path.join(inDir, f), '')
+      writeFileSync(
+        path.join(inDir, 'job.json'),
+        JSON.stringify({
+          version: 1,
+          model: 'stub-model',
+          computeType: 'int8',
+          language: 'en',
+          pieces: [
+            { file: 'piece-00000.wav', ms: 2500 },
+            { file: 'piece-00001.wav', ms: 2500 },
+            { file: 'piece-00002.wav', ms: 2500 },
+          ],
+        }),
+      )
+      // Piece 1 finished before the machine was lost.
+      const kept = JSON.stringify({ segments: [{ startMs: 0, endMs: 1, text: 'kept', words: [] }], durationMs: 1, language: 'en' })
+      writeFileSync(path.join(outDir, 'piece-00001.json'), kept)
+      // A half-written answer from the lost machine does not count as done.
+      writeFileSync(path.join(outDir, 'piece-00002.json'), '{"segm')
+
+      const { code, stdout, stderr } = await runScript(['--batch-in', inDir, '--batch-out', outDir, '--device', 'cpu'], {
+        pythonPath: healthyPath,
+      })
+      expect(code, stderr).toBe(0)
+      expect(stdout).toBe('')
+      expect(readFileSync(path.join(outDir, 'piece-00001.json'), 'utf8')).toBe(kept)
+      for (const n of ['00000', '00002']) {
+        const answer = JSON.parse(readFileSync(path.join(outDir, `piece-${n}.json`), 'utf8'))
+        expect(answer.segments.map((s) => s.text)).toEqual(['segment 1', 'segment 2', 'segment 3'])
+        expect(answer.segments[0].words[0]).toMatchObject({ startMs: 0, endMs: 800, text: 'w1' })
+      }
+      expect(JSON.parse(readFileSync(path.join(outDir, 'status.json'), 'utf8'))).toEqual({
+        state: 'done',
+        done: 3,
+        total: 3,
+        message: '',
+      })
+
+      // Started again with everything done: nothing is transcribed again.
+      const before = statSync(path.join(outDir, 'piece-00000.json')).mtimeMs
+      const again = await runScript(['--batch-in', inDir, '--batch-out', outDir], { pythonPath: healthyPath })
+      expect(again.code, again.stderr).toBe(0)
+      expect(statSync(path.join(outDir, 'piece-00000.json')).mtimeMs).toBe(before)
+    })
+
+    it('batch mode refuses a piece name that reaches outside its folder', async () => {
+      const job = path.join(root, 'job-2')
+      const inDir = path.join(job, 'in')
+      const outDir = path.join(job, 'out')
+      mkdirSync(inDir, { recursive: true })
+      writeFileSync(path.join(inDir, 'job.json'), JSON.stringify({ version: 1, pieces: [{ file: '../secret.wav', ms: 1 }] }))
+      const { code } = await runScript(['--batch-in', inDir, '--batch-out', outDir], { pythonPath: healthyPath })
+      expect(code).toBe(2)
+      expect(JSON.parse(readFileSync(path.join(outDir, 'status.json'), 'utf8')).state).toBe('failed')
+      expect(existsSync(path.join(outDir, 'secret.json'))).toBe(false)
+    })
+
+    it('batch mode refuses pieces that would answer over the job files or each other', async () => {
+      for (const [i, pieces] of [
+        [{ file: 'status.wav', ms: 1 }],
+        [{ file: 'job.wav', ms: 1 }],
+        [
+          { file: 'piece-00000.wav', ms: 1 },
+          { file: 'piece-00000.mp3', ms: 1 },
+        ],
+      ].entries()) {
+        const inDir = path.join(root, `job-names-${i}`, 'in')
+        const outDir = path.join(root, `job-names-${i}`, 'out')
+        mkdirSync(inDir, { recursive: true })
+        writeFileSync(path.join(inDir, 'job.json'), JSON.stringify({ version: 1, pieces }))
+        const { code } = await runScript(['--batch-in', inDir, '--batch-out', outDir], { pythonPath: healthyPath })
+        expect(code).toBe(2)
+        expect(JSON.parse(readFileSync(path.join(outDir, 'status.json'), 'utf8')).state).toBe('failed')
+      }
+    })
+
+    // A lost Spot machine must leave the job open for the next machine to
+    // carry on, never mark it failed.
+    it('batch mode leaves a runtime failure open for another try and keeps what finished', async () => {
+      const inDir = path.join(root, 'job-3', 'in')
+      const outDir = path.join(root, 'job-3', 'out')
+      mkdirSync(inDir, { recursive: true })
+      for (const f of ['piece-00000.wav', 'piece-00001-lost-machine.wav']) writeFileSync(path.join(inDir, f), '')
+      writeFileSync(
+        path.join(inDir, 'job.json'),
+        JSON.stringify({
+          version: 1,
+          pieces: [
+            { file: 'piece-00000.wav', ms: 1 },
+            { file: 'piece-00001-lost-machine.wav', ms: 1 },
+          ],
+        }),
+      )
+      const { code } = await runScript(['--batch-in', inDir, '--batch-out', outDir], { pythonPath: healthyPath })
+      expect(code).toBe(75)
+      expect(JSON.parse(readFileSync(path.join(outDir, 'status.json'), 'utf8'))).toEqual({
+        state: 'running',
+        done: 1,
+        total: 2,
+        message: '',
+      })
+      expect(existsSync(path.join(outDir, 'piece-00000.json'))).toBe(true)
     })
   }
 )

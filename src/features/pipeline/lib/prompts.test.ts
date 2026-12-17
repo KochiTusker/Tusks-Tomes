@@ -6,6 +6,7 @@ import {
   phase3Chronicle,
   phase3ChronicleParts,
   phase4Extras,
+  phase4ExtrasLocal,
   phase6CondenseLocal,
   phase6CondenseParts,
 } from './prompts'
@@ -295,6 +296,32 @@ describe('phase4Extras — reassembleQuotes toggle', () => {
     const without = phase4Extras({ ...base, sourceKind: 'chronicle' })
     expect(withFlag).toBe(without)
     expect(withFlag).toContain('Every turn is VERBATIM and in source order')
+  })
+})
+
+describe('phase4Extras — category scope', () => {
+  const base = { groundedChunk: 'b', dmAnswers: ANSWERS, kbConcat: '', index: 0, total: 1 }
+
+  it('naming every category is byte-identical to naming none', () => {
+    const all = ['quotes', 'jests', 'gore'] as const
+    expect(phase4Extras({ ...base, categories: all })).toBe(phase4Extras(base))
+    expect(phase4ExtrasLocal({ ...base, categories: all })).toBe(phase4ExtrasLocal(base))
+    expect(phase4Extras(base)).not.toContain("THIS RUN'S SCOPE")
+  })
+
+  it('quotes only: asks for quotes and leaves jests and gore empty', () => {
+    for (const p of [phase4Extras({ ...base, categories: ['quotes'] }), phase4ExtrasLocal({ ...base, categories: ['quotes'] })]) {
+      expect(p).toContain('Fill ONLY "quotes" this time')
+      expect(p).toContain('return "jests" and "gore" as empty arrays')
+      // The scope sits right before the output format, which is unchanged.
+      expect(p.indexOf("THIS RUN'S SCOPE")).toBeLessThan(p.indexOf('# OUTPUT FORMAT'))
+    }
+  })
+
+  it('two categories: keeps the singular wording for the one left out', () => {
+    const p = phase4Extras({ ...base, categories: ['jests', 'gore'] })
+    expect(p).toContain('Fill ONLY "jests" and "gore" this time')
+    expect(p).toContain('return "quotes" as an empty array')
   })
 })
 

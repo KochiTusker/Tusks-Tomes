@@ -52,22 +52,25 @@ const calls: SpawnCall[] = []
 const handlers = new Map<string, (call: SpawnCall) => SpawnResult>()
 
 function makeChild(result: SpawnResult): EventEmitter & {
-  stdout: EventEmitter
-  stderr: EventEmitter
-  stdin: EventEmitter & { write: (chunk: unknown) => boolean; end: () => void }
+  stdout: EventEmitter & { destroy: () => void }
+  stderr: EventEmitter & { destroy: () => void }
+  stdin: EventEmitter & { write: (chunk: unknown) => boolean; end: () => void; destroy: () => void }
   pid: number
   unref: () => void
   kill: () => void
 } {
   const child = new EventEmitter() as ReturnType<typeof makeChild>
-  child.stdout = new EventEmitter()
-  child.stderr = new EventEmitter()
+  // Each stream can be destroyed, as a real one can: code that stops a child
+  // closes its pipes (the Claude Code sign-in does).
+  child.stdout = Object.assign(new EventEmitter(), { destroy: () => undefined })
+  child.stderr = Object.assign(new EventEmitter(), { destroy: () => undefined })
   // stdin is a real EventEmitter: production code attaches an 'error'
   // listener to catch the async EPIPE that happens when a CLI exits before
   // draining a large prompt. A bare object made that throw in every test.
   const stdin = new EventEmitter() as ReturnType<typeof makeChild>['stdin']
   stdin.write = () => true
   stdin.end = () => undefined
+  stdin.destroy = () => undefined
   child.stdin = stdin
   child.pid = 1234
   child.unref = () => undefined

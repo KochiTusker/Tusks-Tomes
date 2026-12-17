@@ -60,6 +60,7 @@ import { LocalLLMPanel } from '@/features/providers/components/LocalLLMPanel'
 import { ClaudeCodePanel } from '@/features/providers/components/ClaudeCodePanel'
 import {
   WhisperCppPanel,
+  CloudTranscriptionPanel,
   WhisperSettings,
   SessionsList,
   AddonsManager,
@@ -500,7 +501,7 @@ export default function App() {
                     sit in Settings, which split one concern across two tabs. */}
                 <PageSection
                   {...LORE_SECTIONS[0]}
-                  status={obsidianActive ? 'Obsidian vault' : 'Tusks-Lore folder'}
+                  status={obsidianActive ? 'Obsidian vault' : 'Lore folder'}
                   itemCount={5}
                 >
                   <LoreSourceCard />
@@ -642,9 +643,10 @@ export default function App() {
                 )}
 
                 {settingsMatches(SETTINGS_SECTIONS[3].id, SETTINGS_SECTIONS[3].title, SETTINGS_SECTIONS[3].blurb) && (
-                <PageSection {...SETTINGS_SECTIONS[3]} forceOpen={settingsQuery.trim() !== '' ? true : undefined} itemCount={audioLoaded ? 3 : 2} status={audioLoaded ? 'Installed' : 'Not installed'}>
+                <PageSection {...SETTINGS_SECTIONS[3]} forceOpen={settingsQuery.trim() !== '' ? true : undefined} itemCount={audioLoaded ? 4 : 2} status={audioLoaded ? 'Installed' : 'Not installed'}>
                   <AddonsManager />
                   {audioLoaded && <WhisperSettings />}
+                  {audioLoaded && <CloudTranscriptionPanel />}
                   <ConnectionRow name="whisper.cpp bridge (your own build)" experimental probe={probeWhisperCpp}>
                     <WhisperCppPanel />
                   </ConnectionRow>

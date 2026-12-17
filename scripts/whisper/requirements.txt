@@ -32,3 +32,10 @@
 faster-whisper~=1.2.1
 ctranslate2~=4.7.1
 torch>=2.2,<3
+#
+# PyAV is faster-whisper's audio decoder. faster-whisper 1.2.1 opens every
+# file with av.open(..., metadata_errors="ignore"), an argument PyAV 19
+# removed, so every file fails to decode under PyAV 19. faster-whisper itself
+# only asks for av>=11, which is why the cap lives here. Lift it once a
+# faster-whisper release stops passing that argument.
+av>=11,<19

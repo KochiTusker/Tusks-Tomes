@@ -28,6 +28,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { sbvForChronicle } from '@/features/transcription/lib/sessionsClient'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -697,7 +698,7 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
                         </Label>
                         <Input
                           id={`live-character-${participant.discordUserId}`}
-                          placeholder="e.g. Ottilie"
+                          placeholder="e.g. Olamide"
                           value={draft?.characterName ?? ''}
                           onChange={(e) =>
                             patchDraft(participant.discordUserId, {
@@ -765,7 +766,15 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
               size="lg"
               className="bg-green-600 text-white hover:bg-green-500 focus-visible:ring-green-600"
               disabled={!sbv}
-              onClick={() => sbv && onSendToRefinement?.(sbv)}
+              onClick={() => {
+                if (!sbv) return
+                // The tagged copy (loudness hints for the extras step); the
+                // live SBV is the fallback, so measuring can never block it.
+                sbvForChronicle(sessionId).then(
+                  (tagged) => onSendToRefinement?.(tagged),
+                  () => onSendToRefinement?.(sbv),
+                )
+              }}
             >
               <SendToBack className="mr-2 h-5 w-5" />
               Use this transcript for refinement

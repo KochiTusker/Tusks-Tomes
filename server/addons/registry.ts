@@ -9,6 +9,7 @@ import {
   whisperRouter,
   uploadRouter,
   transcribeRouter,
+  transcriptionEngineRouter,
 } from '../features/transcription/index.js'
 import { promises as fs } from 'node:fs'
 
@@ -82,6 +83,7 @@ export const ADDON_REGISTRY: AddonDefinition[] = [
       app.use('/api/sessions', transcribeRouter())
       app.use('/api/sessions', uploadRouter())
       app.use('/api/whisper', whisperRouter())
+      app.use('/api/transcription-engine', transcriptionEngineRouter())
     },
   },
 ]

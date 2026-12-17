@@ -18,9 +18,9 @@
 //      notes are the ones everything else points at, whatever they're
 //      called. No Obsidian link graph required.
 //
-// An optional RetrievalProfile (produced by the Claude Code mapping pass,
-// user-editable in the GUI) refines this with folder roles. It is strictly
-// ADVISORY: see the invariant below.
+// An optional RetrievalProfile (the folder roles the vault map pass writes to
+// the lore folder's layout file) refines this. It is strictly ADVISORY: see
+// the invariant below.
 //
 // ─── SAFETY INVARIANT ─────────────────────────────────────────────────
 // Any note whose title or alias literally appears in the text is ALWAYS
@@ -31,6 +31,7 @@
 // ──────────────────────────────────────────────────────────────────────
 
 import type { AliasIndex } from './aliasIndexClient'
+import { roleForNote, type FolderRole } from '@shared/contracts/vaultLayout'
 
 /**
  * The most lore retrieval hands a phase, in characters. Phase 3 also treats it
@@ -40,19 +41,11 @@ import type { AliasIndex } from './aliasIndexClient'
 export const DEFAULT_RETRIEVAL_MAX_CHARS = 250_000
 import type { KBDocument } from '@/features/pipeline'
 
-/** Role a folder plays, as classified by the optional mapping pass. */
-export type FolderRole =
-  /** In-world canon: NPCs, locations, factions, deities, plot threads. */
-  | 'canon'
-  /** Per-session write-ups. Only the most recent is kept for continuity. */
-  | 'session-log'
-  /** Craft advice, inspiration, third-party material. Not in-world. */
-  | 'reference'
-  /** Superseded or retired. Never included unless literally referenced. */
-  | 'exclude'
-
+/** Folder roles and core notes. Filled from the lore folder's vault layout
+ *  file (shared/contracts/vaultLayout.ts), which the vault map pass writes. */
 export type RetrievalProfile = {
-  /** Top-level folder (or path prefix) → role. Advisory only. */
+  /** Vault-relative folder → role; the longest folder that covers a note
+   *  gives it its role. Advisory only. */
   roles?: Record<string, FolderRole>
   /** Note paths always included regardless of matching (campaign frame). */
   coreNotes?: string[]
@@ -102,14 +95,6 @@ export type RetrievalResult = {
  *  `Aveline`. Works for any separator and any depth. */
 export function noteTitle(pathOrName: string): string {
   return pathOrName.split(/[\\/]/).pop()!.replace(/\.md$/i, '').trim()
-}
-
-/** Top-level folder of a note path, or '' when the note sits at the root.
- *  Only ever used to look up an advisory role — never to include/exclude
- *  on its own. */
-function topFolder(relPath: string): string {
-  const parts = relPath.split(/[\\/]/)
-  return parts.length > 1 ? parts[0] : ''
 }
 
 /** Terms are matched on word boundaries so `Merr` does not fire inside
@@ -221,8 +206,7 @@ export function retrieveForText(
   }
 
   // --- 2. Roles (advisory) ------------------------------------------------
-  const roleOf = (d: KBDocument): FolderRole | undefined =>
-    profile?.roles?.[topFolder(pathOf(d))]
+  const roleOf = (d: KBDocument): FolderRole | undefined => roleForNote(profile?.roles, pathOf(d))
 
   const sessionDocs = docs.filter((d) => roleOf(d) === 'session-log')
   const keepSessionId = latestSessionNote(sessionDocs)

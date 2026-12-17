@@ -112,6 +112,7 @@ export function useFollowUpPhases({
         safetyMultiplier: () => safetyMultiplierRef.current,
         thinkingOn: runSettings.perPhaseThinking.phase4,
         reassembleQuotes: runSettings.reassembleQuotes,
+        funnyMoments: state.funnyMoments,
       })
       actions.completePhase4(extras)
       actions.markRunComplete()
@@ -132,6 +133,7 @@ export function useFollowUpPhases({
     generatingExtras,
     handlePipelineError,
     state.dmAnswers,
+    state.funnyMoments,
     state.groundedTranscript,
   ])
   return { condensing, runCondense, generatingExtras, runExtrasOnly }

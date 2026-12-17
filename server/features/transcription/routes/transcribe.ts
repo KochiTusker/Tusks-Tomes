@@ -5,11 +5,12 @@
 import express, { type Router } from 'express'
 import { processSession, readSessionProgress } from '../services/whisper/sessionPipeline.js'
 import { rejectInvalidId } from '../../../platform/validators.js'
+import { cloudRunsFromThisComputerOnly } from './transcriptionEngine.js'
 
 export function transcribeRouter(): Router {
   const router = express.Router()
 
-  router.post('/:id/transcribe', async (req, res) => {
+  router.post('/:id/transcribe', cloudRunsFromThisComputerOnly(), async (req, res) => {
     if (rejectInvalidId(req.params.id, res)) return
     try {
       const progress = await processSession(req.params.id)

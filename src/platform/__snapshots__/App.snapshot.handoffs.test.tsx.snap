@@ -151,11 +151,11 @@ Condense
 gemini-2.5-pro
 Gemini
 That looks too short for a session. A real transcript runs to tens of thousands of characters; this one is 127. The run will still cost about $0.0077, because your lore is sent regardless of how little transcript there is.
-Estimated for this transcript and routing — actual cost varies ~10–20%.
+Estimated for this transcript and routing. Claude Code and Codex stages are included in your subscription. After a few runs the estimate adjusts to what yours really cost.
 [button "Begin the Chronicle~$0.0077"]
   [summary "Compare plan costs— what this transcript would cost on each Gemini plan." closed] Compare plan costs— what this transcript would cost on each Gemini plan.
   Cost estimator — pick a Gemini routing preset
-  Estimates for this transcript (0 KB) + lore (0 KB). Heuristic — actual cost may differ by ~10-20% depending on prompt-cache hit rate.
+  Estimates for this transcript (0 KB) + lore (0 KB). A heuristic for comparing plans; once a run starts, what it really spends is shown from the providers' own figures.
   Cheapest
   Smart Budget — Free Flash grounding, Paid Pro chronicle, Flash-Lite extras + condense.
   Lowest cost. May censor profanity (Flash safety-tuning), short condensed output, noisy/abundant quotes.
@@ -239,11 +239,11 @@ Condense
 gemini-2.5-pro
 Gemini
 That looks too short for a session. A real transcript runs to tens of thousands of characters; this one is 57. The run will still cost about $0.0063, because your lore is sent regardless of how little transcript there is.
-Estimated for this transcript and routing — actual cost varies ~10–20%.
+Estimated for this transcript and routing. Claude Code and Codex stages are included in your subscription. After a few runs the estimate adjusts to what yours really cost.
 [button "Begin the Chronicle~$0.0063"]
   [summary "Compare plan costs— what this transcript would cost on each Gemini plan." closed] Compare plan costs— what this transcript would cost on each Gemini plan.
   Cost estimator — pick a Gemini routing preset
-  Estimates for this transcript (0 KB) + lore (0 KB). Heuristic — actual cost may differ by ~10-20% depending on prompt-cache hit rate.
+  Estimates for this transcript (0 KB) + lore (0 KB). A heuristic for comparing plans; once a run starts, what it really spends is shown from the providers' own figures.
   Cheapest
   Smart Budget — Free Flash grounding, Paid Pro chronicle, Flash-Lite extras + condense.
   Lowest cost. May censor profanity (Flash safety-tuning), short condensed output, noisy/abundant quotes.
@@ -361,11 +361,11 @@ Condense
 gemini-2.5-pro
 Gemini
 That looks too short for a session. A real transcript runs to tens of thousands of characters; this one is 57. The run will still cost about $0.0063, because your lore is sent regardless of how little transcript there is.
-Estimated for this transcript and routing — actual cost varies ~10–20%.
+Estimated for this transcript and routing. Claude Code and Codex stages are included in your subscription. After a few runs the estimate adjusts to what yours really cost.
 [button "Begin the Chronicle~$0.0063"]
   [summary "Compare plan costs— what this transcript would cost on each Gemini plan." closed] Compare plan costs— what this transcript would cost on each Gemini plan.
   Cost estimator — pick a Gemini routing preset
-  Estimates for this transcript (0 KB) + lore (0 KB). Heuristic — actual cost may differ by ~10-20% depending on prompt-cache hit rate.
+  Estimates for this transcript (0 KB) + lore (0 KB). A heuristic for comparing plans; once a run starts, what it really spends is shown from the providers' own figures.
   Cheapest
   Smart Budget — Free Flash grounding, Paid Pro chronicle, Flash-Lite extras + condense.
   Lowest cost. May censor profanity (Flash safety-tuning), short condensed output, noisy/abundant quotes.
@@ -476,11 +476,11 @@ Condense
 gemini-2.5-pro
 Gemini
 That looks too short for a session. A real transcript runs to tens of thousands of characters; this one is 127. The run will still cost about $0.0077, because your lore is sent regardless of how little transcript there is.
-Estimated for this transcript and routing — actual cost varies ~10–20%.
+Estimated for this transcript and routing. Claude Code and Codex stages are included in your subscription. After a few runs the estimate adjusts to what yours really cost.
 [button "Begin the Chronicle~$0.0077"]
   [summary "Compare plan costs— what this transcript would cost on each Gemini plan." closed] Compare plan costs— what this transcript would cost on each Gemini plan.
   Cost estimator — pick a Gemini routing preset
-  Estimates for this transcript (0 KB) + lore (0 KB). Heuristic — actual cost may differ by ~10-20% depending on prompt-cache hit rate.
+  Estimates for this transcript (0 KB) + lore (0 KB). A heuristic for comparing plans; once a run starts, what it really spends is shown from the providers' own figures.
   Cheapest
   Smart Budget — Free Flash grounding, Paid Pro chronicle, Flash-Lite extras + condense.
   Lowest cost. May censor profanity (Flash safety-tuning), short condensed output, noisy/abundant quotes.
@@ -705,13 +705,20 @@ exports[`sbts:open-doc > dispatched while Help is already showing loads that doc
 exports[`sbts:open-doc > the "Read docs" button on the audio add-on row opens its page > Help panel 1`] = `
 "Help & Documentation
 Browse the same docs that live in the GitHub repo, without leaving the app. Each section is collapsible — click to open. Add-on pages link straight here from their settings rows.
-[searchbox "Search documentation" value="" placeholder="Search docs by title, path, or topic…" type=search]
+[button "All docs"] docs/modules/audio-transcription.md
 Getting started
-[button "Quick start docs/getting-started/quick-start.md Documentation."]
+[button "Quick start"]
 Troubleshooting
-[button "Diagnostic bundles docs/troubleshooting/diagnostic-bundles.md Diagnostic bundles for a failing run."]
+[button "Diagnostic bundles"]
 More
-[button "Audio transcription docs/modules/audio-transcription.md Documentation."] [button "Tusk’s Tomes README.md Documentation."]
+[button "Audio transcription"]
+[button "Tusk’s Tomes"]
+Audio transcription
+How to install the audio module.
+  [summary "Requirements" open]
+  Requirements
+  A GPU helps.
+Source: docs/modules/audio-transcription.md
   [summary "About Tusk's Tomes" closed] About Tusk's Tomes
   [img "Tusk's Tomes coat of arms"]
   About Tusk's Tomes
@@ -731,7 +738,10 @@ More
   Tusk's Tomes is MIT-licensed and free to use forever. Donations are entirely optional."
 `;
 
-exports[`sbts:open-doc > the "Read docs" button on the audio add-on row opens its page > requests 1`] = `"GET /api/docs"`;
+exports[`sbts:open-doc > the "Read docs" button on the audio add-on row opens its page > requests 1`] = `
+"GET /api/docs
+GET /api/docs/docs-modules-audio-transcription"
+`;
 
 exports[`sbts:open-doc > the "Read docs" button on the audio add-on row opens its page > tab strip 1`] = `"[tab "Chronicle" selected=false] [tab "Tome of Lore" selected=false] [tab "Settings" selected=false] [tab "Help" selected=true]"`;
 

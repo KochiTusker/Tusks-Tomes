@@ -148,8 +148,8 @@ export function CostEstimatorCard(props: {
       </h3>
       <p className="mt-1 text-xs text-muted-foreground">
         Estimates for this transcript ({Math.round(props.transcriptChars / 1000)} KB) +
-        lore ({Math.round(props.kbChars / 1000)} KB). Heuristic — actual cost may differ
-        by ~10-20% depending on prompt-cache hit rate.
+        lore ({Math.round(props.kbChars / 1000)} KB). A heuristic for comparing plans; once a
+        run starts, what it really spends is shown from the providers' own figures.
       </p>
       <div className="mt-3 space-y-2">
         {estimates?.map(({ preset, cost }) => {

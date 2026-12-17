@@ -202,11 +202,11 @@ export function KnowledgeBaseManager() {
               `Added "${f.name}" (${sizeMB} MB) — large lore files are sent as context with every ` +
                 'Phase 1 / 3 / 6 call. Each ~100 KB of KB adds roughly 25k input tokens per chunk. ' +
                 'Consider splitting into smaller per-topic files OR moving rarely-needed content out of ' +
-                'Tusks-Lore to keep per-session cost predictable.',
+                'the lore folder to keep per-session cost predictable.',
               { duration: 12_000 },
             )
           } else {
-            toast.success(`Added "${f.name}" to Tusks-Lore`)
+            toast.success(`Added "${f.name}" to the lore folder`)
           }
         } catch (err) {
           toast.error(`Failed: ${f.name} — ${(err as Error).message}`)
@@ -297,7 +297,7 @@ export function KnowledgeBaseManager() {
       } else if (errored.length === converted.length + skipped.length + errored.length && errored.length > 0) {
         toast.error(`All conversions failed (${errored.length}). See diagnostics for details.`)
       } else {
-        toast.info('No .docx files found under Tusks-Lore (outside Sessions/).')
+        toast.info('No .docx files found in the lore folder (outside Sessions/).')
       }
       if (errored.length > 0) {
         console.warn('[bulk convert] failures:', errored)
@@ -347,7 +347,7 @@ export function KnowledgeBaseManager() {
     }
     try {
       await deleteDoc(doc.relPath)
-      toast.success(`Removed "${doc.name}" from Tusks-Lore`)
+      toast.success(`Removed "${doc.name}" from the lore folder`)
       await lore.refresh()
     } catch (err) {
       toast.error((err as Error).message)
@@ -367,7 +367,7 @@ export function KnowledgeBaseManager() {
     }
     if (okCount === legacyDocs.length) {
       setLegacyDocs([])
-      toast.success(`Migrated ${okCount} doc${okCount === 1 ? '' : 's'} to Tusks-Lore.`)
+      toast.success(`Migrated ${okCount} doc${okCount === 1 ? '' : 's'} to the lore folder.`)
     } else {
       toast.warning(`Migrated ${okCount}/${legacyDocs.length}. The rest are still in browser storage.`)
     }
@@ -383,10 +383,10 @@ export function KnowledgeBaseManager() {
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <CardTitle>Knowledge Base — Tusks-Lore folder</CardTitle>
+            <CardTitle>Knowledge Base — lore folder</CardTitle>
             <CardDescription>
               {loreMissing ? (
-                <>Tusks-Lore folder not detected. Create it from Settings, then refresh.</>
+                <>No lore folder chosen yet. Choose one in the Tusk's Lore card above, then refresh.</>
               ) : (
                 <>
                   {lore.documents.length} doc{lore.documents.length === 1 ? '' : 's'}
@@ -417,7 +417,7 @@ export function KnowledgeBaseManager() {
           <div className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-50 p-3 text-sm dark:bg-red-950/30">
             <AlertTriangle className="mt-0.5 h-4 w-4 text-red-600" />
             <div>
-              <strong>Couldn't load Tusks-Lore:</strong> {lore.error}
+              <strong>Couldn't load the lore folder:</strong> {lore.error}
             </div>
           </div>
         )}
@@ -439,7 +439,7 @@ export function KnowledgeBaseManager() {
             <div className="flex-1 space-y-2">
               <p>
                 <strong>{legacyDocs.length} doc{legacyDocs.length === 1 ? '' : 's'}</strong> are
-                still in browser storage from the old in-app KB. Migrate them to Tusks-Lore so
+                still in browser storage from the old in-app KB. Migrate them to the lore folder so
                 they survive across machines and feed grounding from the shared folder.
               </p>
               <Button
@@ -447,7 +447,7 @@ export function KnowledgeBaseManager() {
                 disabled={migrating || loreMissing}
                 onClick={runMigration}
               >
-                {migrating ? 'Migrating…' : 'Migrate to Tusks-Lore'}
+                {migrating ? 'Migrating…' : 'Migrate to the lore folder'}
               </Button>
             </div>
           </div>
@@ -466,7 +466,7 @@ export function KnowledgeBaseManager() {
         >
           <Upload className="h-6 w-6" />
           <p>Drag &amp; drop PDF / DOCX / TXT / MD files here</p>
-          <p className="text-xs">or drop them straight into Tusks-Lore in File Explorer, then Refresh.</p>
+          <p className="text-xs">or drop them straight into the lore folder in File Explorer, then Refresh.</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
@@ -481,7 +481,7 @@ export function KnowledgeBaseManager() {
               size="sm"
               disabled={converting}
               onClick={() => convertInputRef.current?.click()}
-              title="Convert a single .docx file to .md and download the result. Does not touch Tusks-Lore."
+              title="Convert a single .docx file to .md and download the result. Does not touch the lore folder."
             >
               <FileDown className="mr-1 h-4 w-4" />
               {converting ? 'Converting…' : 'Convert one .docx → .md'}
@@ -491,10 +491,10 @@ export function KnowledgeBaseManager() {
               size="sm"
               disabled={bulkConverting || loreMissing}
               onClick={handleBulkConvert}
-              title="Walk Tusks-Lore and convert every .docx (outside Sessions/) to a sibling .md so AI models read markdown directly. Skips any .docx that already has a .md. Originals stay on disk until you opt to remove them."
+              title="Walk the lore folder and convert every .docx (outside Sessions/) to a sibling .md so AI models read markdown directly. Skips any .docx that already has a .md. Originals stay on disk until you opt to remove them."
             >
               <FileDown className="mr-1 h-4 w-4" />
-              {bulkConverting ? 'Converting…' : 'Bulk convert .docx in Tusks-Lore'}
+              {bulkConverting ? 'Converting…' : 'Bulk convert .docx in the lore folder'}
             </Button>
           </div>
           <input
@@ -531,7 +531,7 @@ export function KnowledgeBaseManager() {
                     {pendingRemoval.length} .docx file
                     {pendingRemoval.length === 1 ? '' : 's'} now have a sibling .md.
                   </strong>{' '}
-                  Removing the originals keeps Tusks-Lore tidy and means the
+                  Removing the originals keeps the lore folder tidy and means the
                   grounding loop reads .md natively (faster, no per-run docx
                   re-parsing). Only the .docx files in this list will be
                   deleted — the .md files stay.
@@ -578,8 +578,8 @@ export function KnowledgeBaseManager() {
             {loreMissing
               ? 'No lore loaded.'
               : loading
-                ? 'Loading documents from Tusks-Lore…'
-                : 'No documents in Tusks-Lore yet.'}
+                ? 'Loading documents from the lore folder…'
+                : 'No documents in the lore folder yet.'}
           </p>
         ) : (
           <ul className="divide-y rounded-md border">

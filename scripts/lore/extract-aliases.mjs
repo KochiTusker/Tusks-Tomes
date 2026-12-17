@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Migration helper — scans the Tusks-Lore folder, proposes YAML frontmatter
+// Migration helper — scans the lore folder, proposes YAML frontmatter
 // for every *.md file that doesn't already have one, and (in --apply mode)
 // writes the frontmatter in place. Each modified file gets a .bak sibling
 // so the user can revert per-file via the Tome of Lore UI.
@@ -298,21 +298,14 @@ async function main() {
   const loreRootArg = args.find((a) => !a.startsWith('--')) ?? null
   const apply = args.includes('--apply')
 
-  let loreRoot
-  if (loreRootArg) {
-    loreRoot = path.resolve(loreRootArg)
-  } else {
-    // Default: the Tusks-Lore folder beside the repository.
-    const sibling = path.resolve(__dirname, '..', '..', '..', 'Tusks-Lore')
-    try {
-      await fs.access(sibling)
-      loreRoot = sibling
-    } catch {
-      console.error('No lore root provided and the sibling Tusks-Lore folder was not found.')
-      console.error('Usage: node scripts/lore/extract-aliases.mjs <loreRoot> [--apply]')
-      process.exit(2)
-    }
+  // The lore folder has no fixed name or place (the user picks it), so it
+  // is always named here.
+  if (!loreRootArg) {
+    console.error('Usage: node scripts/lore/extract-aliases.mjs <loreRoot> [--apply]')
+    console.error('<loreRoot> is your lore folder, the one chosen in Tome of Lore.')
+    process.exit(2)
   }
+  const loreRoot = path.resolve(loreRootArg)
 
   const files = await walk(loreRoot, loreRoot)
   const report = { migratedAt: new Date().toISOString(), loreRoot, apply, files: [] }

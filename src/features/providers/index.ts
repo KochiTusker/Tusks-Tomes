@@ -50,6 +50,16 @@ export {
 export type { OpenRouterModelInfo } from './lib/openrouterModelsClient'
 export { GEMINI_PRICING, estimateRunCost, formatDollars, liveRateFor } from './lib/pricing'
 export type { PhaseRouting, RunCostEstimate } from './lib/pricing'
+export {
+  estimateCalibration,
+  finishRunSpend,
+  getRunSpend,
+  meteredDollars,
+  setSpendRates,
+  startRunSpend,
+  subscribeRunSpend,
+} from './lib/spendMeter'
+export type { SpendBasis, SpendLine } from './lib/spendMeter'
 export { getProfiles } from './lib/profiles'
 export type { CloudProvider, ProfilesDocument, ProviderProfile } from './lib/profiles'
 export { computePacingDelay } from './lib/providerPacing'

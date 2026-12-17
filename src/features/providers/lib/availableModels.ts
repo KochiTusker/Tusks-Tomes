@@ -30,6 +30,7 @@ import {
   classifyGeminiTier,
   GEMINI_TIER_LABELS,
   GEMINI_TIER_ORDER,
+  isSpecialtyGeminiModel,
   type GeminiModelTier,
 } from '@shared/models/geminiTier'
 import { STATIC_PROVIDER_MODELS } from '@/features/providers/lib/cloudKeys'
@@ -66,16 +67,23 @@ export function availableModelsFor(
   // the load-bearing path: if the user probed and a model came back
   // inaccessible, we DON'T want it in the dropdown.
   const isGemini = option.provider === 'gemini'
-  const withTier = (id: string, tier?: GeminiModelTier): GeminiModelTier | undefined =>
-    isGemini ? (tier ?? classifyGeminiTier(id)) : undefined
+  // Classified from the id, not read from the cache: the classifier is shared
+  // with the probe, and a cache written by an older build carries the tiers
+  // of that build (Carbon and Argon were 'pro' before Pro+ existed).
+  const withTier = (id: string): GeminiModelTier | undefined =>
+    isGemini ? classifyGeminiTier(id) : undefined
+  // Image, speech and music models cannot write a chronicle. The probe skips
+  // them now, but a cache written before it did, and the advertised list,
+  // still hold them; this keeps them out of every Gemini dropdown either way.
+  const offerable = (id: string): boolean => !isGemini || !isSpecialtyGeminiModel(id)
 
   if (slot?.probed && slot.probed.length > 0) {
     const accessible = slot.probed
-      .filter((p) => p.accessible)
+      .filter((p) => p.accessible && offerable(p.id))
       .map<AvailableModel>((p) => ({
         id: p.id,
         verified: true,
-        tier: withTier(p.id, p.tier),
+        tier: withTier(p.id),
         reason: p.reason,
         latencyMs: p.latencyMs,
       }))
@@ -86,7 +94,7 @@ export function availableModelsFor(
   // we haven't actively verified them. UI flags as unverified.
   if (slot?.advertised && slot.advertised.length > 0) {
     return dedupedSort(
-      slot.advertised.map<AvailableModel>((id) => ({
+      slot.advertised.filter(offerable).map<AvailableModel>((id) => ({
         id,
         verified: false,
         tier: withTier(id),

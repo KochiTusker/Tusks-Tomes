@@ -55,14 +55,14 @@ export async function probeClaudeCode(): Promise<ConnectionProbeResult> {
     return {
       state: 'absent',
       detail: 'The claude CLI was not found on this machine.',
-      remedy: 'Install Claude Code, run `claude login`, then check again.',
+      remedy: 'Install Claude Code, then open this row and press Sign in. The Docker version installs it when you press Sign in.',
     }
   }
   if (!s.authenticated) {
     return {
       state: 'attention',
       detail: `CLI ${s.version ?? 'installed'} — no signed-in session found.`,
-      remedy: 'Run `claude login` in a terminal, then check again.',
+      remedy: 'Open this row and press Sign in to Claude Code.',
     }
   }
   return { state: 'connected', detail: `CLI ${s.version ?? 'installed'}, signed in.` }

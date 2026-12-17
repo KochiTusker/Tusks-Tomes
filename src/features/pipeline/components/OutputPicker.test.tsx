@@ -98,11 +98,26 @@ describe('OutputPicker — Run gating + onConfirm payload', () => {
     fireEvent.click(screen.getByLabelText(/generate extras/i))
     fireEvent.click(screen.getByRole('button', { name: /Run with selection/i }))
     expect(onConfirm).toHaveBeenCalledTimes(1)
-    expect(onConfirm).toHaveBeenCalledWith({ chronicle: true, extras: true, condensed: false, condensePercentage: 20 })
+    expect(onConfirm).toHaveBeenCalledWith({ chronicle: true, extras: true, condensed: false, condensePercentage: 20 }, '')
     // Note: the `condensePercentage: 20` matches the initial prop. It's
     // included in the payload even when condensed=false so the user's
     // preference persists across runs; runPhase6 only consults it when
     // condensed=true.
+  })
+
+  it('passes the funny-moment notes typed beside Extras, and hides the box without Extras', () => {
+    const onConfirm = vi.fn()
+    render(
+      <OutputPicker
+        initial={{ chronicle: true, extras: true, condensed: false, condensePercentage: 20 }}
+        onConfirm={onConfirm}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText(/Moments you found funny/i), { target: { value: 'the goose bribe' } })
+    fireEvent.click(screen.getByRole('button', { name: /Run with selection/i }))
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ extras: true }), 'the goose bribe')
+    fireEvent.click(screen.getByLabelText(/Generate extras/i))
+    expect(screen.queryByLabelText(/Moments you found funny/i)).toBeNull()
   })
 
   it('Run is enabled when only Extras is checked (no chronicle path)', () => {

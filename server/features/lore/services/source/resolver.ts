@@ -16,6 +16,9 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { configDir, readJson } from '../../../../platform/appData.js'
+import type { VaultLayout } from '../../../../../shared/contracts/vaultLayout.js'
+import { vaultExcludeDirs } from '../obsidian/vaultAdapter.js'
+import { readVaultLayoutFor } from '../obsidian/vaultMapStore.js'
 
 export const OBSIDIAN_CONFIG_FILENAME = 'obsidian-vault.json'
 
@@ -61,7 +64,16 @@ export async function readObsidianConfig(): Promise<ObsidianVaultConfig> {
   }
 }
 
-export type ActiveObsidianSource = { vaultPath: string; modeB: boolean; useClaudeMdContext: boolean }
+export type ActiveObsidianSource = {
+  vaultPath: string
+  modeB: boolean
+  useClaudeMdContext: boolean
+  /** The lore folder's vault layout file, or null when it has none or it was
+   *  written for another vault (see readVaultLayoutFor). */
+  layout: VaultLayout | null
+  /** The folders the note walk skips for this source (see vaultExcludeDirs). */
+  excludeDirs: readonly string[]
+}
 
 /** Returns the active Obsidian source when config is enabled and the vault
  *  path is a readable directory; otherwise null (→ caller falls back to
@@ -76,5 +88,12 @@ export async function resolveObsidianSource(): Promise<ActiveObsidianSource | nu
   } catch {
     return null
   }
-  return { vaultPath: cfg.vaultPath, modeB: cfg.modeB, useClaudeMdContext: cfg.useClaudeMdContext }
+  const layout = await readVaultLayoutFor(cfg.vaultPath)
+  return {
+    vaultPath: cfg.vaultPath,
+    modeB: cfg.modeB,
+    useClaudeMdContext: cfg.useClaudeMdContext,
+    layout,
+    excludeDirs: vaultExcludeDirs(layout),
+  }
 }

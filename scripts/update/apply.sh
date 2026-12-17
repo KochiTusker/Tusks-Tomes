@@ -66,10 +66,12 @@ if [ "$CURRENT_BRANCH" != "main" ]; then
   fail "Currently on branch '${CURRENT_BRANCH}', not 'main'. The updater only updates the main branch — switch with: git checkout main"
 fi
 
-# Step 3 — working tree clean?
-if [ -n "$(git status --porcelain)" ]; then
+# Step 3 — tracked files clean? Untracked files can't be lost: the pull
+# refuses to overwrite one, so a stray file the update never touches
+# doesn't block it.
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "${YELLOW}[update] Working tree has uncommitted changes:${RESET}" >&2
-  git status --short >&2
+  git status --short --untracked-files=no >&2
   fail "Refusing to update — commit or stash these changes first so they're not lost."
 fi
 
@@ -129,19 +131,19 @@ if git diff --name-only "${PRE_HEAD}..${POST_HEAD}" | grep -qE '^package(-lock)?
   echo "${YELLOW}[update] DEPENDENCY_CHANGES_DETECTED${RESET}" >&2
   echo "${YELLOW}[update] package.json or package-lock.json changed in this update.${RESET}" >&2
   echo "${YELLOW}[update] The in-app updater does NOT run npm install for you when deps${RESET}" >&2
-  echo "${YELLOW}[update] change — the dev server holds file handles in node_modules and${RESET}" >&2
+  echo "${YELLOW}[update] change — the running app holds file handles in node_modules and${RESET}" >&2
   echo "${YELLOW}[update] the install would collide. After this update completes, do:${RESET}" >&2
   echo "${YELLOW}[update]${RESET}" >&2
-  echo "${YELLOW}[update]   1. Stop the dev server (Ctrl+C in the npm run dev window).${RESET}" >&2
+  echo "${YELLOW}[update]   1. Stop Tusk's Tomes (Ctrl+C in its window).${RESET}" >&2
   echo "${YELLOW}[update]   2. In that same window run: npm install --no-audit --no-fund${RESET}" >&2
-  echo "${YELLOW}[update]   3. Restart the dev server (bash start.sh or npm run dev).${RESET}" >&2
+  echo "${YELLOW}[update]   3. Start it again (bash start.sh).${RESET}" >&2
   echo "${YELLOW}[update]${RESET}" >&2
   print_node_advice "Install it between steps 1 and 2, then run steps 2 and 3 in a new terminal window."
 else
   info "No dependency changes — npm install not required."
-  print_node_advice "Install it, then restart the dev server from a new terminal window."
+  print_node_advice "Install it, then start Tusk's Tomes again from a new terminal window."
 fi
 
 UPDATED_COUNT="$(git log --oneline "${PRE_HEAD}..${POST_HEAD}" | wc -l | tr -d ' ')"
 info "${GREEN}Update complete${RESET} — pulled ${UPDATED_COUNT} new commit(s). HEAD is now ${POST_HEAD:0:7}."
-info "${YELLOW}Restart the dev server (Ctrl+C in the npm run dev window, then re-run) to load the new server code.${RESET}"
+info "${YELLOW}Restart Tusk's Tomes (Ctrl+C in its window, then start it again) to load the new version; the first start rebuilds the app.${RESET}"

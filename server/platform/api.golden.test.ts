@@ -70,6 +70,9 @@ beforeAll(async () => {
   // A recognisable Vault install so /api/vault/* resolves through
   // TUSKS_VAULT_DIR and never falls back to scanning real sibling folders.
   await fs.mkdir(path.join(sandbox.paths.vault, 'Lore'), { recursive: true })
+  // The lore folder TUSKS_LORE_DIR names appears only at scenario 09, as a
+  // Docker mount would, so the scenarios before it run with no lore folder.
+  await fs.rmdir(sandbox.paths.lore)
   await fs.writeFile(path.join(sandbox.paths.vault, 'package.json'), JSON.stringify({ name: 'tusks-vault' }), 'utf8')
 
   vi.stubGlobal('fetch', async () => {
@@ -621,10 +624,11 @@ describe('HTTP golden — ordered scenarios', () => {
   // -------------------------------------------------------------------------
   it('09 lore folder and documents', async () => {
     const rows: Row[] = []
-    // TUSKS_LORE_DIR points inside the temp tree; create it first so detection
-    // never falls through to scanning real sibling folders.
-    await rec(rows, 'POST', '/api/lore/create', { json: {} })
-    await rec(rows, 'POST', '/api/lore/create', { json: {}, label: 'idempotent' })
+    // TUSKS_LORE_DIR names a folder inside the temp tree, so detection never
+    // looks beside the real checkout. While it is missing there is no lore
+    // folder; once it exists Tomes sets it up the first time it resolves it.
+    await rec(rows, 'GET', '/api/lore/status', { label: 'named folder missing' })
+    await fs.mkdir(sandbox.paths.lore)
     await rec(rows, 'GET', '/api/lore/status')
     await rec(rows, 'GET', '/api/lore/documents')
     await rec(rows, 'GET', '/api/lore/index')
@@ -657,6 +661,20 @@ describe('HTTP golden — ordered scenarios', () => {
     await rec(rows, 'POST', '/api/lore/save-chronicle', { json: {} })
     await rec(rows, 'POST', '/api/lore/convert-docx', { json: {} })
     await rec(rows, 'POST', '/api/lore/remove-docx', { json: {} })
+
+    // Choosing where the lore folder lives. TUSKS_LORE_DIR stays set here, so
+    // the status keeps reporting the env folder even after a choice is saved.
+    const chosenParent = path.join(sandbox.root, 'chosen-parent')
+    await fs.mkdir(chosenParent, { recursive: true })
+    await rec(rows, 'POST', '/api/lore/location/preview', { json: {} })
+    await rec(rows, 'POST', '/api/lore/location/preview', { json: { path: 'relative/dir' } })
+    await rec(rows, 'POST', '/api/lore/location/preview', { json: { path: path.join(sandbox.root, 'missing') } })
+    await rec(rows, 'POST', '/api/lore/location/preview', { json: { path: chosenParent } })
+    await rec(rows, 'POST', '/api/lore/location/preview', { json: { path: sandbox.paths.lore }, label: 'an existing lore folder' })
+    await rec(rows, 'PUT', '/api/lore/location', { json: { path: 'relative/dir' } })
+    await rec(rows, 'PUT', '/api/lore/location', { json: { path: chosenParent }, label: 'creates Tusks-Lore inside' })
+    await rec(rows, 'PUT', '/api/lore/location', { json: { path: chosenParent }, label: 'then uses it' })
+    await rec(rows, 'DELETE', '/api/lore/location')
     expect(rows).toMatchSnapshot()
   })
 
@@ -801,6 +819,11 @@ describe('HTTP golden — ordered scenarios', () => {
     await rec(rows, 'GET', '/api/obsidian/readiness')
     await rec(rows, 'GET', '/api/obsidian/preview')
     await rec(rows, 'POST', '/api/obsidian/generate-claude-md', { json: {} })
+    // A vault read in the browser: each copy route refusing what it cannot take.
+    await rec(rows, 'POST', '/api/obsidian/copy/begin', { json: {} })
+    await rec(rows, 'POST', '/api/obsidian/copy/files', { json: { uploadId: 'no-such-upload', files: [] } })
+    await rec(rows, 'POST', '/api/obsidian/copy/finish', { json: { uploadId: 'no-such-upload' } })
+    await rec(rows, 'DELETE', '/api/obsidian/copy')
     await rec(rows, 'POST', '/api/obsidian/config', { json: { enabled: true, vaultPath: '' } })
     await rec(rows, 'POST', '/api/obsidian/config', { json: { enabled: true, vaultPath: 'relative/path' } })
     await rec(rows, 'POST', '/api/obsidian/config', { json: { enabled: true, vaultPath: path.join(sandbox.root, 'missing-vault') } })
@@ -953,6 +976,7 @@ describe('HTTP golden — routes deliberately not exercised', () => {
     'POST /api/lore/migration/apply': 'spawns node on scripts/lore/extract-aliases.mjs',
     'GET /api/lore/status | documents before the lore folder exists': 'detection falls back to scanning real sibling folders and probe-writes into them',
     'POST /api/obsidian/pick-folder': 'opens a native folder dialog',
+    'POST /api/lore/location/pick': 'opens a native folder dialog',
     'POST /api/obsidian/graphify-build': 'spawns the graphify CLI',
     'POST /api/sessions/:id/transcribe (valid id)': 'starts the Whisper worker; only the invalid-id guard is pinned',
     'POST /api/sessions/upload-multitrack (with files)': 'extracts audio with ffmpeg; only the no-files error is pinned',

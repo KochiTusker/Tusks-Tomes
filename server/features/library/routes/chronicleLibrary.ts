@@ -3,7 +3,10 @@
 // a chronicle survives page reloads, dev-server restarts, and browser-cache
 // clears (the localStorage refinement_state is wiped on a new server boot).
 //
-// One {id}.json file per chronicle under {dataDir}/chronicle-library. The
+// One {id}.json file per chronicle, under <lore>/.tomes/chronicle-library when a
+// Tusk's Lore folder exists and {dataDir}/chronicle-library otherwise (see
+// ../services/libraryLocation.ts). Each save also writes the cleaned transcript
+// as Markdown into <lore>/Transcripts/<campaign>/. The
 // store is deliberately dumb: it holds opaque chronicle/extras/condensed
 // payloads plus a little metadata for the library list. Separate from the
 // grounding Knowledge Base (chronicles are outputs, not canonical lore inputs)
@@ -13,7 +16,8 @@ import express, { type Router } from 'express'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { chronicleLibraryDir, ensureDir, writeJson } from '../../../platform/appData.js'
+import { ensureDir, writeJson } from '../../../platform/appData.js'
+import { exportTranscript, resolveLibraryDir } from '../services/libraryLocation.js'
 import { isValidChronicleId } from '../../../platform/validators.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
 
@@ -72,13 +76,13 @@ function countWords(s: string): number {
   return t ? t.split(/\s+/).length : 0
 }
 
-function fileFor(id: string): string {
-  return path.join(chronicleLibraryDir(), `${id}.json`)
+async function fileFor(id: string): Promise<string> {
+  return path.join(await resolveLibraryDir(), `${id}.json`)
 }
 
 async function readOne(id: string): Promise<SavedChronicle | null> {
   try {
-    const buf = await fs.readFile(fileFor(id), 'utf8')
+    const buf = await fs.readFile(await fileFor(id), 'utf8')
     return JSON.parse(buf) as SavedChronicle
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
@@ -106,7 +110,7 @@ export function chronicleLibraryRouter(): Router {
 
   // List — summaries only, newest first.
   router.get('/', asyncRoute('api/chronicles GET', async (_req, res) => {
-    const dir = chronicleLibraryDir()
+    const dir = await resolveLibraryDir()
     let names: string[]
     try {
       names = await fs.readdir(dir)
@@ -164,8 +168,9 @@ export function chronicleLibraryRouter(): Router {
       dmAnswers: body.dmAnswers ?? undefined,
     }
     try {
-      await ensureDir(chronicleLibraryDir())
-      await writeJson(fileFor(rec.id), rec)
+      await ensureDir(await resolveLibraryDir())
+      await writeJson(await fileFor(rec.id), rec)
+      await exportTranscript(rec)
       res.status(201).json(rec)
     } catch (err) {
       console.error('[api/chronicles POST] failed:', err)
@@ -193,7 +198,8 @@ export function chronicleLibraryRouter(): Router {
         dmQuestions: body.dmQuestions !== undefined ? body.dmQuestions : existing.dmQuestions,
         dmAnswers: body.dmAnswers !== undefined ? body.dmAnswers : existing.dmAnswers,
       }
-      await writeJson(fileFor(id), merged)
+      await writeJson(await fileFor(id), merged)
+      if (typeof body.groundedTranscript === 'string') await exportTranscript(merged)
       res.json(merged)
     } catch (err) {
       console.error('[api/chronicles PUT] failed:', err)
@@ -205,7 +211,7 @@ export function chronicleLibraryRouter(): Router {
     const id = req.params.id
     if (!isValidChronicleId(id)) return res.status(400).json({ error: 'invalid id' })
     try {
-      await fs.rm(fileFor(id), { force: true })
+      await fs.rm(await fileFor(id), { force: true })
       res.json({ ok: true })
     } catch (err) {
       console.error('[api/chronicles DELETE] failed:', err)

@@ -53,6 +53,10 @@ export type Usage = {
    *  makes it the only provider we can bill-match rather than estimate. Left
    *  undefined everywhere else; callers must fall back to estimateCost(). */
   costUsd?: number
+  /** Set by Gemini when the call went out on the free-tier key, which Google
+   *  does not bill. The spend meter counts such a call as free rather than
+   *  pricing its tokens. Absent means billed by the provider's usual rules. */
+  billing?: 'free-tier'
 }
 
 export type GenerateResponse = {

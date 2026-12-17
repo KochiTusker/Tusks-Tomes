@@ -65,13 +65,43 @@ It's a niche tool for a niche group of people, and I'm fine with that. If
 you're one of them, hello.
 
 **A fair warning before you get excited:** this is one person's project, tested
-on one Windows PC, and it expects you to be comfortable installing Node.js and
-running a `.bat` file. [What it installs](https://kochitusker.github.io/Tusks-Tomes/docs/security/what-it-installs/)
+on one Windows PC, and the install without Docker expects you to be comfortable installing Node.js
+and running a `.bat` file. [What it installs](https://kochitusker.github.io/Tusks-Tomes/docs/security/what-it-installs/)
 lays out exactly what it installs, what it changes, and what could go wrong.
 
-## Quick start
+## Recommended: install with Docker
 
-You need:
+Docker is now the recommended way to install Tomes. It packages the app and
+everything it needs as one image that runs the same on every computer, with an
+installer that checks your PC and says what is wrong, and one file to send when
+something breaks. It is proven on Windows; the macOS and Linux launchers are
+written but not yet proven on real machines. The install without Docker
+(below) stays available.
+
+You install:
+
+- **Docker Desktop** on Windows or macOS, or **Docker Engine with Compose** on Linux.
+- For transcription on a graphics card, an **NVIDIA card with a driver that
+  supports CUDA 12.4 or newer**; on Linux also the
+  [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) (Docker Desktop on Windows has
+  it built in). The launcher checks this and uses the processor if it is not
+  met. Macs always use the processor.
+
+You do **not** install these, because they come inside the image: Node.js,
+Python, the Whisper transcription engine, the CUDA libraries (cuDNN, cuBLAS) and
+ffmpeg. You do not need Git either. Claude Code and Codex are not in the image.
+If you use them, they download into your own Docker volume when you sign in.
+
+The image takes about 4.3 GB on disk, and the 3 GB Whisper model downloads the
+first time you transcribe. [`docker/README.md`](docker/README.md) is the full
+guide: launchers, signing in, where your files live, and the Support launcher,
+which writes one file to attach when you ask for help.
+[Installation](https://kochitusker.github.io/Tusks-Tomes/docs/getting-started/installation/)
+compares the two routes.
+
+## Quick start (without Docker)
+
+This is the install on your computer. You need:
 
 - **Node.js 22+** — [download from nodejs.org](https://nodejs.org/). Node 22 applies from version 2.7.0; earlier releases run on Node 20.
 - **Git** — [download from git-scm.com](https://git-scm.com/)
@@ -124,8 +154,8 @@ The detail is on the documentation site:
 - [Changelog](https://kochitusker.github.io/Tusks-Tomes/docs/about/changelog/) and [roadmap](https://kochitusker.github.io/Tusks-Tomes/docs/about/roadmap/).
 
 A companion project, [Tusk's Vault](https://github.com/KochiTusker/Tusks-Vault),
-is on the way. It will answer questions about your campaign in Discord, drawing on
-your chronicles and lore. [Tusk's Vault and Tomes](https://kochitusker.github.io/Tusks-Tomes/docs/extras/tusks-vault/)
+answers questions about your campaign in Discord, in Foundry VTT or from any MCP
+client, citing your chronicles and lore and refusing when they don't say. [Tusk's Vault and Tomes](https://kochitusker.github.io/Tusks-Tomes/docs/extras/tusks-vault/)
 explains how the two fit together.
 
 ## Feedback and support

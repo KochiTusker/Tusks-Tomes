@@ -75,6 +75,7 @@ vi.mock('../../corrections/lib/glossary', () => ({
 
 vi.mock('../../lore/lib/aliasIndexClient', () => ({
   getAliasIndex: vi.fn(async () => null),
+  getRetrievalProfile: vi.fn(async () => null),
 }))
 
 import {
@@ -97,7 +98,7 @@ import type { PhaseId, DMQuestion, ExtrasOutput } from '@/features/pipeline/lib/
 // (phase, chunkIndex) so we can assert per-call dispatch.
 
 const GROUNDED_PROSE_PER_CHUNK = (i: number) =>
-  `[Eamon (Aurelio)] In Waterdeep, Eamon rolls a perception check while Ingrid watches. ` +
+  `[Emeka (Baptiste)] In Waterdeep, Emeka rolls a perception check while Janus watches. ` +
   `The party glances at the Sun Blade. The Crimson Cathedral looms over the square. ` +
   // Pad past 100 chars so the no-silent-empty assertion clears with margin.
   `Chunk #${i} grounded — additional canonical narrative padding to keep response length stable.`
@@ -106,23 +107,23 @@ const PHASE2_QUESTIONS_PER_CHUNK = (i: number) =>
   JSON.stringify([
     {
       id: `q-${i}-1`,
-      question: `What did Eamon actually do at the Crimson Cathedral in chunk ${i}?`,
+      question: `What did Emeka actually do at the Crimson Cathedral in chunk ${i}?`,
       context: `The grounded transcript suggests a perception check, but the raw says lunge.`,
     },
   ])
 
 const CHRONICLE_PROSE_PER_CHUNK = (i: number) =>
-  `The chronicle of chunk ${i} unfolds: Eamon stepped through the gates of the Crimson ` +
-  `Cathedral, the Sun Blade humming faintly at his hip. Ingrid followed, axe gleaming. ` +
+  `The chronicle of chunk ${i} unfolds: Emeka stepped through the gates of the Crimson ` +
+  `Cathedral, the Sun Blade humming faintly at his hip. Janus followed, axe gleaming. ` +
   `The party paused at the inscription, weighing what to do next under Waterdeep's red sun.`
 
 const PHASE4_EXTRAS_PER_CHUNK = (i: number) =>
   JSON.stringify({
-    jests: [`Chunk ${i}: Eamon forgot to bring rope, again.`],
+    jests: [`Chunk ${i}: Emeka forgot to bring rope, again.`],
     gore: [`Chunk ${i}: a guard fell from the rampart, splattering on cobblestone.`],
     quotes: [
       {
-        speaker: 'Eamon',
+        speaker: 'Emeka',
         line: `That's the third time this week, chunk ${i}.`,
         kind: 'funny',
       },
@@ -133,13 +134,13 @@ const PHASE6_CONDENSE_PER_CHUNK = (i: number) =>
   JSON.stringify({
     narrative:
       `Chunk ${i}: the party entered the Crimson Cathedral under Waterdeep's red sun, ` +
-      `Eamon leading with the Sun Blade. Ingrid followed, axe drawn. They paused at the ` +
+      `Emeka leading with the Sun Blade. Janus followed, axe drawn. They paused at the ` +
       `inscription. Bones cracked under boots. A guard fell from the rampart. The party ` +
       `pressed on, weighing the riddle of the Withering Staff against the lure of gold. ` +
       `By the third bell they had decided — into the crypt, weapons ready, hope thin.`,
     bulletPoints: [
       `Chunk ${i} — bullet A: party entered Cathedral`,
-      `Chunk ${i} — bullet B: Eamon found the inscription`,
+      `Chunk ${i} — bullet B: Emeka found the inscription`,
     ],
   })
 
@@ -215,7 +216,7 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
     expect(TRANSCRIPT_24KB.length).toBeGreaterThan(20_000)
     expect(TRANSCRIPT_24KB.length).toBeLessThan(30_000)
     // Speaker brackets are present so the detach-pass has work to do.
-    expect(TRANSCRIPT_24KB).toMatch(/^\[Eamon \(Player\)\]/)
+    expect(TRANSCRIPT_24KB).toMatch(/^\[Emeka \(Player\)\]/)
   })
 
   describe('Phase 1 — ground', () => {
@@ -297,6 +298,34 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
   })
 
   describe('Phase 2 — audit', () => {
+    it('applies a clear-cut transcript fix and leaves a sweeping one alone', async () => {
+      const provider = new MockProvider({ name: 'gemini', nextDelayMs: 0 })
+      mockProviderRef.current = provider
+      const raw = '[PC-Alpha (Player)] We take the fairy across the river.\n[PC-Beta (Player)] Fine, I will row the ferry.'
+      const grounded = raw.replace('river', 'River-Delta')
+      provider.setHandler(() =>
+        mockResponse(
+          JSON.stringify([
+            { fix: { original: 'We take the fairy across', corrected: 'We take the ferry across', reason: 'they row it' } },
+            { fix: { original: 'Fine, I will row the ferry.', corrected: 'Absolutely not, I refuse to help.' } },
+          ]),
+        ),
+      )
+      const cap = captureEvents()
+      const audit = await runPhase2({
+        kb: [],
+        rawTranscript: raw,
+        groundedTranscript: grounded,
+        callbacks: { onEvent: cap.onEvent },
+        cloudProvider: 'gemini',
+        geminiTier: 'paid',
+      })
+      expect(audit.groundedTranscript).toBe(grounded.replace('the fairy across', 'the ferry across'))
+      expect(audit.fixes).toHaveLength(1)
+      expect(audit.questions).toEqual([])
+      expect(cap.events).toContainEqual({ type: 'audit_fixes', phase: 'phase2_audit', applied: 1, rejected: 1 })
+    })
+
     it('returns DMQuestion[] with at least one parsed entry', async () => {
       const provider = makeProvider('phase2_audit')
       const cap = captureEvents()
@@ -306,7 +335,7 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
       // make grounded materially different for at least one chunk.
       const grounded = TRANSCRIPT_24KB.replace(/perception check/g, 'insight check')
 
-      const questions: DMQuestion[] = await runPhase2({
+      const { questions }: { questions: DMQuestion[] } = await runPhase2({
         kb: [],
         rawTranscript: TRANSCRIPT_24KB,
         groundedTranscript: grounded,
@@ -467,6 +496,28 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
       })
       expect(events.filter((e) => e.type === 'phase_complete')).toHaveLength(1)
     })
+
+    it('asks for only the chosen categories and keeps the others empty', async () => {
+      const p = makeProvider('phase4_extras')
+
+      const extras: ExtrasOutput = await runPhase4({
+        kb: [],
+        groundedTranscript: TRANSCRIPT_24KB,
+        dmAnswers: {},
+        callbacks: { onEvent: () => {} },
+        cloudProvider: 'gemini',
+        geminiTier: 'paid',
+        categories: ['quotes'],
+      })
+
+      // The mock fills all three lists; the ones not asked for are dropped,
+      // so a Reforge keeping its old jests and gore cannot pick up strays.
+      expect(extras.quotes.length).toBeGreaterThanOrEqual(1)
+      expect(extras.jests).toEqual([])
+      expect(extras.gore).toEqual([])
+      expect(p.calls.length).toBeGreaterThan(0)
+      for (const c of p.calls) expect(c.req.userPrompt).toContain("# THIS RUN'S SCOPE")
+    })
   })
 
   describe('Phase 6 — condense', () => {
@@ -476,7 +527,7 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
       // Use the chronicle-shaped string from Phase 3's expected output as
       // the input here — it's all that matters; Phase 6 chunks on this.
       const chronicle = (
-        'Eamon walked into the Crimson Cathedral. Ingrid followed, axe in hand. ' +
+        'Emeka walked into the Crimson Cathedral. Janus followed, axe in hand. ' +
         'The party paused at the inscription. They debated, then descended into the crypt. '
       ).repeat(30) // ~6000 chars so we definitely have ≥1 chunk
 
@@ -603,7 +654,7 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
       // ─── Phase 2 ───
       installPhaseHandler(provider, 'phase2_audit')
       const groundedDifferent = TRANSCRIPT_24KB.replace(/perception/g, 'insight')
-      const questions = await runPhase2({
+      const { questions } = await runPhase2({
         kb: [],
         rawTranscript: TRANSCRIPT_24KB,
         groundedTranscript: groundedDifferent,

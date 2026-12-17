@@ -2,7 +2,7 @@
 """
 Whisper sidecar invoked by the Express server.
 
-Two modes:
+Three modes:
 
   1. One-shot (default — back-compat): reads `--audio` and prints the
      transcription as a single JSON document on stdout, then exits.
@@ -31,6 +31,16 @@ one JSON envelope per line on stdout:
 
 The Node side keys on `kind`, so new envelope kinds are additive: a
 consumer that only knows `ready` and `response` still works.
+
+  3. Batch (`--batch-in DIR --batch-out DIR`): the cloud GPU job. DIR/job.json
+     lists speech pieces already cut by Tomes ({"version":1, "model",
+     "computeType", "language", "pieces":[{"file","ms"}]}); each piece's
+     answer is written to OUT/<piece>.json in the worker's response shape,
+     timed from the start of the piece, and OUT/status.json carries
+     {"state","done","total","message"}. A piece whose answer is already
+     there is skipped, so a run restarted after a lost Spot machine carries
+     on where it stopped instead of starting over. No campaign-name prompt
+     is part of a batch: the job runs on someone else's machine.
 """
 
 from __future__ import annotations
@@ -392,6 +402,107 @@ def _serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _write_json_atomic(path: str, payload: Any) -> None:
+    """Write next to the target, then rename over it: a machine that is
+    taken away mid-write leaves the old file or none, never half of one."""
+    tmp = f"{path}.tmp-{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh)
+    os.replace(tmp, path)
+
+
+def _done_already(path: str) -> bool:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return isinstance(json.load(fh).get("segments"), list)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+# Batch exit codes: 0 all answered; 2 the job itself is wrong (status says
+# `failed`, trying again cannot help); EXIT_TRY_AGAIN a runtime failure
+# (status left as it was, the finished pieces are kept for the next try).
+EXIT_TRY_AGAIN = 75
+
+
+def _batch(args: argparse.Namespace) -> int:
+    in_dir, out_dir = args.batch_in, args.batch_out
+    try:
+        with open(os.path.join(in_dir, "job.json"), encoding="utf-8") as fh:
+            job = json.load(fh)
+        pieces = job["pieces"]
+        if job.get("version") != 1 or not isinstance(pieces, list):
+            raise ValueError("unsupported job.json")
+    except Exception as exc:  # noqa: BLE001
+        log(f"ERROR: could not read job.json: {exc}")
+        os.makedirs(out_dir, exist_ok=True)
+        _write_json_atomic(os.path.join(out_dir, "status.json"), {"state": "failed", "done": 0, "total": 0, "message": "bad job.json"})
+        return 2
+    os.makedirs(out_dir, exist_ok=True)
+    status_path = os.path.join(out_dir, "status.json")
+    total = len(pieces)
+
+    names: list[str] = []
+    stems: set[str] = set()
+    for p in pieces:
+        name = str(p.get("file", "")) if isinstance(p, dict) else ""
+        # Only a bare file name inside the input folder: a job must not
+        # reach anywhere else on the machine.
+        # status/job would answer over the job's own files, and two pieces
+        # with one name would share one answer.
+        stem = os.path.splitext(name)[0]
+        if (
+            not name
+            or os.path.basename(name) != name
+            or name in (".", "..")
+            or stem in ("status", "job")
+            or stem in stems
+        ):
+            log(f"ERROR: piece file name not allowed: {name!r}")
+            _write_json_atomic(status_path, {"state": "failed", "done": 0, "total": total, "message": "bad piece name"})
+            return 2
+        names.append(name)
+        stems.add(stem)
+
+    def out_path(name: str) -> str:
+        return os.path.join(out_dir, os.path.splitext(name)[0] + ".json")
+
+    todo = [n for n in names if not _done_already(out_path(n))]
+    done = total - len(todo)
+    _write_json_atomic(status_path, {"state": "running", "done": done, "total": total, "message": ""})
+    if not todo:
+        _write_json_atomic(status_path, {"state": "done", "done": total, "total": total, "message": ""})
+        return 0
+
+    model_id = str(job.get("model") or args.model)
+    compute_type = str(job.get("computeType") or args.compute_type)
+    language = str(job.get("language") or args.language)
+    try:
+        import faster_whisper  # noqa: F401
+        _apply_stability_flags()
+        model = _load_model(model_id, args.device, compute_type)
+    except Exception as exc:  # noqa: BLE001
+        log(f"ERROR: could not load {model_id!r}: {exc}")
+        # Not `failed`: a machine taken away or a driver hiccup is worth
+        # another try on the next machine. Only the job wrapper, which knows
+        # how many tries it has had, decides when to give up.
+        return EXIT_TRY_AGAIN
+
+    for name in todo:
+        try:
+            segments, duration_ms, detected = _transcribe_one(
+                model, audio=os.path.join(in_dir, name), initial_prompt="", language=language
+            )
+        except Exception as exc:  # noqa: BLE001
+            log(f"ERROR: {name}: {exc}")
+            return EXIT_TRY_AGAIN
+        _write_json_atomic(out_path(name), {"segments": segments, "durationMs": duration_ms, "language": detected})
+        done += 1
+        _write_json_atomic(status_path, {"state": "running", "done": done, "total": total, "message": ""})
+    _write_json_atomic(status_path, {"state": "done", "done": total, "total": total, "message": ""})
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Transcribe with faster-whisper (one-shot or persistent worker).")
     parser.add_argument("--audio", help="One-shot mode: path to the audio file to transcribe.")
@@ -407,8 +518,15 @@ def main() -> int:
         action="store_true",
         help="Persistent worker mode: load model once, read JSON requests on stdin.",
     )
+    parser.add_argument("--batch-in", help="Batch mode: folder with job.json and the piece files.")
+    parser.add_argument("--batch-out", help="Batch mode: folder for each piece's answer and status.json.")
     args = parser.parse_args()
 
+    if args.batch_in or args.batch_out:
+        if not (args.batch_in and args.batch_out):
+            log("ERROR: --batch-in and --batch-out go together.")
+            return 2
+        return _batch(args)
     if args.serve:
         return _serve(args)
     if not args.audio:

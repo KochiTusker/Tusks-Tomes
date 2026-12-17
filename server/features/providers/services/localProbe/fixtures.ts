@@ -73,10 +73,10 @@ export type GroundingFixture = {
 
 export const GROUNDING_FIXTURE: GroundingFixture = {
   glossary: [
-    'Ottilie',
+    'Olamide',
     'Az',
-    'Ingrid',
-    'Maeve',
+    'Janus',
+    'Lucian',
     'Merr',
     'Bahamut',
     'Waterdeep',
@@ -86,10 +86,10 @@ export const GROUNDING_FIXTURE: GroundingFixture = {
     'Cormyr',
   ],
   mishearings: [
-    { wrong: 'Liara', right: 'Ottilie' },
+    { wrong: 'Liara', right: 'Olamide' },
     { wrong: 'as he', right: 'Az he' },
-    { wrong: 'Broady', right: 'Ingrid' },
-    { wrong: 'Buggo', right: 'Maeve' },
+    { wrong: 'Broady', right: 'Janus' },
+    { wrong: 'Buggo', right: 'Lucian' },
     { wrong: 'Bahamoot', right: 'Bahamut' },
   ],
   // ~200 words. Each mishearing appears once. Some real "as" usages appear

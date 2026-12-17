@@ -40,16 +40,25 @@ describe('estimateRunCost — static-table path (no catalogue)', () => {
     //                    modelled at its real size.
     // A phase moving by something other than 2x is the signal worth reading
     // here — it means a ratio moved, not just the overhead.
+    //
+    // Repinned 2026-12-15 for the price-table refresh. No modelling term
+    // changed; the three floating aliases now price as the models Google
+    // points them at:
+    //   phase1  gemini-flash-latest       $0.30/$2.50 -> $0.75/$3.75 (3.8 Flash)
+    //   phase3  gemini-pro-latest         $1.25/$10   -> $2/$12      (3.1 Pro)
+    //   phase6  gemini-flash-lite-latest  $0.10/$0.40 -> $0.30/$2.50 (3.5 Flash-Lite)
+    // phase4 (OpenRouter, generic fallback) and phase2 (subscription) are
+    // unchanged, which is the check that only rates moved.
     expect(byPhase).toMatchInlineSnapshot(`
       {
-        "phase1_ground": "0.4373",
+        "phase1_ground": "0.6944",
         "phase2_audit": "0.0000",
-        "phase3_chronicle": "2.4884",
+        "phase3_chronicle": "3.0452",
         "phase4_extras": "0.3900",
-        "phase6_condense": "0.0187",
+        "phase6_condense": "0.0811",
       }
     `)
-    expect(est.totalDollars.toFixed(4)).toMatchInlineSnapshot(`"3.3343"`)
+    expect(est.totalDollars.toFixed(4)).toMatchInlineSnapshot(`"4.2107"`)
   })
 
   it('free-tier Gemini and both subscription CLIs price at zero', () => {

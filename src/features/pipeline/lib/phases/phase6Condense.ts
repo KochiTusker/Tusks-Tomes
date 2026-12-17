@@ -2,7 +2,7 @@ import { shouldRetrieveVaultKb, type GeminiTier, isLocalProvider } from '@/featu
 import { chunkText } from '../chunker'
 import { dedupeBullets } from '../bulletDedup'
 import { parseCondenseChunk } from '../condenseParse'
-import { compactKb, retrieveForText, type AliasIndex } from '@/features/lore'
+import { compactKb, getRetrievalProfile, retrieveForText, type AliasIndex } from '@/features/lore'
 import type { CloudProvider } from '@/features/providers'
 import type { PhaseTarget } from '@/features/routing'
 import { vlog } from '@/features/maintenance'
@@ -113,8 +113,11 @@ export async function runPhase6(args: {
         contextLength: modelContextTokens,
       })
 
+  // The vault layout's folder roles (session logs, reference material) are
+  // read only when retrieval runs; without a layout file they are null and
+  // retrieval selects exactly as it did before the file existed.
   const retrieval = retrievalDecision.retrieve
-    ? retrieveForText(chronicle, kb, { index: args.aliasIndex ?? null })
+    ? retrieveForText(chronicle, kb, { index: args.aliasIndex ?? null, profile: await getRetrievalProfile() })
     : null
   const retrievedKb = retrieval ? retrieval.docs : kb
 

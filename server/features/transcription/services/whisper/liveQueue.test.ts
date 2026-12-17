@@ -40,6 +40,7 @@ beforeEach(async () => {
   resetGpuWorker = vi.fn<() => Promise<void>>(async () => {})
   vi.doMock('./invoke.js', () => ({
     transcribeFile,
+    activeEngine: async () => 'faster-whisper',
     resetGpuWorker,
     getEngineInfo: () => undefined,
     isCudaClassError: (message: string) =>

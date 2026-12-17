@@ -60,8 +60,8 @@ export const FEATURE_ROUTES: FeatureDefinition[] = [
     displayName: 'Claude Code (your subscription)',
     description:
       'Use your locally-installed Claude Code CLI (Pro/Max) as a provider — no API key. ' +
-      'Install it separately and run `claude login`; the app detects the rest and never ' +
-      'touches your login.',
+      'Install it separately and sign in from Settings → Claude Code; Claude Code keeps ' +
+      'its own login and the app never reads it.',
     wip: true,
     docSlug: 'docs-extras-claude-code',
     registerRoutes: registerClaudeCodeRoutes,

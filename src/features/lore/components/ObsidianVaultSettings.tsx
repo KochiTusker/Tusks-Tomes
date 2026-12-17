@@ -1,5 +1,5 @@
 // Obsidian Vault lore-source panel. Lets the user point grounding at a
-// read-only Obsidian vault instead of the Tusks-Lore folder. Ships OFF —
+// read-only Obsidian vault instead of the lore folder. Ships OFF —
 // enabling is an explicit opt-in with a "replace Tusks-Lore?" confirmation.
 //
 // The grounding path is strictly read-only. The one exception is the explicit
@@ -12,6 +12,15 @@ import { BookMarked, CheckCircle2, FolderTree, FolderSearch, Network, RefreshCw,
 import { Button } from '@/platform/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/platform/ui/card'
 import { refreshLoreDocuments } from '@/features/lore/hooks/useLoreDocuments'
+import { startVaultMapPass } from '@/features/lore/lib/vaultMap'
+import {
+  allowReading,
+  chooseFolderInBrowser,
+  rememberedFolder,
+  sendFolderToTomes,
+  type ChosenFolder,
+  type CopyProgress,
+} from '@/features/lore/lib/browserFolder'
 
 type ObsidianStatus = {
   enabled: boolean
@@ -23,6 +32,8 @@ type ObsidianStatus = {
   claudeMdPresent: boolean
   entityCount: number | null
   indexCachedAt: string | null
+  /** The folder's name when the vault is a copy read in the browser. */
+  browserCopy: string | null
 }
 
 type Readiness = {
@@ -53,9 +64,14 @@ export function ObsidianVaultSettings() {
   const [modeB, setModeB] = useState(false)
   const [useClaudeMdContext, setUseClaudeMdContext] = useState(false)
   const [busy, setBusy] = useState(false)
+  /** The server said it can't open a folder window here: use the browser's. */
+  const [browserOnly, setBrowserOnly] = useState(false)
   const [confirmReplace, setConfirmReplace] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [copyProgress, setCopyProgress] = useState<CopyProgress | null>(null)
+  /** The folder this browser remembers, for Reconnect after a restart. */
+  const [remembered, setRemembered] = useState<ChosenFolder | null>(null)
 
   const loadReadiness = useCallback(async () => {
     try {
@@ -86,6 +102,11 @@ export function ObsidianVaultSettings() {
     void refresh()
   }, [refresh])
 
+  useEffect(() => {
+    if (status?.browserCopy) void rememberedFolder(status.browserCopy).then(setRemembered)
+    else setRemembered(null)
+  }, [status?.browserCopy])
+
   const doSave = useCallback(
     async (enabledValue: boolean) => {
       setBusy(true)
@@ -103,13 +124,16 @@ export function ObsidianVaultSettings() {
         setMsg(
           enabledValue
             ? `Saved. Lore source: Obsidian Vault (read-only)${body.entityCount != null ? ` — ${body.entityCount} entities` : ''}.`
-            : 'Saved. Lore source: Tusks-Lore folder.',
+            : 'Saved. Lore source: lore folder.',
         )
         await refresh()
         // Reciprocal of the Lore Source card's switch: refresh the shared
         // lore-documents cache so the Tome of Lore tab (active-source banner +
         // KB-vs-vault view) re-syncs without a manual reload.
         await refreshLoreDocuments()
+        // Enabling a vault re-indexes it, and a re-index is when the map pass
+        // runs.
+        if (enabledValue) startVaultMapPass()
       } catch (err) {
         setError((err as Error).message)
       } finally {
@@ -128,19 +152,78 @@ export function ObsidianVaultSettings() {
     void doSave(enabled)
   }, [enabled, status?.enabled, doSave])
 
+  /** Send a folder read in the browser; its copy's path goes in the path
+   *  box, ready to Save. Reconnecting the vault already saved needs no Save. */
+  const sendFolder = useCallback(
+    async (folder: ChosenFolder) => {
+      setBusy(true)
+      setError(null)
+      setMsg(null)
+      setCopyProgress(null)
+      try {
+        const copy = await sendFolderToTomes(folder, setCopyProgress)
+        if ('handle' in folder) setRemembered(folder)
+        setVaultPath(copy.path)
+        const left = copy.skipped
+          ? ` ${copy.skipped} more were left out (too big, past the limit for one vault, or a name that can't be kept).`
+          : ''
+        if (copy.path === status?.vaultPath && status.enabled) {
+          // A fresh copy starts without the alias index of the old one.
+          await apiJson('/api/obsidian/reindex', { method: 'POST', errorMode: 'json' })
+          setMsg(`Read ${copy.notes} notes from ${copy.name} again.${left}`)
+          await refresh()
+          await refreshLoreDocuments()
+        } else {
+          setMsg(
+            `Read ${copy.notes} notes from ${copy.name} in your browser. Tusk's Tomes keeps them only while it runs. Review the options below, then Save.${left}`,
+          )
+        }
+      } catch (err) {
+        setError((err as Error).message)
+      } finally {
+        setBusy(false)
+        setCopyProgress(null)
+      }
+    },
+    [status?.vaultPath, status?.enabled, refresh],
+  )
+
+  const openBrowserWindow = useCallback(async () => {
+    try {
+      const folder = await chooseFolderInBrowser()
+      if (folder) await sendFolder(folder)
+    } catch (err) {
+      const name = (err as Error).name
+      // The browser opens its window only straight after a click; this one
+      // waited on the server first. The next click goes straight there.
+      setError(
+        name === 'SecurityError' || name === 'NotAllowedError'
+          ? 'Your browser wants a fresh click to open its folder window. Click Browse… again.'
+          : (err as Error).message,
+      )
+    }
+  }, [sendFolder])
+
+  // The computer's own folder window when Tomes can open one there; the
+  // browser's when it cannot (a cloud host, a container with no vault
+  // mounted). The server answers at once when it cannot, so the browser's
+  // window normally still opens within the click; once it has said so, later
+  // clicks go straight to the browser's window.
   const browse = useCallback(async () => {
     setBusy(true)
     setError(null)
     setMsg(null)
     try {
+      if (browserOnly) return void (await openBrowserWindow())
       const res = await fetch('/api/obsidian/pick-folder', { method: 'POST' })
       const body = (await res.json()) as { ok: boolean; path?: string; reason?: string; detail?: string }
       if (body.ok && body.path) {
         setVaultPath(body.path)
         setMsg('Folder selected — review the options below, then Save.')
-      } else if (body.reason === 'cancelled') {
-        // no-op
-      } else {
+      } else if (body.reason === 'unavailable') {
+        setBrowserOnly(true)
+        await openBrowserWindow()
+      } else if (body.reason !== 'cancelled') {
         setError(
           `Couldn't open a folder dialog (${body.detail ?? body.reason}). Paste the vault path manually instead.`,
         )
@@ -150,7 +233,37 @@ export function ObsidianVaultSettings() {
     } finally {
       setBusy(false)
     }
-  }, [])
+  }, [browserOnly, openBrowserWindow])
+
+  const reconnect = useCallback(async () => {
+    if (!remembered) return void browse()
+    try {
+      if (!(await allowReading(remembered))) {
+        setError('The browser was not allowed to read the folder. Choose it again.')
+        return
+      }
+    } catch (err) {
+      setError((err as Error).message)
+      return
+    }
+    await sendFolder(remembered)
+  }, [remembered, browse, sendFolder])
+
+  const forgetCopy = useCallback(async () => {
+    setBusy(true)
+    setError(null)
+    setMsg(null)
+    try {
+      await apiJson('/api/obsidian/copy', { method: 'DELETE', errorMode: 'json' })
+      setMsg('Forgot the copy. Grounding uses the lore folder until you read the vault again.')
+      await refresh()
+      await refreshLoreDocuments()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }, [refresh])
 
   const reindex = useCallback(async () => {
     setBusy(true)
@@ -162,6 +275,7 @@ export function ObsidianVaultSettings() {
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
       setMsg(`Reindexed — ${body.entityCount} entities.`)
       await refresh()
+      startVaultMapPass()
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -203,7 +317,7 @@ export function ObsidianVaultSettings() {
               <ExperimentalChip />
             </CardTitle>
             <CardDescription>
-              Ground chronicles against an Obsidian vault instead of the Tusks-Lore folder. The app
+              Ground chronicles against an Obsidian vault instead of the lore folder. The app
               reads your notes' frontmatter aliases + bodies — it never writes into the vault
               (except the explicit "Build graphify map" action below). Off by default.
             </CardDescription>
@@ -237,6 +351,32 @@ export function ObsidianVaultSettings() {
             </Button>
           </div>
         </label>
+
+        {copyProgress && (
+          <p className="text-xs text-muted-foreground">
+            {copyProgress.phase === 'reading' ? 'Reading notes' : 'Sending notes'} — {copyProgress.done} of{' '}
+            {copyProgress.total}
+          </p>
+        )}
+
+        {/* A vault read in the browser lasts while Tomes runs. */}
+        {status?.browserCopy && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 p-2 text-xs">
+            <span className="flex-1">
+              {status.vaultExists
+                ? `Reading ${status.browserCopy} from your browser. Tusk's Tomes keeps the notes only while it runs; your folder is never changed.`
+                : `Tusk's Tomes no longer holds the notes it read from ${status.browserCopy} (they last only while it runs), so grounding uses the lore folder. Reconnect to read the vault again.`}
+            </span>
+            <Button variant={status.vaultExists ? 'outline' : 'default'} size="sm" onClick={() => void reconnect()} disabled={busy}>
+              {status.vaultExists ? 'Read again' : 'Reconnect'}
+            </Button>
+            {status.vaultExists && (
+              <Button variant="ghost" size="sm" onClick={() => void forgetCopy()} disabled={busy}>
+                Forget now
+              </Button>
+            )}
+          </div>
+        )}
 
         {status && (
           <div className="flex flex-wrap items-center gap-2">
@@ -301,7 +441,7 @@ export function ObsidianVaultSettings() {
             <span className="font-medium">Use this vault as the lore source</span>
             <span className="block text-muted-foreground">
               When on, grounding + the chronicle Knowledge Base come from the vault instead of
-              Tusks-Lore. When off, Tusks-Lore is used (unchanged).
+              the lore folder. When off, the lore folder is used (unchanged).
             </span>
           </span>
         </label>
@@ -343,9 +483,9 @@ export function ObsidianVaultSettings() {
 
         {confirmReplace && (
           <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-amber-700 dark:text-amber-300">
-            <p className="font-medium">Use your Obsidian vault instead of Tusks-Lore for grounding?</p>
+            <p className="font-medium">Use your Obsidian vault instead of the lore folder for grounding?</p>
             <p className="mt-1 text-xs">
-              Your Tusks-Lore folder stays on disk, untouched — nothing is deleted or migrated, and
+              Your lore folder stays on disk, untouched — nothing is deleted or migrated, and
               you can switch back anytime by turning this off.
             </p>
             <div className="mt-2 flex gap-2">

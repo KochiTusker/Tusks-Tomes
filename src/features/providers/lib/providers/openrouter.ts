@@ -25,7 +25,8 @@
 //     inert). That is surfaced on Usage.costUsd so the UI can show what was
 //     actually billed instead of what we guessed.
 
-import OpenAI from 'openai'
+import type OpenAI from 'openai'
+import { loadOpenAiSdk, loadedOpenAiSdk } from './sdkLoader'
 import { EXHAUSTION_RETRY_MS, MAX_RETRIES, TRANSIENT_RETRY_MS } from '../constants'
 import { getGuardrails } from '@/features/guardrails'
 import { OPENROUTER_FREE_LIMITS, RateLimitRegistry } from '../rateLimit'
@@ -175,7 +176,10 @@ export function buildProviderBlock(routing?: OpenRouterRouting): Record<string, 
 export class OpenRouterProvider implements LLMProvider {
   readonly name: ProviderName = 'openrouter'
 
-  private client: OpenAI | null
+  private readonly apiKey: string | undefined
+  /** Built once the SDK has loaded (see sdkLoader.ts): in the constructor
+   *  when it already has, else on the first call. */
+  private client: OpenAI | null = null
 
   /**
    * One rate-limit bucket per model, plus an account-wide gate.
@@ -199,17 +203,26 @@ export class OpenRouterProvider implements LLMProvider {
     const env = (import.meta as unknown as { env?: Record<string, string> }).env ?? {}
     const key = args?.apiKey ?? env.OPENROUTER_API_KEY ?? env.VITE_OPENROUTER_API_KEY
     this.routing = args?.routing ?? {}
-    this.client = key
-      ? new OpenAI({
-          apiKey: key,
-          baseURL: OPENROUTER_BASE_URL,
-          dangerouslyAllowBrowser: true,
-        })
-      : null
+    this.apiKey = key
+    const sdk = loadedOpenAiSdk()
+    if (sdk && key) this.buildClient(sdk)
   }
 
+  private buildClient(sdk: typeof import('openai')): OpenAI {
+    if (!this.client) {
+      this.client = new sdk.default({
+        apiKey: this.apiKey,
+        baseURL: OPENROUTER_BASE_URL,
+        dangerouslyAllowBrowser: true,
+      })
+    }
+    return this.client
+  }
+
+  /** A client exists exactly when the key is non-empty, so the key answers
+   *  without waiting for the SDK. */
   hasKey(): boolean {
-    return !!this.client
+    return !!this.apiKey
   }
 
   /** Seed advertised output ceilings from the catalogue. */
@@ -262,9 +275,10 @@ export class OpenRouterProvider implements LLMProvider {
   }
 
   async generate(req: GenerateRequest, opts: GenerateOptions = {}): Promise<GenerateResponse> {
-    if (!this.client) {
+    if (!this.apiKey) {
       throw new Error('No OpenRouter API key configured. Add one in Settings → Providers.')
     }
+    const client = this.buildClient(await loadOpenAiSdk())
 
     const strict = getGuardrails().strictFraming
     const messages = buildMessages({
@@ -295,7 +309,7 @@ export class OpenRouterProvider implements LLMProvider {
     while (attempt <= MAX_RETRIES) {
       if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
       try {
-        const { data: response, response: rawResponse } = await this.client.chat.completions
+        const { data: response, response: rawResponse } = await client.chat.completions
           .create(body as never, { signal: opts.signal as AbortSignal | undefined })
           .withResponse()
 

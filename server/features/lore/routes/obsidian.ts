@@ -3,6 +3,13 @@
 //   GET  /api/obsidian/status   — config + vault diagnostics + cached-index time
 //   POST /api/obsidian/config   — set { vaultPath, enabled, modeB } (validated)
 //   POST /api/obsidian/reindex  — rebuild the derived index (cached in cacheDir)
+//   GET  /api/obsidian/vault-map — the vault's structure, its stored map, and
+//                                  whether the map is stale
+//   PUT  /api/obsidian/vault-map — store a map the client generated
+//   POST /api/obsidian/pick-folder — the computer's own folder window
+//   POST /api/obsidian/copy/{begin,files,finish}, DELETE /api/obsidian/copy
+//                                — a vault read in the browser, kept for this
+//                                  run (services/browserCopy.ts)
 //
 // Grounding treats the vault as READ-ONLY: the derived AliasIndex is written
 // to the app's cacheDir (keyed by a hash of the vault path), never into the
@@ -14,13 +21,26 @@ import express, { type Express, type Router } from 'express'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
-import { cacheDir, writeJson, readJson } from '../../../platform/appData.js'
+import { writeJson, readJson } from '../../../platform/appData.js'
+import {
+  addBrowserCopyFiles,
+  beginBrowserCopy,
+  browserCopyName,
+  derivedDirFor,
+  finishBrowserCopy,
+  forgetBrowserCopy,
+} from '../services/browserCopy.js'
 import {
   obsidianConfigPath,
   readObsidianConfig,
   type ObsidianVaultConfig,
 } from '../services/source/resolver.js'
-import { buildObsidianAliasIndex, ENTITY_INDEX_RELPATH } from '../services/obsidian/vaultAdapter.js'
+import {
+  buildObsidianAliasIndex,
+  ENTITY_INDEX_RELPATH,
+  VAULT_ALWAYS_SKIP_DIRS,
+  vaultExcludeDirs,
+} from '../services/obsidian/vaultAdapter.js'
 import {
   readVaultReadiness,
   graphifyStatus,
@@ -29,6 +49,9 @@ import {
 } from '../services/obsidian/vaultTools.js'
 import { buildVaultClaudeMd, readVaultClaudeMd } from '../services/obsidian/vaultClaudeMd.js'
 import { convertDocsToMarkdown, findConvertibleDocs } from '../services/obsidian/vaultConvert.js'
+import { scanVaultStructure, vaultStructureFingerprint } from '../services/obsidian/vaultStructure.js'
+import { readStoredVaultMap, readVaultLayoutFor, restoreVaultLayout, writeStoredVaultMap } from '../services/obsidian/vaultMapStore.js'
+import { sanitizeVaultMap, type VaultMapStatus } from '../../../../shared/contracts/vaultMap.js'
 import { isClaudeCodeMounted } from '../../providers/index.js'
 import { pickFolder } from '../services/folderDialog.js'
 import type { AliasIndex } from '../../../../shared/contracts/aliasIndex.js'
@@ -39,7 +62,7 @@ type CachedIndex = { vaultPath: string; builtAt: string; index: AliasIndex }
 
 function cachedIndexPath(vaultPath: string): string {
   const hash = createHash('sha1').update(vaultPath).digest('hex').slice(0, 12)
-  return path.join(cacheDir(), 'obsidian-vault', `${hash}.index.json`)
+  return path.join(derivedDirFor(vaultPath), `${hash}.index.json`)
 }
 
 async function dirReadable(p: string): Promise<boolean> {
@@ -61,7 +84,7 @@ async function fileExists(p: string): Promise<boolean> {
 
 /** Build the derived index and persist it to cacheDir (never the vault). */
 async function reindex(vaultPath: string): Promise<CachedIndex> {
-  const built = await buildObsidianAliasIndex(vaultPath)
+  const built = await buildObsidianAliasIndex(vaultPath, vaultExcludeDirs(await readVaultLayoutFor(vaultPath)))
   const payload: CachedIndex = {
     vaultPath,
     builtAt: new Date().toISOString(),
@@ -71,8 +94,24 @@ async function reindex(vaultPath: string): Promise<CachedIndex> {
   return payload
 }
 
+/** The three actions that write into the vault cannot reach a vault read in
+ *  the browser: they would only change the copy, which goes when Tomes stops. */
+const COPY_WRITE_REFUSAL =
+  'This vault was read in your browser, so Tusk\'s Tomes cannot write into it. ' +
+  'Run this where Tusk\'s Tomes can see the folder itself (the desktop app, or Docker with the vault mounted).'
+
 export function obsidianRouter(): Router {
   const router = express.Router()
+  // A batch of notes from a vault read in the browser. The app-wide parser
+  // (server/index.ts) has already read the body by the time it gets here, so
+  // what bounds a copy is browserCopy.ts: the per-note, note-count and total
+  // limits of shared/contracts/browserFolder.ts. Registered ahead of the
+  // router's own parser all the same, so a batch never meets its 256kb limit
+  // should the app-wide one change.
+  router.post('/copy/files', express.json({ limit: '4mb' }), (req, res) => {
+    const result = addBrowserCopyFiles(req.body?.uploadId, req.body?.files)
+    res.status(result.ok ? 200 : 400).json(result)
+  })
   router.use(express.json({ limit: '256kb' }))
 
   router.get('/status', asyncRoute('api/obsidian/status', async (_req, res) => {
@@ -101,6 +140,8 @@ export function obsidianRouter(): Router {
       claudeMdPresent,
       entityCount: cached ? Object.keys(cached.index.byEntity).length : null,
       indexCachedAt: cached?.builtAt ?? null,
+      /** The folder's name when the vault is a copy read in the browser. */
+      browserCopy: browserCopyName(cfg.vaultPath),
     })
   }))
 
@@ -167,6 +208,7 @@ export function obsidianRouter(): Router {
     if (!cfg.vaultPath || !(await dirReadable(cfg.vaultPath))) {
       return res.status(400).json({ error: 'No readable vault configured.' })
     }
+    if (browserCopyName(cfg.vaultPath)) return res.status(400).json({ error: COPY_WRITE_REFUSAL })
     const raw = (req.body ?? {}) as { paths?: unknown }
     if (!Array.isArray(raw.paths) || raw.paths.some((p) => typeof p !== 'string')) {
       return res.status(400).json({ error: 'Body must be { paths: string[] }.' })
@@ -201,9 +243,57 @@ export function obsidianRouter(): Router {
     })
   }))
 
-  // Native OS folder dialog — pops on the local desktop, returns the chosen
-  // absolute path. Headless/remote setups get reason:'unavailable' → the UI
-  // falls back to the text field.
+  // --- Vault map --------------------------------------------------------
+  //
+  // The map is written by the active AI provider, which only the client can
+  // reach, so the work splits in two: the server reports the vault's shape
+  // and whether the stored map still matches it, and the client generates a
+  // map when it does not and stores it here. Both reads are structure-only;
+  // the map is stored in cacheDir, never the vault.
+
+  router.get('/vault-map', asyncRoute('api/obsidian/vault-map GET', async (_req, res) => {
+    const cfg = await readObsidianConfig()
+    if (!cfg.vaultPath || !(await dirReadable(cfg.vaultPath))) {
+      return res.status(400).json({ error: 'No readable vault configured.' })
+    }
+    // The map pass sees every folder but the ones always skipped, so it can
+    // give each a role, including folders the layout file now excludes.
+    const structure = await scanVaultStructure(cfg.vaultPath, VAULT_ALWAYS_SKIP_DIRS)
+    const fingerprint = vaultStructureFingerprint(structure)
+    const map = await readStoredVaultMap(cfg.vaultPath)
+    const stale = !map || map.fingerprint !== fingerprint
+    // A current map whose layout file was replaced (another vault's map was
+    // written since) gets its roles back here, without an AI call.
+    if (map && !stale) await restoreVaultLayout(cfg.vaultPath, map, structure.folders.map((f) => f.path))
+    const body: VaultMapStatus = { structure, fingerprint, map, stale }
+    res.json(body)
+  }))
+
+  router.put('/vault-map', asyncRoute('api/obsidian/vault-map PUT', async (req, res) => {
+    const cfg = await readObsidianConfig()
+    if (!cfg.vaultPath || !(await dirReadable(cfg.vaultPath))) {
+      return res.status(400).json({ error: 'No readable vault configured.' })
+    }
+    const raw = (req.body ?? {}) as { fingerprint?: unknown; map?: unknown }
+    const map = sanitizeVaultMap(raw.map)
+    if (!map) return res.status(400).json({ error: 'Body must be { fingerprint, map } with a usable map.' })
+    // A map is only stored against the shape it describes. If the vault
+    // changed while the model was writing, the client is told to try again
+    // rather than saving a map that is already out of date.
+    const structure = await scanVaultStructure(cfg.vaultPath, VAULT_ALWAYS_SKIP_DIRS)
+    const fingerprint = vaultStructureFingerprint(structure)
+    if (raw.fingerprint !== fingerprint) {
+      return res.status(409).json({ error: 'The vault changed while the map was being written.', fingerprint })
+    }
+    const folders = structure.folders.map((f) => f.path)
+    res.json({ ok: true, map: await writeStoredVaultMap(cfg.vaultPath, fingerprint, map, folders) })
+  }))
+
+  // Choosing the vault folder. On the computer the server runs on, its own
+  // folder window answers a real path. Anywhere else (a cloud host, a
+  // container with no vault mounted, whose gate answers this route) it
+  // answers reason 'unavailable', and the card opens the browser's folder
+  // window instead, sending the notes to the copy routes below.
   router.post('/pick-folder', async (_req, res) => {
     try {
       const result = await pickFolder()
@@ -213,6 +303,24 @@ export function obsidianRouter(): Router {
       res.status(500).json({ ok: false, reason: 'error', detail: (err as Error).message })
     }
   })
+
+  router.post('/copy/begin', (req, res) => {
+    const result = beginBrowserCopy(req.body?.name)
+    res.status(result.ok ? 200 : 400).json(result)
+  })
+
+  router.post('/copy/finish', asyncRoute('api/obsidian/copy/finish', async (req, res) => {
+    const cfg = await readObsidianConfig()
+    const result = finishBrowserCopy(req.body?.uploadId, req.body?.isObsidianVault, cfg.vaultPath)
+    res.status(result.ok ? 200 : 400).json(result)
+  }))
+
+  /** Forget the browser copy now rather than at the next restart. The saved
+   *  vault path stays, so the card can offer to read the folder again. */
+  router.delete('/copy', asyncRoute('api/obsidian/copy DELETE', async (_req, res) => {
+    const cfg = await readObsidianConfig()
+    res.json({ ok: forgetBrowserCopy(cfg.vaultPath) })
+  }))
 
   // Read-only readiness: recommended-plugin presence (from the vault's
   // .obsidian/community-plugins.json), entity-index + graphify status.
@@ -236,6 +344,7 @@ export function obsidianRouter(): Router {
     if (!cfg.vaultPath || !(await dirReadable(cfg.vaultPath))) {
       return res.status(400).json({ error: 'No readable vault configured.' })
     }
+    if (browserCopyName(cfg.vaultPath)) return res.status(400).json({ error: COPY_WRITE_REFUSAL })
     const status = await graphifyStatus(cfg.vaultPath)
     if (!status.cliAvailable) {
       return res
@@ -266,6 +375,7 @@ export function obsidianRouter(): Router {
     if (!cfg.vaultPath || !(await dirReadable(cfg.vaultPath))) {
       return res.status(400).json({ error: 'No readable vault configured.' })
     }
+    if (browserCopyName(cfg.vaultPath)) return res.status(400).json({ error: COPY_WRITE_REFUSAL })
     const overwrite = (req.body ?? {})?.overwrite === true
     const existing = await readVaultClaudeMd(cfg.vaultPath)
     if (existing.present && !overwrite) {
@@ -276,7 +386,7 @@ export function obsidianRouter(): Router {
         modifiedAt: existing.modifiedAt,
       })
     }
-    const content = await buildVaultClaudeMd(cfg.vaultPath)
+    const content = await buildVaultClaudeMd(cfg.vaultPath, vaultExcludeDirs(await readVaultLayoutFor(cfg.vaultPath)))
     const result = await writeVaultClaudeMd(cfg.vaultPath, content)
     res.json({ ok: true, ...result, replaced: existing.present })
   }))

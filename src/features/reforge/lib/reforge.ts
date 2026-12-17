@@ -11,6 +11,7 @@
 // which the user finds better at quotes/jests/gore and condensing.
 
 import {
+  EXTRAS_CATEGORIES,
   runPhase3,
   runPhase4,
   runPhase6,
@@ -24,6 +25,7 @@ import type {
   CondenseOutput,
   DMAnswers,
   DMQuestion,
+  ExtrasCategory,
   ExtrasOutput,
   KBDocument,
 } from '@/features/pipeline'
@@ -48,6 +50,10 @@ export type ReforgeInput = {
   aliasIndex?: AliasIndex | null
   campaign: string
   sessionNumber: number
+  /** The source's existing extras. A run that redoes only some categories
+   *  keeps the rest from here, so the result is the whole artefact rather than
+   *  just the lists it redid. Absent = nothing to keep. */
+  priorExtras?: ExtrasOutput | null
 }
 
 /** The phases a reforge can re-run. Phases 1 and 2 are excluded by design:
@@ -72,6 +78,13 @@ export type ReforgeConfig = {
   /** 'transcript' (richer, costlier — needs groundedTranscript) vs 'chronicle'
    *  (cheaper, lossier — extracts from the prose). */
   extrasSource: 'transcript' | 'chronicle'
+  /** Which extras lists to redo when `doExtras` is on. Absent = all three, as
+   *  before. Redoing only the quotes asks the model for quotes alone and keeps
+   *  the jests and gore from `input.priorExtras`. */
+  extrasCategories?: ExtrasCategory[]
+  /** The user's own rough notes on moments they found funny; steers the
+   *  extras pass exactly as in a full run. */
+  funnyMoments?: string
   /** Provider to reforge on. Defaults to 'gemini' (the historical behaviour).
    *  The model picker can route to Claude / OpenAI / Gemini. */
   provider?: CloudProvider
@@ -192,6 +205,9 @@ export function validateReforge(input: ReforgeInput, config: ReforgeConfig): str
   if (config.regenerateChronicle && !hasTranscript) {
     return 'Regenerating the chronicle needs the grounded transcript, which isn’t available for this source.'
   }
+  if (config.doExtras && config.extrasCategories?.length === 0) {
+    return 'Extras is ticked but no list is chosen. Pick quotes, jests or gore, or untick Extras.'
+  }
   if (config.doExtras && config.extrasSource === 'transcript' && !hasTranscript) {
     return 'Extras from the transcript need the grounded transcript. Switch the extras source to the chronicle, or use a source that has a transcript.'
   }
@@ -199,6 +215,23 @@ export function validateReforge(input: ReforgeInput, config: ReforgeConfig): str
     return 'No chronicle provided to work from.'
   }
   return null
+}
+
+/** The extras categories a config redoes: all three unless it names some. */
+export function reforgedCategories(config: Pick<ReforgeConfig, 'extrasCategories'>): readonly ExtrasCategory[] {
+  return config.extrasCategories ?? EXTRAS_CATEGORIES
+}
+
+/** The finished extras: the categories this run redid from `fresh`, every
+ *  other one carried over from `prior` unchanged. */
+export function combineExtras(
+  fresh: ExtrasOutput,
+  prior: ExtrasOutput | null | undefined,
+  redone: readonly ExtrasCategory[],
+): ExtrasOutput {
+  const pick = <K extends ExtrasCategory>(k: K): ExtrasOutput[K] =>
+    redone.includes(k) ? fresh[k] : (prior?.[k] ?? fresh[k])
+  return { jests: pick('jests'), gore: pick('gore'), quotes: pick('quotes') }
 }
 
 /** How many of the selected phases a resume will not need to run at all. */
@@ -324,6 +357,8 @@ export async function runReforge(
         callbacks,
         ...routeFor('phase4'),
         extrasSourceKind: fromChronicle ? 'chronicle' : 'transcript',
+        categories: config.extrasCategories,
+        funnyMoments: config.funnyMoments,
         // Unreadable carried extras mean starting the phase over, never
         // resuming with a hole where the finished chunks were.
         ...(at && priorExtras
@@ -332,6 +367,7 @@ export async function runReforge(
       })
       finishPhase('phase4', { extras })
     }
+    extras = combineExtras(extras, input.priorExtras, reforgedCategories(config))
   }
 
   // 3) Condense — always from the (new or kept) chronicle. Resolve the target
