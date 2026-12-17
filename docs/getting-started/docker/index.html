@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install with Docker — Tusk's Tomes</title>
+<meta name="description" content="This is the step-by-step guide to running Tusk's Tomes in Docker, the recommended way to install it. You do not need Node.js, Git or Python. Docker holds…">
+<link rel="canonical" href="https://kochitusker.github.io/Tusks-Tomes/docs/getting-started/docker/">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tusk's Tomes">
+<meta property="og:title" content="Install with Docker — Tusk's Tomes">
+<meta property="og:description" content="This is the step-by-step guide to running Tusk's Tomes in Docker, the recommended way to install it. You do not need Node.js, Git or Python. Docker holds…">
+<meta property="og:url" content="https://kochitusker.github.io/Tusks-Tomes/docs/getting-started/docker/">
+<meta property="og:image" content="https://kochitusker.github.io/Tusks-Tomes/docs/assets/tusks-tomes-social-card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Install with Docker — Tusk's Tomes">
+<meta name="twitter:description" content="This is the step-by-step guide to running Tusk's Tomes in Docker, the recommended way to install it. You do not need Node.js, Git or Python. Docker holds…">
+<meta name="twitter:image" content="https://kochitusker.github.io/Tusks-Tomes/docs/assets/tusks-tomes-social-card.jpg">
+<meta name="theme-color" content="#12100c">
+<meta name="google-site-verification" content="Cz-7x7YO8xZdvh-X7LbaRQmhOZkzZRbAqyNqzwCDR5g">
+<meta name="msvalidate.01" content="42A2DDA3BEE46C5A6B41E7FE5ED3BF7D">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="/Tusks-Tomes/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/Tusks-Tomes/styles.css">
+<link rel="preload" href="/Tusks-Tomes/assets/fonts/cinzel-decorative-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/Tusks-Tomes/assets/fonts/cinzel-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/Tusks-Tomes/assets/fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Tusk's Tomes",
+      "item": "https://kochitusker.github.io/Tusks-Tomes/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Docs",
+      "item": "https://kochitusker.github.io/Tusks-Tomes/docs/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Install with Docker",
+      "item": "https://kochitusker.github.io/Tusks-Tomes/docs/getting-started/docker/"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Install with Docker",
+  "description": "This is the step-by-step guide to running Tusk's Tomes in Docker, the recommended way to install it. You do not need Node.js, Git or Python. Docker holds…",
+  "url": "https://kochitusker.github.io/Tusks-Tomes/docs/getting-started/docker/",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Tusk's Tomes",
+    "url": "https://kochitusker.github.io/Tusks-Tomes/"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Tusk's Tomes"
+  },
+  "inLanguage": "en-GB"
+}
+</script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to content</a>
+<svg class="svg-defs" aria-hidden="true">
+  <symbol id="tt-tusk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3.5 21.5 L 19 5.5"/><path d="M19 5.5 C 16.5 4.5, 14.2 5.4, 13.2 8"/>
+    <path d="M8 6 C 8 3.8, 9.8 2.5, 12 2.5 C 14.2 2.5, 16 3.8, 16 6 L 16 9.5 L 8 9.5 Z"/>
+    <path d="M9.8 6.8 Q 12 8.4, 14.2 6.8"/>
+    <path d="M8 9.5 L 6 19.5 M 16 9.5 L 18 19.5"/><path d="M6 19.5 Q 12 21, 18 19.5"/>
+    <path d="M8.5 13.5 L 12 12.5 L 15.5 13.5 L 15.5 17 L 12 16 L 8.5 17 Z"/>
+    <line x1="12" y1="12.5" x2="12" y2="16"/>
+  </symbol>
+  <symbol id="tt-star" viewBox="0 0 20 20"><path d="M10 1 L11.5 8.5 L19 10 L11.5 11.5 L10 19 L8.5 11.5 L1 10 L8.5 8.5 Z" fill="currentColor"/></symbol>
+  <symbol id="tt-gh" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+</svg>
+<div class="ember-field" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<header class="site-head">
+  <a class="brand" href="/Tusks-Tomes/"><svg aria-hidden="true"><use href="#tt-tusk"/></svg> Tusk's Tomes</a>
+  <nav aria-label="Primary">
+    <a href="/Tusks-Tomes/docs/">Docs</a>
+    <a href="/Tusks-Tomes/docs/getting-started/installation/">Install</a>
+    <a class="gh" href="https://github.com/KochiTusker/Tusks-Tomes" rel="noopener"><svg aria-hidden="true"><use href="#tt-gh"/></svg> GitHub</a>
+  </nav>
+</header>
+<div class="docs-layout">
+  <nav class="docs-nav" aria-label="Documentation"><h2>Getting started</h2>
+<ul><li><a href="/Tusks-Tomes/docs/getting-started/docker/" aria-current="page">Install with Docker</a></li>
+<li><a href="/Tusks-Tomes/docs/getting-started/installation/">Installation</a></li>
+<li><a href="/Tusks-Tomes/docs/getting-started/requirements/">Requirements</a></li>
+<li><a href="/Tusks-Tomes/docs/getting-started/without-a-terminal/">Setting up without a terminal</a></li>
+<li><a href="/Tusks-Tomes/docs/getting-started/quickstart/">Your first chronicle</a></li></ul>
+<h2>Bringing a session in</h2>
+<ul><li><a href="/Tusks-Tomes/docs/importing/">Bringing a session in</a></li>
+<li><a href="/Tusks-Tomes/docs/importing/a-transcript/">Import a transcript</a></li>
+<li><a href="/Tusks-Tomes/docs/importing/session-audio/">Import session audio</a></li>
+<li><a href="/Tusks-Tomes/docs/importing/youtube-captions/">Import YouTube captions</a></li></ul>
+<h2>Writing the chronicle</h2>
+<ul><li><a href="/Tusks-Tomes/docs/chronicling/how-the-phases-work/">How the phases work</a></li>
+<li><a href="/Tusks-Tomes/docs/chronicling/recommended-settings/">Recommended settings</a></li>
+<li><a href="/Tusks-Tomes/docs/chronicling/reforging/">Reforging a chronicle</a></li></ul>
+<h2>Models &amp; cost</h2>
+<ul><li><a href="/Tusks-Tomes/docs/models/choosing-a-provider/">Choosing a provider</a></li>
+<li><a href="/Tusks-Tomes/docs/models/per-phase-routing/">Per-phase routing</a></li>
+<li><a href="/Tusks-Tomes/docs/models/costs/">What it costs</a></li></ul>
+<h2>Extras &amp; integrations</h2>
+<ul><li><a href="/Tusks-Tomes/docs/extras/audio-transcription/">Audio Transcription</a></li>
+<li><a href="/Tusks-Tomes/docs/extras/personas/">Chronicle Personas</a></li>
+<li><a href="/Tusks-Tomes/docs/extras/claude-code/">Claude Code</a></li>
+<li><a href="/Tusks-Tomes/docs/extras/codex/">Codex</a></li>
+<li><a href="/Tusks-Tomes/docs/extras/">Extras &amp; integrations</a></li>
+<li><a href="/Tusks-Tomes/docs/extras/local-llms/">Local LLMs</a></li>
+<li><a href="/Tusks-Tomes/docs/extras/isolation-contract/">Module isolation</a></li>
+<li><a href="/Tusks-Tomes/docs/extras/obsidian-vault/">Obsidian vault lore</a></li>
+<li><a href="/Tusks-Tomes/docs/extras/tusks-vault/">Tusk's Vault</a></li>
+<li><a href="/Tusks-Tomes/docs/extras/whisper-cpp/">whisper.cpp bridge</a></li></ul>
+<h2>Settings &amp; files</h2>
+<ul><li><a href="/Tusks-Tomes/docs/settings/configuration/">Configuration</a></li></ul>
+<h2>Privacy &amp; safety</h2>
+<ul><li><a href="/Tusks-Tomes/docs/security/overview/">Security and privacy</a></li>
+<li><a href="/Tusks-Tomes/docs/security/what-it-installs/">What it installs</a></li></ul>
+<h2>Troubleshooting</h2>
+<ul><li><a href="/Tusks-Tomes/docs/troubleshooting/diagnostic-bundles/">Diagnostic bundles</a></li>
+<li><a href="/Tusks-Tomes/docs/troubleshooting/known-issues/">Known issues</a></li>
+<li><a href="/Tusks-Tomes/docs/troubleshooting/faq/">Questions I get asked</a></li></ul>
+<h2>About Tusk's Tomes</h2>
+<ul><li><a href="/Tusks-Tomes/docs/about/changelog/">Changelog</a></li>
+<li><a href="/Tusks-Tomes/docs/about/features/">Everything it does</a></li>
+<li><a href="/Tusks-Tomes/docs/about/comparison/">How it compares</a></li>
+<li><a href="/Tusks-Tomes/docs/about/how-its-built/">How it's built</a></li>
+<li><a href="/Tusks-Tomes/docs/about/roadmap/">Roadmap</a></li>
+<li><a href="/Tusks-Tomes/docs/about/who-its-for/">Who it's for</a></li></ul>
+<h2>Developer tooling</h2>
+<ul><li><a href="/Tusks-Tomes/docs/tooling/graphify/">Graphify</a></li></ul>
+<h2>About Tusk's Tomes</h2>
+<ul><li><a href="/Tusks-Tomes/docs/about/changelog/">Changelog</a></li>
+<li><a href="/Tusks-Tomes/docs/about/features/">Everything it does</a></li>
+<li><a href="/Tusks-Tomes/docs/about/comparison/">How it compares</a></li>
+<li><a href="/Tusks-Tomes/docs/about/how-its-built/">How it's built</a></li>
+<li><a href="/Tusks-Tomes/docs/about/roadmap/">Roadmap</a></li>
+<li><a href="/Tusks-Tomes/docs/about/who-its-for/">Who it's for</a></li></ul>
+<h2>Docs</h2>
+<ul><li><a href="/Tusks-Tomes/docs/contributing/">Contributing to Tusk's Tomes</a></li>
+<li><a href="/Tusks-Tomes/docs/">Documentation</a></li>
+<li><a href="/Tusks-Tomes/docs/security-policy/">Security policy</a></li>
+<li><a href="/Tusks-Tomes/docs/code-of-conduct/">Tuskers' Code of Conduct</a></li></ul></nav>
+  <main id="main">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="/Tusks-Tomes/">Home</a> <span aria-hidden="true">/</span>
+      <a href="/Tusks-Tomes/docs/">Docs</a> <span aria-hidden="true">/</span>
+      <span>Install with Docker</span>
+    </nav>
+    <aside class="toc" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#1-install-docker">1. Install Docker</a></li><li><a href="#2-get-tomes">2. Get Tomes</a></li><li><a href="#3-start-tomes">3. Start Tomes</a></li><li><a href="#4-add-a-way-to-reach-a-model">4. Add a way to reach a model</a></li><li><a href="#5-choose-your-lore-folder-and-obsidian-vault">5. Choose your lore folder and Obsidian vault</a></li><li><a href="#6-where-your-files-live">6. Where your files live</a></li><li><a href="#7-everyday-use">7. Everyday use</a></li><li><a href="#updating">Updating</a></li><li><a href="#8-asking-for-help">8. Asking for help</a></li><li><a href="#transcription-and-graphics-cards">Transcription and graphics cards</a></li><li><a href="#if-something-goes-wrong">If something goes wrong</a></li></ul></aside>
+    <article class="prose">
+<h1>Install with Docker</h1>
+<p>This is the step-by-step guide to running Tusk's Tomes in Docker, the recommended way to install it. You do not need Node.js, Git or Python. Docker holds everything the app needs in one download.</p>
+<p>The full reference for every launcher and setting is <a href="https://github.com/KochiTusker/Tusks-Tomes/blob/main/docker/README.md" rel="noopener"><code>docker/README.md</code></a>. Prefer to run Tomes without Docker? See <a href="/Tusks-Tomes/docs/getting-started/installation/">Installation</a>.</p>
+<blockquote>
+<p><strong>Honest status:</strong> the Docker version is proven on Windows. The macOS and Linux launchers are written but not yet proven on real machines. If you get stuck, the Support launcher (step 8) writes one file you can send with your report.</p>
+</blockquote>
+<hr>
+<h2 id="1-install-docker">1. Install Docker</h2>
+<p>If you already have Docker running, skip to step 2.</p>
+<ul>
+<li><strong>Windows 10 or 11, or a Mac:</strong> install <a href="https://www.docker.com/products/docker-desktop/" rel="noopener">Docker Desktop</a>.</li>
+<li><strong>Linux:</strong> install <a href="https://docs.docker.com/engine/install/" rel="noopener">Docker Engine</a> with the Compose plugin, or Docker Desktop.</li>
+</ul>
+<p>Never used Docker? After step 2, open the <code>install</code> folder inside <code>docker</code> and run the installer for your system: <code>Install-Tomes.bat</code> (Windows), <code>Install Tomes.command</code> (macOS) or <code>sh install.sh</code> (Linux). It checks your computer, prints one report, changes nothing until you type <code>yes</code>, installs only what is missing, and then starts Tomes. It cannot skip your computer's own approval prompts, a restart Windows may ask for, or virtualization turned off in the BIOS.</p>
+<p>You need about 20 GB of free disk space (about 10 GB on an Apple Silicon Mac).</p>
+<h2 id="2-get-tomes">2. Get Tomes</h2>
+<p>Either:</p>
+<ul>
+<li><strong>Download the ZIP</strong> from <a href="https://github.com/KochiTusker/Tusks-Tomes" rel="noopener">https://github.com/KochiTusker/Tusks-Tomes</a> (<strong>Code → Download ZIP</strong>) and unzip it anywhere, or</li>
+<li><strong>Clone it:</strong> <code>git clone https://github.com/KochiTusker/Tusks-Tomes.git</code></li>
+</ul>
+<h2 id="3-start-tomes">3. Start Tomes</h2>
+<p>Open the <code>docker</code> folder and start Tomes:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Windows</th><th>macOS</th><th>Linux</th></tr></thead><tbody><tr><td>Double-click <code>Start-Tomes.bat</code></td><td>Double-click <code>Start Tomes.command</code></td><td>In a terminal in that folder: <code>./tomes.sh start</code></td></tr></tbody></table>
+<p>On a Mac, if it refuses to open the downloaded script, open Terminal in the folder and run <code>bash tomes.sh start</code>.</p>
+<p>The first start downloads Tomes and takes a while. After that it starts in seconds. Tomes opens in your browser at <a href="http://localhost:5180" rel="noopener">http://localhost:5180</a>, already signed in, and keeps running in the background until you stop it. Use <code>localhost</code>, not <code>127.0.0.1</code>.</p>
+<p>Tomes answers only on your own computer. Nothing else on your network can reach it.</p>
+<p><strong>After the first start, Docker Desktop is enough.</strong> Tomes appears there as <code>tusks-tomes-docker</code>, and its own Start and Stop buttons start and stop it on the same address. It also comes back by itself when Docker Desktop starts. A browser that has never opened Tomes needs signing in once: either run the start launcher, or open the container's <strong>Logs</strong> in Docker Desktop and click the line that starts <code>Sign in once from Docker Desktop</code>. That link is your key, so don't share it.</p>
+<h2 id="4-add-a-way-to-reach-a-model">4. Add a way to reach a model</h2>
+<p>Open <strong>Settings → Providers &#x26; models</strong> and do one of these:</p>
+<ul>
+<li>Paste a Google Gemini or OpenRouter key. See <a href="/Tusks-Tomes/docs/models/choosing-a-provider/">choosing a provider</a>.</li>
+<li>Press <strong>Sign in to Claude Code</strong> in the Claude Code row to use your Claude subscription. Claude Code and Codex come with Docker. They download into your own Docker volume the first time you sign in, so they stay up to date and no login is stored in the image. Open the link it shows, approve it, and paste the code back.</li>
+<li>For Codex and your ChatGPT subscription, run the Codex login launcher (<code>Login-Codex.bat</code>, <code>Login Codex.command</code> or <code>./tomes.sh login-codex</code>), then press <strong>Check again</strong>.</li>
+</ul>
+<p>A local model (Ollama, LM Studio and others) running on your computer is found automatically. Start it yourself, then press <strong>Detect again</strong>.</p>
+<h2 id="5-choose-your-lore-folder-and-obsidian-vault">5. Choose your lore folder and Obsidian vault</h2>
+<p>Tomes in Docker sees only the folders Docker hands it. The lore folder and an existing Tusk's Vault are set in a file named <code>.env</code> beside the launchers, one setting per line:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Setting</th><th>What it is</th></tr></thead><tbody><tr><td><code>TOMES_LORE_DIR=/path/to/Tusks-Lore</code></td><td>Your lore folder. Default: <code>Tusks-Lore</code> in the <code>data</code> folder.</td></tr><tr><td><code>TOMES_OBSIDIAN_VAULT=/path/to/vault</code></td><td>Your Obsidian vault.</td></tr><tr><td><code>TOMES_TUSKS_VAULT_DIR=/path/to/tusks-vault</code></td><td>An existing Tusk's Vault install.</td></tr></tbody></table>
+<p>On Windows write paths like <code>D:/Games/Obsidian/MyVault</code>. After changing <code>.env</code>, run the start launcher again.</p>
+<p>For the Obsidian vault you do not need <code>.env</code>. Press <strong>Browse...</strong> in Tomes and your browser opens its own folder window; pick your vault and Tomes reads a copy of the notes, which it keeps while it runs (pick it again after a restart). To keep the vault itself mounted instead, run <code>Choose-Obsidian-Vault.bat</code> (Windows), <code>Choose Obsidian Vault.command</code> (macOS) or <code>./tomes.sh choose-vault</code> (Linux): it remembers your choice in <code>.env</code> and restarts Tomes if it is running. See <a href="/Tusks-Tomes/docs/extras/obsidian-vault/">Obsidian vault</a>.</p>
+<h2 id="6-where-your-files-live">6. Where your files live</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>Finished chronicles, your lore, vault folders, diagnosis bundles</td><td>The <code>data</code> folder beside the launchers, or the folders your <code>.env</code> names. You can open these.</td></tr><tr><td>Settings, API keys, the chronicle library, recordings, and your Claude Code and Codex logins</td><td>Docker volumes. You cannot browse them.</td></tr><tr><td>Whisper model files</td><td>A Docker volume</td></tr></tbody></table>
+<p>An update never touches any of these. Docker's clean-up and reset commands can delete the volumes, so read <strong>What deletes your data</strong> in the <a href="https://github.com/KochiTusker/Tusks-Tomes/blob/main/docker/README.md#what-deletes-your-data" rel="noopener">full guide</a> before using them.</p>
+<h2 id="7-everyday-use">7. Everyday use</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>To</th><th>Windows</th><th>macOS</th><th>Linux</th></tr></thead><tbody><tr><td>Start and open Tomes</td><td>Docker Desktop's Start button, or <code>Start-Tomes.bat</code></td><td>Docker Desktop's Start button, or <code>Start Tomes.command</code></td><td><code>./tomes.sh start</code></td></tr><tr><td>Stop it</td><td>Docker Desktop's Stop button, or <code>Stop-Tomes.bat</code></td><td>Docker Desktop's Stop button, or <code>Stop Tomes.command</code></td><td><code>./tomes.sh stop</code></td></tr><tr><td>Update to the newest version</td><td>See <a href="#updating">Updating</a></td><td>See <a href="#updating">Updating</a></td><td>See <a href="#updating">Updating</a></td></tr><tr><td>See what it is printing</td><td><code>Logs-Tomes.bat</code></td><td><code>Logs Tomes.command</code></td><td><code>./tomes.sh logs</code></td></tr></tbody></table>
+<p>To turn an add-on on or off, run the Stop launcher and then the Start launcher. Start on its own leaves a running Tomes as it is.</p>
+<p><a id="updating"></a></p>
+<h2 id="updating">Updating</h2>
+<p>The Docker version updates outside the app. In Tomes, <strong>Settings → Maintenance → Updates → Check</strong> says whether a newer version is out and links here.</p>
+<ol>
+<li>Run the Update launcher in the <code>docker</code> folder: <code>Update-Tomes.bat</code> (Windows), <code>Update Tomes.command</code> (macOS) or <code>./tomes.sh update</code> (Linux).</li>
+<li>It gets the newest Tomes, builds or downloads it, and starts it again. This can take a few minutes.</li>
+<li>Open Tomes as usual. Your keys, settings, library, recordings, lore and Claude Code and Codex logins are kept.</li>
+</ol>
+<p>If you downloaded a ZIP rather than cloning, download the newest ZIP, unzip it over the old folder (keep your <code>.env</code> and <code>data</code> folder), then run the Update launcher.</p>
+<h2 id="8-asking-for-help">8. Asking for help</h2>
+<p>Run the Support launcher (<code>Support-Tomes.bat</code>, <code>Support Tomes.command</code> or <code>./tomes.sh support</code>). It writes one text file beside the launchers and sends nothing anywhere. Folder names, sign-in tokens, API keys and e-mail addresses are taken out. Read it before you send it: the log may name your sessions and files.</p>
+<hr>
+<h2 id="transcription-and-graphics-cards">Transcription and graphics cards</h2>
+<p>Whisper and Python are built in, so there is nothing to install for audio transcription.</p>
+<ul>
+<li><strong>NVIDIA card:</strong> you need a driver that supports CUDA 12.4 or newer. Run <code>nvidia-smi</code> and read the CUDA version on its first lines. On Linux you also need the <a href="https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html" rel="noopener">NVIDIA Container Toolkit</a>. Docker Desktop on Windows needs nothing extra.</li>
+<li><strong>Anything else, and every Mac:</strong> transcription runs on the processor, which is much slower. Setting <code>TOMES_GPU=off</code> in <code>.env</code> stops Tomes using the card.</li>
+<li>The first transcription downloads the Whisper model, about 3 GB, once.</li>
+</ul>
+<h2 id="if-something-goes-wrong">If something goes wrong</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody><tr><td><code>port is already allocated</code></td><td>Something else uses port 5180. Put <code>TOMES_PORT=5181</code> in <code>.env</code> and start again.</td></tr><tr><td>macOS says the <code>.command</code> file cannot be opened</td><td>Open <strong>System Settings → Privacy &#x26; Security</strong>, choose <strong>Open Anyway</strong>, or run <code>bash tomes.sh start</code> in Terminal.</td></tr><tr><td>Linux: <code>Docker refused your user</code></td><td>Run <code>sudo usermod -aG docker "$USER"</code>, log out and back in, then start again. Do not use <code>sudo</code> with the launcher.</td></tr><tr><td>The page says to open Tusk's Tomes with the launcher</td><td>Run the start launcher. It signs your browser in.</td></tr><tr><td>You started Tomes from Docker Desktop and the page says to sign in</td><td>Open the container's <strong>Logs</strong> in Docker Desktop and click the <code>Sign in once from Docker Desktop</code> link, or run the start launcher. Each browser signs in once. The address is <a href="http://localhost:5180" rel="noopener">http://localhost:5180</a>.</td></tr><tr><td>The Claude Code or Codex row says <code>spawn claude ENOENT</code> or <code>spawn codex ENOENT</code></td><td>That tool is not downloaded yet. Sign in to it, then press <strong>Check again</strong>.</td></tr><tr><td>The first transcription seems stuck</td><td>It is downloading the Whisper model. The Logs launcher shows progress.</td></tr><tr><td>Docker Desktop did not start within two minutes (Windows)</td><td>See the first row of the troubleshooting table in the <a href="https://github.com/KochiTusker/Tusks-Tomes/blob/main/docker/README.md#if-something-goes-wrong" rel="noopener">full guide</a>.</td></tr></tbody></table>
+<p>More cases, backups and uninstalling are in the <a href="https://github.com/KochiTusker/Tusks-Tomes/blob/main/docker/README.md" rel="noopener">full guide</a>. Known gaps are on <a href="/Tusks-Tomes/docs/troubleshooting/known-issues/">Known issues</a>.</p>
+    </article>
+    <p class="edit-link"><a href="https://github.com/KochiTusker/Tusks-Tomes/blob/main/docs/getting-started/docker.md" rel="noopener">Improve this page on GitHub →</a></p>
+  </main>
+</div>
+<footer class="site-foot">
+  <p>Tusk's Tomes — free, open source, MIT licensed. Runs on your own machine.</p>
+  <p><a href="https://github.com/KochiTusker/Tusks-Tomes" rel="noopener">GitHub</a> · <a href="/Tusks-Tomes/docs/">Documentation</a> · <a href="https://github.com/KochiTusker/Tusks-Tomes/blob/main/LICENSE" rel="noopener">Licence</a></p>
+</footer>
+
+</body>
+</html>
