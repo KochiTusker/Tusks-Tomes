@@ -1,24 +1,75 @@
 // Unified "Lore Source" control at the top of the Tome of Lore tab. Shows which
 // source grounds chronicles right now — the Tusks-Lore folder or a read-only
 // Obsidian vault — and, when the Obsidian add-on is loaded, lets the user switch
-// between them in one place. The detailed vault config (path, readiness, Mode-B,
-// graphify) stays in Settings; this card and the Settings panel both POST the
-// same /api/obsidian/config and refresh the shared lore-documents cache, so they
-// stay in sync.
+// between them in one place. It also chooses or changes the vault itself, through
+// the same folder window as the Obsidian Vault Lore card below (pickVaultFolder).
+// The detailed vault config (readiness, Mode-B, graphify) stays in that card;
+// both POST the same /api/obsidian/config and refresh the shared lore-documents
+// cache, so they stay in sync.
 
-import { useCallback, useState } from 'react'
-import { BookMarked, FolderTree } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { BookMarked, FolderSearch, FolderTree } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/platform/ui/card'
 import { refreshLoreDocuments, useLoreDocuments } from '@/features/lore/hooks/useLoreDocuments'
 import { startVaultMapPass } from '@/features/lore/lib/vaultMap'
-import { SWITCH_TAB_EVENT } from '@/platform/lib/appEvents'
+import { Button } from '@/platform/ui/button'
+import { pickVaultFolder } from '@/features/lore/lib/browserFolder'
 
 export function LoreSourceCard() {
   const lore = useLoreDocuments()
   const [busy, setBusy] = useState(false)
 
   const onObsidian = lore.source === 'obsidian-vault'
+  const [vaultPath, setVaultPath] = useState('')
+
+  const readConfig = useCallback(async () => {
+    const statusRes = await fetch('/api/obsidian/status')
+    const cfg = statusRes.ok
+      ? ((await statusRes.json()) as { vaultPath: string; modeB: boolean })
+      : { vaultPath: '', modeB: false }
+    setVaultPath(cfg.vaultPath ?? '')
+    return cfg
+  }, [])
+
+  useEffect(() => {
+    void readConfig().catch(() => undefined)
+  }, [readConfig, lore.source])
+
+  /** Opens the folder window and saves the chosen vault, keeping the source
+   *  as it is. Answers the path, or null when nothing was chosen. */
+  const chooseVault = useCallback(async (): Promise<string | null> => {
+    const picked = await pickVaultFolder()
+    if (!picked.ok) {
+      if (picked.reason !== 'cancelled') toast.error(`Couldn't open the folder window: ${picked.detail ?? picked.reason}`)
+      return null
+    }
+    const cfg = await readConfig()
+    const res = await fetch('/api/obsidian/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: onObsidian, vaultPath: picked.path, modeB: cfg.modeB }),
+    })
+    const body = await res.json()
+    if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`)
+    setVaultPath(picked.path)
+    await refreshLoreDocuments()
+    if (onObsidian) startVaultMapPass()
+    return picked.path
+  }, [onObsidian, readConfig])
+
+  const changeVault = useCallback(async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const path = await chooseVault()
+      if (path) toast.success(`Obsidian vault: ${path}`)
+    } catch (err) {
+      toast.error(`Couldn't save the vault: ${(err as Error).message}`)
+    } finally {
+      setBusy(false)
+    }
+  }, [busy, chooseVault])
 
   // POST the same config endpoint the Settings panel uses, then refresh the
   // shared cache so every surface (this card, the KB view, Settings) re-syncs.
@@ -30,16 +81,14 @@ export function LoreSourceCard() {
       setBusy(true)
       try {
         // Read the saved vault config so we preserve vaultPath/modeB.
-        const statusRes = await fetch('/api/obsidian/status')
-        const cfg = statusRes.ok
-          ? ((await statusRes.json()) as { vaultPath: string; modeB: boolean })
-          : { vaultPath: '', modeB: false }
+        const cfg = await readConfig()
 
         if (next === 'obsidian-vault') {
+          // No vault yet: choose one now, in the same click.
           if (!cfg.vaultPath) {
-            toast.info('Set your Obsidian vault path in Settings first, then switch here.')
-            window.dispatchEvent(new CustomEvent(SWITCH_TAB_EVENT, { detail: { tab: 'settings' } }))
-            return
+            const chosen = await chooseVault()
+            if (!chosen) return
+            cfg.vaultPath = chosen
           }
           const ok = window.confirm(
             'Use your Obsidian vault for grounding instead of the lore folder?\n\nYour lore folder stays on disk, untouched — switch back anytime.',
@@ -71,7 +120,7 @@ export function LoreSourceCard() {
         setBusy(false)
       }
     },
-    [busy, onObsidian],
+    [busy, onObsidian, readConfig, chooseVault],
   )
 
   return (
@@ -82,8 +131,9 @@ export function LoreSourceCard() {
           Lore Source
         </CardTitle>
         <CardDescription>
-          Choose which source grounds your chronicles. Everything below reflects the active source.
-          Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
+          Choose which source grounds your chronicles, and which Obsidian vault to use. Everything
+          below reflects the active source; vault readiness and Mode-B are in Obsidian Vault Lore
+          below.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
@@ -117,6 +167,14 @@ export function LoreSourceCard() {
             <BookMarked className="h-3.5 w-3.5" /> Obsidian vault
           </button>
         </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted-foreground">Obsidian vault:</span>
+          <span className="font-mono">{vaultPath || 'none chosen'}</span>
+          <Button variant="outline" size="sm" onClick={() => void changeVault()} disabled={busy}>
+            <FolderSearch className="h-3.5 w-3.5" />
+            <span className="ml-1">{vaultPath ? 'Change vault…' : 'Choose vault…'}</span>
+          </Button>
+        </div>
         <p className="text-xs text-muted-foreground">
           {onObsidian ? (
             <>
@@ -125,8 +183,8 @@ export function LoreSourceCard() {
             </>
           ) : (
             <>
-              Active: <strong>Lore folder</strong>. Your Obsidian vault is configured but not in
-              use.
+              Active: <strong>Lore folder</strong>.{' '}
+              {vaultPath ? 'Your Obsidian vault is chosen but not in use.' : 'No Obsidian vault chosen yet.'}
             </>
           )}
         </p>

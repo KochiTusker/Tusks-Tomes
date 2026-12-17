@@ -288,10 +288,25 @@ cmd_stop() {
   say "Tusk's Tomes is stopped. Your keys, library, recordings and logins are kept."
 }
 
+# A copy built from source gets the newest source first: git pull in a clone.
+# A ZIP download cannot update itself, so it says where to get the new one.
+update_source() {
+  root=$(dirname "$HERE")
+  [ -d "$root/.git" ] || die "This folder was not downloaded with Git. Download the newest ZIP from the Tusk's Tomes page, unpack it over this folder (keep .env and data), then run update again."
+  command -v git >/dev/null 2>&1 || die "Git is not installed, so Tomes cannot get its newest version. Install Git, or download the newest ZIP."
+  changed=$(git -C "$root" status --porcelain --untracked-files=no 2>/dev/null)
+  if [ -n "$changed" ]; then
+    printf ' [error] These files that belong to Tomes have been edited, so nothing was updated:\n%s\n' "$changed"
+    die "Copy out anything you want to keep, then undo those edits (git checkout -- .) and try again."
+  fi
+  say "Getting the newest Tusk's Tomes..."
+  git -C "$root" pull --ff-only || die "The update did not complete. Nothing was changed."
+}
+
 cmd_update() {
   need_docker; compose_files
   case $FILES in
-    *compose.build.yaml*) say "Building Tusk's Tomes from this folder's source..."; dc build --pull ;;
+    *compose.build.yaml*) update_source && say "Building Tusk's Tomes from this folder's source..." && dc build --pull ;;
     *) say "Downloading the newest Tusk's Tomes..."; dc pull ;;
   esac || die "The update did not complete. Nothing was changed."
   cmd_start

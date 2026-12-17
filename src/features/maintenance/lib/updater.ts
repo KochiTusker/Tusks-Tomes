@@ -32,6 +32,9 @@ export type UpdaterStatus = {
   aheadCommits: UpdaterCommit[]
   lastFetchAt?: string
   blockedReason?: string
+  /** Set where the app cannot update itself (the Docker version): the page
+   *  with the update steps, and after a check the newest released version. */
+  updateGuide?: { url: string; latestVersion?: string; available?: boolean }
   /** True iff node_modules/.package-lock.json is older than
    *  package-lock.json — the user pulled new deps but hasn't run
    *  npm install. UI shows a persistent warning banner when set. */

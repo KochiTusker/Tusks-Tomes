@@ -1,5 +1,5 @@
 {
-  "generatedOn": "2026-11-17",
+  "generatedOn": "2026-12-17",
   "source": "openrouter-live",
   "presets": [
     {
@@ -25,7 +25,7 @@
     {
       "id": "openrouter-best",
       "label": "OpenRouter everywhere",
-      "dollars": 0.6648626280000001
+      "dollars": 0.66383300708
     },
     {
       "id": "openrouter-max",
@@ -40,7 +40,7 @@
     {
       "id": "openrouter-hybrid",
       "label": "OpenRouter prose + subscription grounding",
-      "dollars": 0.5886176280000001
+      "dollars": 0.58758800708
     },
     {
       "id": "free-subscription",

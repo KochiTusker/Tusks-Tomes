@@ -24,7 +24,8 @@ you know where you're likely to be the first person down a path.
 | Area | Status |
 |---|---|
 | **Windows** | The tested platform. Day-to-day development and all release verification happen here. |
-| **Linux / macOS** | **Not tested.** The current build is expected to work — the codebase is cross-platform and CI runs the suite on Ubuntu — but no one has run the full app end-to-end on either. Assume rough edges and please [report them](https://github.com/KochiTusker/Tusks-Tomes/issues/new/choose). |
+| **Linux / macOS** | **Not tested.** The current build is expected to work — the codebase is cross-platform and CI runs the suite on Ubuntu — but no one has run the full app end-to-end on either without Docker. Docker on macOS and Linux is also unproven; see the Docker row below. Assume rough edges and please [report them](https://github.com/KochiTusker/Tusks-Tomes/issues/new/choose). |
+| **Docker** | Proven on Windows with Docker Desktop. The macOS and Linux launchers are written but not yet proven on real machines. The Apple Silicon and ARM Linux image has been built and run on a real ARM machine, where transcription works but runs on the processor and is slow. Transcription on a graphics card is NVIDIA-only. See [Install with Docker](../getting-started/docker.md). |
 | **Cloud providers (Gemini / OpenRouter)** | Well exercised. This is the main path. |
 | **Claude Code add-on** | Exercised. |
 | **Codex add-on** | **Partially tested.** The provider, routing and usage-limit handling are covered by tests, but it has had far less real-session mileage than the cloud path. |
@@ -49,6 +50,30 @@ phases (grounding, audit, extras) locally; **Phase 3 — the chronicle —
 goes to a cloud model or a Claude Code / Codex subscription**. That is what per-phase
 [hybrid routing](../models/per-phase-routing.md) exists for, and it keeps the prose quality where
 it matters while cutting most of the token cost.
+
+---
+
+# Fixed in v2.9.2, v2.9.1 and v2.9.0
+
+- **No obvious place to choose the Obsidian vault (2.9.2).** Switching the
+  lore source to Obsidian with no vault sent you to a Settings tab that no
+  longer holds it. The Lore Source card now chooses and changes the vault.
+- **The Docker Update launcher rebuilt the old code in a cloned copy (2.9.2).**
+  It now gets the newest code first.
+
+- **Docker Desktop's own Start button now works (2.9.1).** Started from
+  Docker Desktop, Tomes could not be opened: the log named a port inside the
+  container, and only a launcher could sign a browser in. The log now shows
+  <http://localhost:5180> and a sign-in link to open once.
+- **Browse… in the Docker version's setup wizard (2.9.1)** opens the browser's
+  own folder window instead of sending you to a launcher.
+- Tomes opens faster and shows an "opening…" page while it loads.
+- Chronicles save under the session number you typed, and the Session label
+  starts from the header's campaign and session number.
+- Gemini's Flash-Lite models are back in the picker.
+- A file you added to the app folder no longer blocks **Apply update**.
+- **Read docs** opens the page it names.
+- Audio transcription works with the newest PyAV.
 
 ---
 

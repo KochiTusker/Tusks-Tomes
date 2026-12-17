@@ -63,7 +63,7 @@ by phase, or take a one-click rung from the guided routing ladder.
 | **One key, no Gemini** | $0.66 | OpenRouter everywhere, each phase on its measured best |
 | **Free** | $0.00 | A Claude Code or Codex plan you already pay for |
 
-Priced on **2026-11-17** against the live OpenRouter catalogue (466 models), and regenerated every time the site is published.
+Priced on **2026-12-17** against the live OpenRouter catalogue (464 models), and regenerated every time the site is published.
 <!-- COSTS:END -->
 
 > [!CAUTION]

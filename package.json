@@ -1,6 +1,6 @@
 {
   "name": "tusks-tomes",
-  "version": "2.9.0",
+  "version": "2.9.2",
   "private": true,
   "type": "module",
   "description": "Tusk's Tomes — local-first D&D session chronicler with multi-provider AI",

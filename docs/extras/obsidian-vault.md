@@ -17,7 +17,7 @@ never written back into the vault.
 
 ![A drawing of what Tusk's Tomes does with an Obsidian vault. At the top right is Tusk's Tomes; at the top left is a disk labelled index cache, outside the vault, and an arrow from Tomes says it keeps its index there. A second arrow from Tomes, labelled reads, points into a dashed box for your Obsidian vault. Inside the box, under Read, always, are two boxes: names and aliases, which become the entity index for Phase 1, and note bodies, which become lore for the chronicle. Under Written, only when you ask, are three gold boxes: Word and PDF notes get a .md copy beside each, Build graphify map writes a graphify-out folder, and Generate CLAUDE.md writes a file at the vault root.](../assets/diagrams/what-tomes-does-in-your-vault.svg)
 
-The entity index (canonical names and aliases) fixes mis-transcribed names in Phase 1, for example "Merr" → "Emeka Corvel". It prefers a curated `_system/entity-index.json` if your vault has one; otherwise it reads each note's frontmatter.
+The entity index (canonical names and aliases) fixes mis-transcribed names in Phase 1, for example "Merr" → "Eamon Corvel". It prefers a curated `_system/entity-index.json` if your vault has one; otherwise it reads each note's frontmatter.
 
 Once a valid vault path is set and selected as the lore source, the `/api/lore` endpoints
 serve vault-derived data transparently; the rest of the pipeline is unchanged.
@@ -108,7 +108,11 @@ Edit your lore in Obsidian; switch back to the lore folder anytime from the same
 
 ## Setup
 
-1. Open the **Tome of Lore** tab and find the **Obsidian Vault Lore** card under **Lore source**. There is nothing to install and no
+1. Open the **Tome of Lore** tab. The **Lore Source** card at the top shows
+   your vault and has **Choose vault…** (or **Change vault…**), which opens the
+   same folder window as **Browse…** below; picking **Obsidian vault** there
+   with no vault chosen opens it too. The rest of this setup is in the
+   **Obsidian Vault Lore** card under **Lore source**. There is nothing to install and no
    restart — it ships with the app and stays inert until you pick it as your
    lore source.
 2. Click **Browse…** to pick your vault, or paste the path (e.g.

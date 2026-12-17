@@ -4,6 +4,8 @@ A complete first-time walkthrough from "I have a session to chronicle" through "
 
 > **Just want the speedrun?** Five bullets: paste transcript → add an API key → click **Run** → answer DM clarifications when prompted → done. Read the rest if any of those steps surprise you.
 
+Not installed yet? [Install with Docker](docker.md) is the recommended route, or see [Installation](installation.md) for the install without Docker.
+
 ---
 
 ## Step 1 — Drop a transcript or recording

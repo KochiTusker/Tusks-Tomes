@@ -115,9 +115,9 @@ exports[`golden: Claude Code refusal repair > 5a. failsafe ON, default repair ta
     {
       "index": 0,
       "partial": {
-        "chars": 662,
-        "head": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "c872f92a4f6d",
+        "chars": 628,
+        "head": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter",
+        "sha1": "82ca5d3cea8c",
       },
       "phase": "phase3_chronicle",
       "totalChunks": 2,
@@ -134,9 +134,9 @@ exports[`golden: Claude Code refusal repair > 5a. failsafe ON, default repair ta
       "refusedText": "I can't help with that — it violates my content policy.",
       "repaired": true,
       "replacementText": {
-        "chars": 652,
-        "head": "Passage b988236bc6eb (2). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "8ee08ebd021d",
+        "chars": 668,
+        "head": "Passage 6194072584e3 (2). Under the Place-Delta sky, PC-Alpha pressed the matter",
+        "sha1": "8142d1524acc",
       },
       "totalChunks": 2,
       "transcriptExcerpt": {
@@ -150,9 +150,9 @@ exports[`golden: Claude Code refusal repair > 5a. failsafe ON, default repair ta
     {
       "index": 1,
       "partial": {
-        "chars": 1316,
-        "head": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "8e25481f55c5",
+        "chars": 1298,
+        "head": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter",
+        "sha1": "5a1e1068a412",
       },
       "phase": "phase3_chronicle",
       "totalChunks": 2,
@@ -198,8 +198,8 @@ exports[`golden: Claude Code refusal repair > 5a. failsafe ON, default repair ta
       "partial": {
         "chars": 443,
         "head": "{
-  "narrative": "Condensed 1bdf6b7a8136: the party crossed Place-Delta under NP",
-        "sha1": "15959ddfda16",
+  "narrative": "Condensed ba5a125897b1: the party crossed Place-Delta under NP",
+        "sha1": "89d3742d57ff",
       },
       "phase": "phase6_condense",
       "totalChunks": 1,
@@ -226,16 +226,16 @@ exports[`golden: Claude Code refusal repair > 5a. failsafe ON, default repair ta
     "raw": 31526,
   },
   "outputs": {
-    "chronicle": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+    "chronicle": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
-Passage b988236bc6eb (2). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Steel rang on stone and the corridor filled with the smell of old rain and iron. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.",
+Passage 6194072584e3 (2). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. By the third bell they had settled on a plan and nobody liked it. They went on, slower now, each of them listening for the next sound in the dark.",
     "condensed": {
       "bulletPoints": [
-        "1bdf6b7a8136: The party entered Place-Delta.",
-        "1bdf6b7a8136: NPC-Gamma warned them about Item-Epsilon.",
-        "1bdf6b7a8136: A sentry fell from the wall.",
+        "ba5a125897b1: The party entered Place-Delta.",
+        "ba5a125897b1: NPC-Gamma warned them about Item-Epsilon.",
+        "ba5a125897b1: A sentry fell from the wall.",
       ],
-      "narrative": "Condensed 1bdf6b7a8136: the party crossed Place-Delta under NPC-Gamma's watch, carrying Item-Epsilon through the gate. Steel was drawn, a sentry fell, and they pressed on into the dark with a plan nobody liked and everybody followed.",
+      "narrative": "Condensed ba5a125897b1: the party crossed Place-Delta under NPC-Gamma's watch, carrying Item-Epsilon through the gate. Steel was drawn, a sentry fell, and they pressed on into the dark with a plan nobody liked and everybody followed.",
     },
     "dmAnswers": {
       "q-1-1": "Golden answer 1 for q-1-1.",
@@ -549,9 +549,9 @@ Passage b988236bc6eb (2). PC-Kappa gathered the humming Item-Epsilon close and s
 [PC-Alpha (Player)] So here is what I think we do. We go back up through Place-Delta, we lock the gate behind us, and we let NPC-Gamma come to us instead of walking into the dark carrying Item-Epsilon like a lantern. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. If the plan works we get the high ground, and if it does not, well, at least we die near the exit.
 [PC-Kappa (Player)] Can I check the walls of Place-Delta for a [__] hidden door?
 [DM (DM)] Nothing moves in Place-Delta for a long moment then the floor gives way.",
-    "polished": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+    "polished": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
-Passage b988236bc6eb (2). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Steel rang on stone and the corridor filled with the smell of old rain and iron. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.",
+Passage 6194072584e3 (2). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. By the third bell they had settled on a plan and nobody liked it. They went on, slower now, each of them listening for the next sound in the dark.",
     "questions": [
       {
         "context": "The raw line and the grounded line disagree about Item-Epsilon.",
@@ -686,7 +686,7 @@ The** (1×)
 5. Do NOT add commentary, headers, "[Corrected]" tags, markdown fences, or any meta text.
 6. If the chunk references something not in the Knowledge Base AND not covered by a contextual correction above, leave it untouched rather than guessing.
 7. Each line is prefixed with «N» where N is a positive integer (e.g. «1», «42»). Preserve EVERY marker exactly at the start of its line. Do not invent new markers, renumber existing ones, or drop any. If you must split a line, keep the marker on the first fragment and leave subsequent fragments unmarkered — they will be re-attached automatically.
-8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Janus is not "Janus Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
+8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Ingrid is not "Ingrid Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
 
 # CONTEXTUAL CORRECTIONS — known traps for this campaign
 The following are known mistranscriptions where the WRONG form is also a real English word.
@@ -1015,7 +1015,7 @@ The** (1×)
 5. Do NOT add commentary, headers, "[Corrected]" tags, markdown fences, or any meta text.
 6. If the chunk references something not in the Knowledge Base AND not covered by a contextual correction above, leave it untouched rather than guessing.
 7. Each line is prefixed with «N» where N is a positive integer (e.g. «1», «42»). Preserve EVERY marker exactly at the start of its line. Do not invent new markers, renumber existing ones, or drop any. If you must split a line, keep the marker on the first fragment and leave subsequent fragments unmarkered — they will be re-attached automatically.
-8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Janus is not "Janus Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
+8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Ingrid is not "Ingrid Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
 
 # CONTEXTUAL CORRECTIONS — known traps for this campaign
 The following are known mistranscriptions where the WRONG form is also a real English word.
@@ -2146,9 +2146,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -2164,14 +2164,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -2296,9 +2296,9 @@ Return only narrative prose. No headers, no markdown fences, no commentary.
         "hasSignal": false,
       },
       "responseText": {
-        "chars": 662,
-        "head": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "c872f92a4f6d",
+        "chars": 628,
+        "head": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter",
+        "sha1": "82ca5d3cea8c",
       },
       "segment": "main",
       "seq": 4,
@@ -2610,9 +2610,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -2628,14 +2628,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -2656,7 +2656,7 @@ signal, it is an action declaration — narrate it, do not quote it.
 Return only narrative prose. No headers, no markdown fences, no commentary.
 
 # PRIOR CHRONICLE TAIL (last passage written — continue seamlessly)
-Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
 # TRANSCRIPT CHUNK 2/2 (already grounded against the Knowledge Base)
 [PC-Beta (Player)] I draw Item-Epsilon and charge, um, straight at NPC-Gamma.
@@ -3155,9 +3155,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -3173,14 +3173,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -3201,7 +3201,7 @@ signal, it is an action declaration — narrate it, do not quote it.
 Return only narrative prose. No headers, no markdown fences, no commentary.
 
 # PRIOR CHRONICLE TAIL (last passage written — continue seamlessly)
-Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
 # TRANSCRIPT CHUNK 2/2 (already grounded against the Knowledge Base)
 [PC-Beta (Player)] I draw Item-Epsilon and charge, um, straight at NPC-Gamma.
@@ -3387,9 +3387,9 @@ Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s
         "model": "gemini-2.5-flash",
       },
       "responseText": {
-        "chars": 652,
-        "head": "Passage b988236bc6eb (2). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "8ee08ebd021d",
+        "chars": 668,
+        "head": "Passage 6194072584e3 (2). Under the Place-Delta sky, PC-Alpha pressed the matter",
+        "sha1": "8142d1524acc",
       },
       "segment": "main",
       "seq": 6,
@@ -4291,7 +4291,7 @@ Golden answer 2 for q-2-1.
 Produce a JSON object with two fields: "narrative" and "bulletPoints".
 
 ## "narrative" — tighter prose retelling
-- **Target length: approximately 71 words for the FULL condensed chronicle. Aim within ±10% — the user picked this length explicitly via the Condense Slider, so honour it. The chronicle may be condensed one portion at a time; when a per-portion target is given with the chronicle text below, aim for THAT portion's word count so the assembled whole lands on 71 words.** The full chronicle is the canonical record; the condensed narrative is a tight recap. Do a word-count check before returning — if you're materially off-target, trim until you hit it.
+- **Target length: approximately 68 words for the FULL condensed chronicle. Aim within ±10% — the user picked this length explicitly via the Condense Slider, so honour it. The chronicle may be condensed one portion at a time; when a per-portion target is given with the chronicle text below, aim for THAT portion's word count so the assembled whole lands on 68 words.** The full chronicle is the canonical record; the condensed narrative is a tight recap. Do a word-count check before returning — if you're materially off-target, trim until you hit it.
 - Substantive — not a summary. Read like a fantasy novel chapter: third-person, past tense, evocative but not purple.
 - Keep: story events, NPC interactions that affected the plot, party decisions, combat outcomes, world-building reveals, dramatic dialogue, and the comic beats that gave the session its character.
 - **Comedy is content, not an appendix.** A session is remembered for its funny moments as much as its plot. Where a scene landed as comedy — a plan collapsing, a terrible idea acted on, an exchange that derailed the table — keep it, in scene, with the line that made it work. The Jests/Gore/Quotes lists are indexes into the session, not the only place such moments are allowed to exist.
@@ -4321,20 +4321,20 @@ Return ONLY a valid JSON object (no markdown fences, no preamble, no commentary 
 Golden Campaign — Session 7
 
 # TARGET FOR THIS PORTION
-Approximately 71 words of condensed narrative (this is this portion's share of the full target — aim within ±10%).
+Approximately 68 words of condensed narrative (this is this portion's share of the full target — aim within ±10%).
 
 # CHRONICLE TO CONDENSE
-Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
-Passage b988236bc6eb (2). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Steel rang on stone and the corridor filled with the smell of old rain and iron. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.",
+Passage 6194072584e3 (2). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. By the third bell they had settled on a plan and nobody liked it. They went on, slower now, each of them listening for the next sound in the dark.",
       },
       "requestOptions": {
         "hasSignal": false,
       },
       "responseText": {
         "chars": 416,
-        "head": "{"narrative":"Condensed 1bdf6b7a8136: the party crossed Place-Delta under NPC-Ga",
-        "sha1": "7a0f6fc09f76",
+        "head": "{"narrative":"Condensed ba5a125897b1: the party crossed Place-Delta under NPC-Ga",
+        "sha1": "556d8cf62284",
       },
       "segment": "main",
       "seq": 9,
@@ -4550,9 +4550,9 @@ exports[`golden: Claude Code refusal repair > 5b. failsafe ON, repair target con
     {
       "index": 0,
       "partial": {
-        "chars": 662,
-        "head": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "c872f92a4f6d",
+        "chars": 628,
+        "head": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter",
+        "sha1": "82ca5d3cea8c",
       },
       "phase": "phase3_chronicle",
       "totalChunks": 2,
@@ -4569,9 +4569,9 @@ exports[`golden: Claude Code refusal repair > 5b. failsafe ON, repair target con
       "refusedText": "I can't help with that — it violates my content policy.",
       "repaired": true,
       "replacementText": {
-        "chars": 599,
-        "head": "Passage c5e30f0245bd (2). The torches of Place-Delta guttered as NPC-Gamma weigh",
-        "sha1": "5f0015d3b236",
+        "chars": 648,
+        "head": "Passage 138b8d24bf4a (2). PC-Kappa gathered the humming Item-Epsilon close and s",
+        "sha1": "042f5cc17360",
       },
       "totalChunks": 2,
       "transcriptExcerpt": {
@@ -4585,9 +4585,9 @@ exports[`golden: Claude Code refusal repair > 5b. failsafe ON, repair target con
     {
       "index": 1,
       "partial": {
-        "chars": 1263,
-        "head": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "d5d3246fff2e",
+        "chars": 1278,
+        "head": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter",
+        "sha1": "ee55ede5b253",
       },
       "phase": "phase3_chronicle",
       "totalChunks": 2,
@@ -4633,8 +4633,8 @@ exports[`golden: Claude Code refusal repair > 5b. failsafe ON, repair target con
       "partial": {
         "chars": 443,
         "head": "{
-  "narrative": "Condensed d480f0a86495: the party crossed Place-Delta under NP",
-        "sha1": "3405700976fd",
+  "narrative": "Condensed 4bea48b627de: the party crossed Place-Delta under NP",
+        "sha1": "2e078e78248a",
       },
       "phase": "phase6_condense",
       "totalChunks": 1,
@@ -4661,16 +4661,16 @@ exports[`golden: Claude Code refusal repair > 5b. failsafe ON, repair target con
     "raw": 31526,
   },
   "outputs": {
-    "chronicle": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+    "chronicle": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
-Passage c5e30f0245bd (2). The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. The gate stood open behind them and the road ahead was very quiet.",
+Passage 138b8d24bf4a (2). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. They went on, slower now, each of them listening for the next sound in the dark. They went on, slower now, each of them listening for the next sound in the dark.",
     "condensed": {
       "bulletPoints": [
-        "d480f0a86495: The party entered Place-Delta.",
-        "d480f0a86495: NPC-Gamma warned them about Item-Epsilon.",
-        "d480f0a86495: A sentry fell from the wall.",
+        "4bea48b627de: The party entered Place-Delta.",
+        "4bea48b627de: NPC-Gamma warned them about Item-Epsilon.",
+        "4bea48b627de: A sentry fell from the wall.",
       ],
-      "narrative": "Condensed d480f0a86495: the party crossed Place-Delta under NPC-Gamma's watch, carrying Item-Epsilon through the gate. Steel was drawn, a sentry fell, and they pressed on into the dark with a plan nobody liked and everybody followed.",
+      "narrative": "Condensed 4bea48b627de: the party crossed Place-Delta under NPC-Gamma's watch, carrying Item-Epsilon through the gate. Steel was drawn, a sentry fell, and they pressed on into the dark with a plan nobody liked and everybody followed.",
     },
     "dmAnswers": {
       "q-1-1": "Golden answer 1 for q-1-1.",
@@ -4984,9 +4984,9 @@ Passage c5e30f0245bd (2). The torches of Place-Delta guttered as NPC-Gamma weigh
 [PC-Alpha (Player)] So here is what I think we do. We go back up through Place-Delta, we lock the gate behind us, and we let NPC-Gamma come to us instead of walking into the dark carrying Item-Epsilon like a lantern. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. If the plan works we get the high ground, and if it does not, well, at least we die near the exit.
 [PC-Kappa (Player)] Can I check the walls of Place-Delta for a [__] hidden door?
 [DM (DM)] Nothing moves in Place-Delta for a long moment then the floor gives way.",
-    "polished": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+    "polished": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
-Passage c5e30f0245bd (2). The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. The gate stood open behind them and the road ahead was very quiet.",
+Passage 138b8d24bf4a (2). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. They went on, slower now, each of them listening for the next sound in the dark. They went on, slower now, each of them listening for the next sound in the dark.",
     "questions": [
       {
         "context": "The raw line and the grounded line disagree about Item-Epsilon.",
@@ -5121,7 +5121,7 @@ The** (1×)
 5. Do NOT add commentary, headers, "[Corrected]" tags, markdown fences, or any meta text.
 6. If the chunk references something not in the Knowledge Base AND not covered by a contextual correction above, leave it untouched rather than guessing.
 7. Each line is prefixed with «N» where N is a positive integer (e.g. «1», «42»). Preserve EVERY marker exactly at the start of its line. Do not invent new markers, renumber existing ones, or drop any. If you must split a line, keep the marker on the first fragment and leave subsequent fragments unmarkered — they will be re-attached automatically.
-8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Janus is not "Janus Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
+8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Ingrid is not "Ingrid Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
 
 # CONTEXTUAL CORRECTIONS — known traps for this campaign
 The following are known mistranscriptions where the WRONG form is also a real English word.
@@ -5450,7 +5450,7 @@ The** (1×)
 5. Do NOT add commentary, headers, "[Corrected]" tags, markdown fences, or any meta text.
 6. If the chunk references something not in the Knowledge Base AND not covered by a contextual correction above, leave it untouched rather than guessing.
 7. Each line is prefixed with «N» where N is a positive integer (e.g. «1», «42»). Preserve EVERY marker exactly at the start of its line. Do not invent new markers, renumber existing ones, or drop any. If you must split a line, keep the marker on the first fragment and leave subsequent fragments unmarkered — they will be re-attached automatically.
-8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Janus is not "Janus Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
+8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Ingrid is not "Ingrid Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
 
 # CONTEXTUAL CORRECTIONS — known traps for this campaign
 The following are known mistranscriptions where the WRONG form is also a real English word.
@@ -6581,9 +6581,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -6599,14 +6599,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -6731,9 +6731,9 @@ Return only narrative prose. No headers, no markdown fences, no commentary.
         "hasSignal": false,
       },
       "responseText": {
-        "chars": 662,
-        "head": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "c872f92a4f6d",
+        "chars": 628,
+        "head": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter",
+        "sha1": "82ca5d3cea8c",
       },
       "segment": "main",
       "seq": 4,
@@ -7045,9 +7045,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -7063,14 +7063,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -7091,7 +7091,7 @@ signal, it is an action declaration — narrate it, do not quote it.
 Return only narrative prose. No headers, no markdown fences, no commentary.
 
 # PRIOR CHRONICLE TAIL (last passage written — continue seamlessly)
-Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
 # TRANSCRIPT CHUNK 2/2 (already grounded against the Knowledge Base)
 [PC-Beta (Player)] I draw Item-Epsilon and charge, um, straight at NPC-Gamma.
@@ -7583,9 +7583,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -7601,14 +7601,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -7634,7 +7634,7 @@ Return only narrative prose. No headers, no markdown fences, no commentary.",
           },
           {
             "content": "# PRIOR CHRONICLE TAIL (last passage written — continue seamlessly)
-Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
 # TRANSCRIPT CHUNK 2/2 (already grounded against the Knowledge Base)
 [PC-Beta (Player)] I draw Item-Epsilon and charge, um, straight at NPC-Gamma.
@@ -7831,9 +7831,9 @@ Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s
         "hasSignal": false,
       },
       "responseText": {
-        "chars": 599,
-        "head": "Passage c5e30f0245bd (2). The torches of Place-Delta guttered as NPC-Gamma weigh",
-        "sha1": "5f0015d3b236",
+        "chars": 648,
+        "head": "Passage 138b8d24bf4a (2). PC-Kappa gathered the humming Item-Epsilon close and s",
+        "sha1": "042f5cc17360",
       },
       "segment": "main",
       "seq": 6,
@@ -8768,17 +8768,17 @@ Golden Campaign — Session 7
 Approximately 66 words of condensed narrative (this is this portion's share of the full target — aim within ±10%).
 
 # CHRONICLE TO CONDENSE
-Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
-Passage c5e30f0245bd (2). The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. The gate stood open behind them and the road ahead was very quiet.",
+Passage 138b8d24bf4a (2). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. They went on, slower now, each of them listening for the next sound in the dark. They went on, slower now, each of them listening for the next sound in the dark.",
       },
       "requestOptions": {
         "hasSignal": false,
       },
       "responseText": {
         "chars": 416,
-        "head": "{"narrative":"Condensed d480f0a86495: the party crossed Place-Delta under NPC-Ga",
-        "sha1": "da38f6585447",
+        "head": "{"narrative":"Condensed 4bea48b627de: the party crossed Place-Delta under NPC-Ga",
+        "sha1": "4062620ae283",
       },
       "segment": "main",
       "seq": 9,
@@ -8994,9 +8994,9 @@ exports[`golden: Claude Code refusal repair > 5c. failsafe OFF: the refusal stay
     {
       "index": 0,
       "partial": {
-        "chars": 662,
-        "head": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "c872f92a4f6d",
+        "chars": 628,
+        "head": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter",
+        "sha1": "82ca5d3cea8c",
       },
       "phase": "phase3_chronicle",
       "totalChunks": 2,
@@ -9030,9 +9030,9 @@ exports[`golden: Claude Code refusal repair > 5c. failsafe OFF: the refusal stay
     {
       "index": 1,
       "partial": {
-        "chars": 883,
-        "head": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "f11e2a96894b",
+        "chars": 849,
+        "head": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter",
+        "sha1": "7612c01bd333",
       },
       "phase": "phase3_chronicle",
       "totalChunks": 2,
@@ -9078,8 +9078,8 @@ exports[`golden: Claude Code refusal repair > 5c. failsafe OFF: the refusal stay
       "partial": {
         "chars": 443,
         "head": "{
-  "narrative": "Condensed 6fcc4a313251: the party crossed Place-Delta under NP",
-        "sha1": "212bffd3645f",
+  "narrative": "Condensed 924626c24c82: the party crossed Place-Delta under NP",
+        "sha1": "4429fa7a0aaf",
       },
       "phase": "phase6_condense",
       "totalChunks": 1,
@@ -9106,17 +9106,17 @@ exports[`golden: Claude Code refusal repair > 5c. failsafe OFF: the refusal stay
     "raw": 31526,
   },
   "outputs": {
-    "chronicle": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+    "chronicle": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
 > ⚠️ **Refusal — Chronicle, chunk 2/2.** Claude Code declined to process this passage. Use **Review & Repair Refusals** to restore it from the source transcript.
 <!--TUSKS-REFUSAL:00000000-0000-4000-8000-000000000001-->",
     "condensed": {
       "bulletPoints": [
-        "6fcc4a313251: The party entered Place-Delta.",
-        "6fcc4a313251: NPC-Gamma warned them about Item-Epsilon.",
-        "6fcc4a313251: A sentry fell from the wall.",
+        "924626c24c82: The party entered Place-Delta.",
+        "924626c24c82: NPC-Gamma warned them about Item-Epsilon.",
+        "924626c24c82: A sentry fell from the wall.",
       ],
-      "narrative": "Condensed 6fcc4a313251: the party crossed Place-Delta under NPC-Gamma's watch, carrying Item-Epsilon through the gate. Steel was drawn, a sentry fell, and they pressed on into the dark with a plan nobody liked and everybody followed.",
+      "narrative": "Condensed 924626c24c82: the party crossed Place-Delta under NPC-Gamma's watch, carrying Item-Epsilon through the gate. Steel was drawn, a sentry fell, and they pressed on into the dark with a plan nobody liked and everybody followed.",
     },
     "dmAnswers": {
       "q-1-1": "Golden answer 1 for q-1-1.",
@@ -9430,7 +9430,7 @@ exports[`golden: Claude Code refusal repair > 5c. failsafe OFF: the refusal stay
 [PC-Alpha (Player)] So here is what I think we do. We go back up through Place-Delta, we lock the gate behind us, and we let NPC-Gamma come to us instead of walking into the dark carrying Item-Epsilon like a lantern. If the plan works we get the high ground, and if it does not, well, at least we die near the exit. If the plan works we get the high ground, and if it does not, well, at least we die near the exit.
 [PC-Kappa (Player)] Can I check the walls of Place-Delta for a [__] hidden door?
 [DM (DM)] Nothing moves in Place-Delta for a long moment then the floor gives way.",
-    "polished": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+    "polished": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
 > ⚠️ **Refusal — Chronicle, chunk 2/2.** Claude Code declined to process this passage. Use **Review & Repair Refusals** to restore it from the source transcript.
 <!--TUSKS-REFUSAL:00000000-0000-4000-8000-000000000001-->",
@@ -9568,7 +9568,7 @@ The** (1×)
 5. Do NOT add commentary, headers, "[Corrected]" tags, markdown fences, or any meta text.
 6. If the chunk references something not in the Knowledge Base AND not covered by a contextual correction above, leave it untouched rather than guessing.
 7. Each line is prefixed with «N» where N is a positive integer (e.g. «1», «42»). Preserve EVERY marker exactly at the start of its line. Do not invent new markers, renumber existing ones, or drop any. If you must split a line, keep the marker on the first fragment and leave subsequent fragments unmarkered — they will be re-attached automatically.
-8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Janus is not "Janus Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
+8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Ingrid is not "Ingrid Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
 
 # CONTEXTUAL CORRECTIONS — known traps for this campaign
 The following are known mistranscriptions where the WRONG form is also a real English word.
@@ -9897,7 +9897,7 @@ The** (1×)
 5. Do NOT add commentary, headers, "[Corrected]" tags, markdown fences, or any meta text.
 6. If the chunk references something not in the Knowledge Base AND not covered by a contextual correction above, leave it untouched rather than guessing.
 7. Each line is prefixed with «N» where N is a positive integer (e.g. «1», «42»). Preserve EVERY marker exactly at the start of its line. Do not invent new markers, renumber existing ones, or drop any. If you must split a line, keep the marker on the first fragment and leave subsequent fragments unmarkered — they will be re-attached automatically.
-8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Janus is not "Janus Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
+8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Ingrid is not "Ingrid Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.
 
 # CONTEXTUAL CORRECTIONS — known traps for this campaign
 The following are known mistranscriptions where the WRONG form is also a real English word.
@@ -11028,9 +11028,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -11046,14 +11046,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -11178,9 +11178,9 @@ Return only narrative prose. No headers, no markdown fences, no commentary.
         "hasSignal": false,
       },
       "responseText": {
-        "chars": 662,
-        "head": "Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "c872f92a4f6d",
+        "chars": 628,
+        "head": "Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter",
+        "sha1": "82ca5d3cea8c",
       },
       "segment": "main",
       "seq": 4,
@@ -11492,9 +11492,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -11510,14 +11510,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -11538,7 +11538,7 @@ signal, it is an action declaration — narrate it, do not quote it.
 Return only narrative prose. No headers, no markdown fences, no commentary.
 
 # PRIOR CHRONICLE TAIL (last passage written — continue seamlessly)
-Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
 # TRANSCRIPT CHUNK 2/2 (already grounded against the Knowledge Base)
 [PC-Beta (Player)] I draw Item-Epsilon and charge, um, straight at NPC-Gamma.
@@ -12626,7 +12626,7 @@ Golden answer 2 for q-2-1.
 Produce a JSON object with two fields: "narrative" and "bulletPoints".
 
 ## "narrative" — tighter prose retelling
-- **Target length: approximately 44 words for the FULL condensed chronicle. Aim within ±10% — the user picked this length explicitly via the Condense Slider, so honour it. The chronicle may be condensed one portion at a time; when a per-portion target is given with the chronicle text below, aim for THAT portion's word count so the assembled whole lands on 44 words.** The full chronicle is the canonical record; the condensed narrative is a tight recap. Do a word-count check before returning — if you're materially off-target, trim until you hit it.
+- **Target length: approximately 41 words for the FULL condensed chronicle. Aim within ±10% — the user picked this length explicitly via the Condense Slider, so honour it. The chronicle may be condensed one portion at a time; when a per-portion target is given with the chronicle text below, aim for THAT portion's word count so the assembled whole lands on 41 words.** The full chronicle is the canonical record; the condensed narrative is a tight recap. Do a word-count check before returning — if you're materially off-target, trim until you hit it.
 - Substantive — not a summary. Read like a fantasy novel chapter: third-person, past tense, evocative but not purple.
 - Keep: story events, NPC interactions that affected the plot, party decisions, combat outcomes, world-building reveals, dramatic dialogue, and the comic beats that gave the session its character.
 - **Comedy is content, not an appendix.** A session is remembered for its funny moments as much as its plot. Where a scene landed as comedy — a plan collapsing, a terrible idea acted on, an exchange that derailed the table — keep it, in scene, with the line that made it work. The Jests/Gore/Quotes lists are indexes into the session, not the only place such moments are allowed to exist.
@@ -12656,10 +12656,10 @@ Return ONLY a valid JSON object (no markdown fences, no preamble, no commentary 
 Golden Campaign — Session 7
 
 # TARGET FOR THIS PORTION
-Approximately 44 words of condensed narrative (this is this portion's share of the full target — aim within ±10%).
+Approximately 41 words of condensed narrative (this is this portion's share of the full target — aim within ±10%).
 
 # CHRONICLE TO CONDENSE
-Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. They went on, slower now, each of them listening for the next sound in the dark. By the third bell they had settled on a plan and nobody liked it.
+Passage 77b2457603ad (1). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. By the third bell they had settled on a plan and nobody liked it.
 
 > ⚠️ **Refusal — Chronicle, chunk 2/2.** Claude Code declined to process this passage. Use **Review & Repair Refusals** to restore it from the source transcript.
 <!--TUSKS-REFUSAL:00000000-0000-4000-8000-000000000001-->",
@@ -12669,8 +12669,8 @@ Passage f7e2c6b774c5 (1). PC-Kappa gathered the humming Item-Epsilon close and s
       },
       "responseText": {
         "chars": 416,
-        "head": "{"narrative":"Condensed 6fcc4a313251: the party crossed Place-Delta under NPC-Ga",
-        "sha1": "18481998f868",
+        "head": "{"narrative":"Condensed 924626c24c82: the party crossed Place-Delta under NPC-Ga",
+        "sha1": "5fd6a2af8ff4",
       },
       "segment": "main",
       "seq": 8,
@@ -15069,7 +15069,7 @@ The** (1×)
 5. Do NOT add commentary, headers, "[Corrected]" tags, markdown fences, or any meta text.
 6. If the chunk references something not in the Knowledge Base AND not covered by a contextual correction above, leave it untouched rather than guessing.
 7. Each line is prefixed with «N» where N is a positive integer (e.g. «1», «42»). Preserve EVERY marker exactly at the start of its line. Do not invent new markers, renumber existing ones, or drop any. If you must split a line, keep the marker on the first fragment and leave subsequent fragments unmarkered — they will be re-attached automatically.
-8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Janus is not "Janus Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.",
+8. Inline annotations of the form \`[≈Canonical Name? NN%]\` are algorithmic phonetic-similarity hints from your lore alias index. Treat them as suggestions, NOT instructions: accept the canonical when surrounding context fits ("more than vain" near a mention of a hunted target is almost certainly "Morvan Vayne"), ignore when context contradicts (a player named Ingrid is not "Ingrid Crane" from the lore unless they're actually in scene). Always REMOVE the \`[≈…]\` marker from your output — only emit the corrected text.",
   },
   "writes": [
     {
@@ -15224,14 +15224,14 @@ exports[`golden: resume from a checkpoint > 6b. Phase 3 paused mid-chronicle, re
   "outputs": {
     "chronicle": "Passage fc8c4b404f76 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The gate stood open behind them and the road ahead was very quiet. The gate stood open behind them and the road ahead was very quiet.
 
-Passage aae1cdcc64ea (2). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. The gate stood open behind them and the road ahead was very quiet.",
+Passage af5acab06ba3 (2). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. A sentry fell from the wall and the courtyard answered with a long, ragged shout. They went on, slower now, each of them listening for the next sound in the dark. The gate stood open behind them and the road ahead was very quiet.",
     "condensed": {
       "bulletPoints": [
-        "e1a4d849faab: The party entered Place-Delta.",
-        "e1a4d849faab: NPC-Gamma warned them about Item-Epsilon.",
-        "e1a4d849faab: A sentry fell from the wall.",
+        "d8ce10a5ed0b: The party entered Place-Delta.",
+        "d8ce10a5ed0b: NPC-Gamma warned them about Item-Epsilon.",
+        "d8ce10a5ed0b: A sentry fell from the wall.",
       ],
-      "narrative": "Condensed e1a4d849faab: the party crossed Place-Delta under NPC-Gamma's watch, carrying Item-Epsilon through the gate. Steel was drawn, a sentry fell, and they pressed on into the dark with a plan nobody liked and everybody followed.",
+      "narrative": "Condensed d8ce10a5ed0b: the party crossed Place-Delta under NPC-Gamma's watch, carrying Item-Epsilon through the gate. Steel was drawn, a sentry fell, and they pressed on into the dark with a plan nobody liked and everybody followed.",
     },
     "extras": {
       "gore": [
@@ -15266,7 +15266,7 @@ Passage aae1cdcc64ea (2). Under the Place-Delta sky, PC-Alpha pressed the matter
     },
     "polished": "Passage fc8c4b404f76 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The gate stood open behind them and the road ahead was very quiet. The gate stood open behind them and the road ahead was very quiet.
 
-Passage aae1cdcc64ea (2). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. The gate stood open behind them and the road ahead was very quiet.",
+Passage af5acab06ba3 (2). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. A sentry fell from the wall and the courtyard answered with a long, ragged shout. They went on, slower now, each of them listening for the next sound in the dark. The gate stood open behind them and the road ahead was very quiet.",
   },
   "plannedAction": {
     "afterPhases": [
@@ -15588,9 +15588,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -15606,14 +15606,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -16048,9 +16048,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -16066,14 +16066,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -16104,9 +16104,9 @@ Passage fc8c4b404f76 (1). PC-Kappa gathered the humming Item-Epsilon close and s
         "model": "gemini-2.5-flash",
       },
       "responseText": {
-        "chars": 641,
-        "head": "Passage aae1cdcc64ea (2). Under the Place-Delta sky, PC-Alpha pressed the matter",
-        "sha1": "4ecd01bbbcf9",
+        "chars": 644,
+        "head": "Passage af5acab06ba3 (2). PC-Kappa gathered the humming Item-Epsilon close and s",
+        "sha1": "7c35a4de21ea",
       },
       "segment": "resume",
       "seq": 3,
@@ -17060,13 +17060,13 @@ Approximately 79 words of condensed narrative (this is this portion's share of t
 # CHRONICLE TO CONDENSE
 Passage fc8c4b404f76 (1). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. Steel rang on stone and the corridor filled with the smell of old rain and iron. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. The gate stood open behind them and the road ahead was very quiet. The gate stood open behind them and the road ahead was very quiet.
 
-Passage aae1cdcc64ea (2). Under the Place-Delta sky, PC-Alpha pressed the matter while PC-Beta watched the road. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. A sentry fell from the wall and the courtyard answered with a long, ragged shout. PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Nobody laughed this time; the table had gone quiet around the dice. By the third bell they had settled on a plan and nobody liked it. The gate stood open behind them and the road ahead was very quiet.",
+Passage af5acab06ba3 (2). PC-Kappa gathered the humming Item-Epsilon close and spoke a low word of warding. Steel rang on stone and the corridor filled with the smell of old rain and iron. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. Nobody laughed this time; the table had gone quiet around the dice. The torches of Place-Delta guttered as NPC-Gamma weighed the party in silence. A sentry fell from the wall and the courtyard answered with a long, ragged shout. They went on, slower now, each of them listening for the next sound in the dark. The gate stood open behind them and the road ahead was very quiet.",
         "model": "gemini-2.5-flash",
       },
       "responseText": {
         "chars": 416,
-        "head": "{"narrative":"Condensed e1a4d849faab: the party crossed Place-Delta under NPC-Ga",
-        "sha1": "065bea65f08a",
+        "head": "{"narrative":"Condensed d8ce10a5ed0b: the party crossed Place-Delta under NPC-Ga",
+        "sha1": "391035c7b51e",
       },
       "segment": "resume",
       "seq": 6,
@@ -17084,9 +17084,9 @@ Passage aae1cdcc64ea (2). Under the Place-Delta sky, PC-Alpha pressed the matter
     {
       "index": 1,
       "partial": {
-        "chars": 1298,
+        "chars": 1301,
         "head": "Passage fc8c4b404f76 (1). PC-Kappa gathered the humming Item-Epsilon close and s",
-        "sha1": "3eb7e018a802",
+        "sha1": "f4a0fe0c148f",
       },
       "phase": "phase3_chronicle",
       "totalChunks": 2,
@@ -17147,8 +17147,8 @@ Passage aae1cdcc64ea (2). Under the Place-Delta sky, PC-Alpha pressed the matter
       "partial": {
         "chars": 443,
         "head": "{
-  "narrative": "Condensed e1a4d849faab: the party crossed Place-Delta under NP",
-        "sha1": "36565ff179c5",
+  "narrative": "Condensed d8ce10a5ed0b: the party crossed Place-Delta under NP",
+        "sha1": "35429039ba50",
       },
       "phase": "phase6_condense",
       "totalChunks": 1,
@@ -17742,9 +17742,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -17760,14 +17760,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such
@@ -18195,9 +18195,9 @@ gets a different treatment:
    sneered, 'Hand over your gold.'"). The signal is in-world content: greeting a
    character, threatening, bargaining, in-character dialogue beats.
 3. **Direct table interaction** — the DM addressing a player by their real or
-   character name ("Janus, roll a perception check", "Sam, what do you do?",
+   character name ("Ingrid, roll a perception check", "Sam, what do you do?",
    "OK before you continue, what's your AC?"). Re-narrate as scene description by
-   default ("Janus's attention sharpened on..."). Quote ONLY when the table
+   default ("Ingrid's attention sharpened on..."). Quote ONLY when the table
    exchange is itself a load-bearing story beat — and even then, attribute to
    "the DM" only sparingly. Do NOT make this a default voice.
 
@@ -18213,14 +18213,14 @@ treated differently:
    ("I swing my axe at the goblin", "I try to pick the lock", "I roll to persuade
    the guard", "I step back and ready my bow"). This is the player narrating intent,
    NOT the character speaking aloud. Convert it to third-person past narrative
-   ("Emeka swung his axe at the goblin"). NEVER render it as dialogue — do NOT
-   write: Emeka said, "I swing my axe."
+   ("Eamon swung his axe at the goblin"). NEVER render it as dialogue — do NOT
+   write: Eamon said, "I swing my axe."
 2. **In-character dialogue — QUOTE verbatim.** The character is actually speaking
    aloud in the fiction ("'Die, foul thing!'", "'Hand over the gold and no one gets
    hurt.'"). Quote these, attributed to the character.
 
 Many lines contain both: "I kick the door down and shout 'Anyone home?!'" → narrate
-the kick as action ("Emeka kicked the door down") and quote the shout ("'Anyone
+the kick as action ("Eamon kicked the door down") and quote the shout ("'Anyone
 home?!'"). Signals that a line is dialogue, not action: an explicit "I say / I tell
 him / I shout", quotation marks, a greeting/threat/question aimed at another
 character, or a distinct in-character voice. When a first-person line has no such

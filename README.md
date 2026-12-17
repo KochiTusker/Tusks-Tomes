@@ -89,12 +89,15 @@ You install:
 
 You do **not** install these, because they come inside the image: Node.js,
 Python, the Whisper transcription engine, the CUDA libraries (cuDNN, cuBLAS) and
-ffmpeg. You do not need Git either. Claude Code and Codex are not in the image.
-If you use them, they download into your own Docker volume when you sign in.
+ffmpeg. You do not need Git either. Claude Code and Codex come with Docker
+too: the first time you press **Sign in** for one in Settings, Tomes downloads
+it into your own Docker volume, so it can stay up to date and your login is
+never stored in the image.
 
 The image takes about 4.3 GB on disk, and the 3 GB Whisper model downloads the
-first time you transcribe. [`docker/README.md`](docker/README.md) is the full
-guide: launchers, signing in, where your files live, and the Support launcher,
+first time you transcribe. The step-by-step guide is
+[Install with Docker](https://kochitusker.github.io/Tusks-Tomes/docs/getting-started/docker/);
+[`docker/README.md`](docker/README.md) is the full reference: launchers, signing in, where your files live, and the Support launcher,
 which writes one file to attach when you ask for help.
 [Installation](https://kochitusker.github.io/Tusks-Tomes/docs/getting-started/installation/)
 compares the two routes.

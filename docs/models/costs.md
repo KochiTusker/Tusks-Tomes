@@ -27,7 +27,7 @@ a cloud model or a subscription.
 
 Figures are USD for a 3-hour session — about 190k characters of transcript with a furnished campaign’s lore in context.
 
-Priced on **2026-11-17** against the live OpenRouter catalogue (466 models), and regenerated every time the site is published.
+Priced on **2026-12-17** against the live OpenRouter catalogue (464 models), and regenerated every time the site is published.
 <!-- COSTS:END -->
 
 > [!NOTE]

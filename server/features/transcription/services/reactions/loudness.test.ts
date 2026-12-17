@@ -45,12 +45,12 @@ describe('findLoudCues', () => {
 })
 
 describe('tagLoudCues', () => {
-  const sbv = ['0:00:01.000,0:00:02.500', '[Emeka] We march.', '', '0:00:03.000,0:00:04.000', '[Lucian] Never!', ''].join('\n')
+  const sbv = ['0:00:01.000,0:00:02.500', '[Eamon] We march.', '', '0:00:03.000,0:00:04.000', '[Maeve] Never!', ''].join('\n')
 
   it('tags exactly the cues whose timestamps match, once', () => {
     const loud = [{ userId: 'm', absStartMs: 3000, absEndMs: 4000, riseDb: 9 }]
     const once = tagLoudCues(sbv, loud)
-    expect(once).toBe(sbv.replace('[Lucian] Never!', '[Lucian] Never! [loud]'))
+    expect(once).toBe(sbv.replace('[Maeve] Never!', '[Maeve] Never! [loud]'))
     expect(tagLoudCues(once, loud)).toBe(once)
   })
 

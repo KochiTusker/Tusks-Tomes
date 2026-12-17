@@ -19,6 +19,8 @@ import {
   DOCKER_ANSWERS,
   DOCKER_UPDATE_HINT,
   dockerUpdaterStatus,
+  DOCKER_UPDATE_GUIDE,
+  latestReleasedVersion,
   emptyFolder,
   forwardHeaders,
   GRAPHIFY_HINT,
@@ -34,6 +36,7 @@ import {
   makeTokenCheck,
   originAllowed,
   parseCookies,
+  publicLogLine,
   PICK_FOLDER_PATH,
   pickFolderAnswer,
   readableBody,
@@ -44,6 +47,7 @@ import {
   rewriteLocation,
   routeKey,
   signInHint,
+  signInLinkLine,
   stripToken,
   unwritableDirs,
   UPDATER_APPLY_PATH,
@@ -60,9 +64,6 @@ describe('dockerUpdaterStatus', () => {
     const status = dockerUpdaterStatus('2.8.0')
     assert.equal(status.installedViaGit, true)
     assert.equal(status.blockedReason, DOCKER_UPDATE_HINT)
-    assert.match(status.blockedReason, /Update-Tomes\.bat/)
-    assert.match(status.blockedReason, /Update Tomes\.command/)
-    assert.match(status.blockedReason, /tomes\.sh update/)
     assert.equal(status.head.shortSha, 'v2.8.0')
     assert.deepEqual(status.pendingCommits, [])
     assert.equal('remoteName' in status, false)
@@ -70,11 +71,6 @@ describe('dockerUpdaterStatus', () => {
     assert.equal('fetchOk' in status, false)
   })
 
-  it('reports a check as not fetched, so the card never says "up to date"', () => {
-    const check = dockerUpdaterStatus('2.8.0', { check: true })
-    assert.equal(check.fetchOk, false)
-    assert.match(check.fetchError, /Update launcher/)
-  })
 
   it('leaves the version out when it cannot be read', () => {
     assert.equal('head' in dockerUpdaterStatus(null), false)
@@ -141,9 +137,12 @@ describe('dockerAnswer', () => {
     }
   })
 
-  it('answers HEAD wherever it answers GET, as the app\'s router would run the GET handler', () => {
+  it('answers HEAD wherever it answers GET, as the app\'s router would run the GET handler', async () => {
+    const opts = { fetchImpl: async () => new Response(JSON.stringify({ version: '1.0.0' })) }
     for (const row of DOCKER_ANSWERS.filter((entry) => entry.methods.includes('GET'))) {
-      for (const route of row.paths) assert.deepEqual(dockerAnswer('HEAD', route), dockerAnswer('GET', route))
+      for (const route of row.paths) {
+        assert.deepEqual(await dockerAnswer('HEAD', route, opts), await dockerAnswer('GET', route, opts))
+      }
     }
     assert.equal(dockerAnswer('HEAD', '/api/updater/apply'), null)
   })
@@ -517,6 +516,7 @@ describe('the gate in front of a stand-in app', () => {
   it('answers the Updates card itself, and refuses to apply, without asking the app', async () => {
     opts.appVersion = '9.9.9'
     opts.build = '9.9.9-docker.1'
+    opts.fetchImpl = async () => new Response(JSON.stringify({ version: '10.0.0' }))
     try {
       seen.length = 0
       const headers = { cookie, origin: `http://localhost:${opts.publicPort}` }
@@ -525,7 +525,9 @@ describe('the gate in front of a stand-in app', () => {
       assert.match(status.head.subject, /build 9\.9\.9-docker\.1$/)
       assert.equal(status.blockedReason, DOCKER_UPDATE_HINT)
       const check = JSON.parse((await request('/api/updater/check', { method: 'POST', headers })).body)
-      assert.equal(check.fetchOk, false)
+      assert.equal(check.fetchOk, true)
+      assert.equal(check.updateGuide.available, true)
+      assert.equal(check.updateGuide.latestVersion, '10.0.0')
       const apply = await request(UPDATER_APPLY_PATH, { method: 'POST', headers, body: '{}' })
       assert.equal(apply.status, 412)
       assert.equal(JSON.parse(apply.body).error, DOCKER_UPDATE_HINT)
@@ -533,6 +535,7 @@ describe('the gate in front of a stand-in app', () => {
     } finally {
       delete opts.appVersion
       delete opts.build
+      delete opts.fetchImpl
     }
   })
 
@@ -791,5 +794,63 @@ describe('the gate in front of a stand-in app', () => {
     const res = await request('/__gate/health')
     assert.equal(res.status, 200)
     assert.deepEqual(JSON.parse(res.body), { ok: true })
+  })
+})
+
+describe('publicLogLine', () => {
+  it("shows the address people open, not the app's inside port", () => {
+    assert.equal(
+      publicLogLine("  Tusk's Tomes — http://127.0.0.1:5173 (starting…)", 5173, 5180),
+      "  Tusk's Tomes — http://localhost:5180 (starting…)",
+    )
+  })
+  it('says how to sign in on the ready line', () => {
+    assert.equal(
+      publicLogLine('  READY in 0.31s — http://127.0.0.1:5173', 5173, 5180),
+      '  READY in 0.31s — http://localhost:5180 (open it with the start launcher, which signs this browser in)',
+    )
+  })
+  it('leaves other lines alone', () => {
+    assert.equal(publicLogLine('[addons] "Audio Transcription" loaded', 5173, 5180), '[addons] "Audio Transcription" loaded')
+    assert.equal(publicLogLine('see http://127.0.0.1:11434', 5173, 5180), 'see http://127.0.0.1:11434')
+  })
+})
+
+describe('signInLinkLine', () => {
+  it('names the published address with the key the Support launcher removes', () => {
+    const line = signInLinkLine(5180, TOKEN)
+    assert.equal(line, `[gate] Sign in once from Docker Desktop: open http://localhost:5180/?tomes_token=${TOKEN}`)
+    assert.equal(line.replace(/(tomes_token=)[A-Za-z0-9_-]+/, '$1<removed>').includes(TOKEN), false)
+  })
+  it('the sign-in page says where the link is', () => {
+    assert.match(signInHint(), /Docker Desktop\? Open the sign-in link in this container's Logs/)
+  })
+})
+
+describe('the Docker update check', () => {
+  const pkg = (version) => async () => new Response(JSON.stringify({ name: 'tusks-tomes', version }))
+  it('links the update page from the status, without checking', () => {
+    const status = dockerUpdaterStatus('2.9.1')
+    assert.deepEqual(status.updateGuide, { url: DOCKER_UPDATE_GUIDE })
+    assert.match(DOCKER_UPDATE_GUIDE, /^https:\/\/kochitusker\.github\.io\/Tusks-Tomes\/.*#updating$/)
+  })
+  it('says an update is available when the released version is newer', async () => {
+    const latest = await latestReleasedVersion(pkg('2.10.0'))
+    const check = dockerUpdaterStatus('2.9.1', { check: true, latest })
+    assert.equal(check.fetchOk, true)
+    assert.deepEqual(check.updateGuide, { url: DOCKER_UPDATE_GUIDE, latestVersion: '2.10.0', available: true })
+  })
+  it('says up to date on the same or an older release', async () => {
+    for (const v of ['2.9.1', '2.9.0']) {
+      const check = dockerUpdaterStatus('2.9.1', { check: true, latest: await latestReleasedVersion(pkg(v)) })
+      assert.equal(check.updateGuide.available, false)
+    }
+  })
+  it('reports a failed check plainly', async () => {
+    const latest = await latestReleasedVersion(async () => { throw new Error('offline') })
+    const check = dockerUpdaterStatus('2.9.1', { check: true, latest })
+    assert.equal(check.fetchOk, false)
+    assert.match(check.fetchError, /could not reach GitHub/)
+    assert.deepEqual(check.updateGuide, { url: DOCKER_UPDATE_GUIDE })
   })
 })

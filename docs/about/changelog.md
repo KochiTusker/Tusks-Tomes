@@ -4,6 +4,32 @@ What changed between versions. The rest of the documentation describes how the
 current version works and does not carry version history — if you want to know
 what something used to do, this is the page for it.
 
+## 2026-12 — Choose your vault from the lore card, and Docker updates (2.9.2)
+
+- The **Lore Source** card at the top of the Tome of Lore shows your Obsidian
+  vault and has **Choose vault…** / **Change vault…**, so you never need the
+  guided setup to pick or change it. Picking **Obsidian vault** with no vault
+  chosen opens the folder window instead of sending you to another tab.
+- In the Docker version, **Settings → Maintenance → Updates → Check** says
+  whether a newer version is out and links to
+  [Updating](../getting-started/docker.md#updating), the one page with the
+  update steps.
+- The Docker Update launcher gets the newest code in a cloned copy before it
+  rebuilds; a ZIP download is told to get the newest ZIP.
+
+## 2026-12 — Docker guide and a clearer Docker log (2.9.1)
+
+- A step-by-step [Docker install guide](../getting-started/docker.md) on the
+  docs site and in the Help tab.
+- Docker Desktop's own Start and Stop buttons are enough day to day. The log
+  shows the address you can open, <http://localhost:5180>, and a link that
+  signs a new browser in once, so no launcher is needed after the first start.
+- In the Docker version, **Browse…** for the Obsidian vault in the setup
+  wizard opens your browser's own folder window, as the Lore settings already
+  did.
+- The docs say plainly that Claude Code and Codex come with the Docker
+  version: they download into your own Docker volume when you first sign in.
+
 ## 2026-12 — One folder for Tomes and Vault, and Docker in the box
 
 **Version 2.9.0: the Docker version ships with Tomes, transcription can run

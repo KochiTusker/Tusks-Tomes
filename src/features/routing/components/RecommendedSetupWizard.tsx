@@ -32,6 +32,7 @@ import {
   DialogTitle,
 } from '@/platform/ui/dialog'
 import { getProvidersSummary, putProviderKey, testProviderKey } from '@/features/providers'
+import { pickVaultFolder as chooseVaultFolder } from '@/features/lore'
 import { getRouting, putRouting } from '@/features/routing/lib/routing'
 import {
   streamAddonInstall,
@@ -208,11 +209,9 @@ export function RecommendedSetupWizard({
   async function pickVaultFolder() {
     setScanning(true)
     try {
-      const picked = await fetch('/api/obsidian/pick-folder', { method: 'POST' })
-        .then((r) => r.json())
-        .catch(() => null)
-      if (!picked?.ok || !picked.path) {
-        if (picked?.reason && picked.reason !== 'cancelled') {
+      const picked = await chooseVaultFolder()
+      if (!picked.ok) {
+        if (picked.reason !== 'cancelled') {
           toast.error(`Couldn't open the folder picker: ${picked.detail ?? picked.reason}`)
         }
         return

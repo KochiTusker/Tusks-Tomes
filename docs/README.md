@@ -13,6 +13,7 @@ contents page.
 
 - [What you need installed](getting-started/requirements.md) — the two required things, and the optional ones
 - [Installation](getting-started/installation.md) — install and first run, start to finish
+- [Install with Docker](getting-started/docker.md) — the recommended install, step by step
 - [Without a terminal](getting-started/without-a-terminal.md) — the same setup with no command line at all
 - [Your first chronicle](getting-started/quickstart.md) — end to end, including what to do if a run stalls
 

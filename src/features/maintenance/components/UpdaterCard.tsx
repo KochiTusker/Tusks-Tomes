@@ -246,7 +246,10 @@ export function UpdaterCard({ devModeUnlocked = false }: UpdaterCardProps = {}) 
       const result = await checkForUpdates()
       setStatus(result)
       if (!result.fetchOk) {
-        toast.error(`Fetch failed: ${result.fetchError ?? 'unknown error'}`)
+        toast.error(result.updateGuide ? (result.fetchError ?? 'Check failed.') : `Fetch failed: ${result.fetchError ?? 'unknown error'}`)
+      } else if (result.updateGuide) {
+        if (result.updateGuide.available) toast.message(`Tusk's Tomes ${result.updateGuide.latestVersion} is available.`)
+        else toast.success('Already up to date.')
       } else if (result.pendingCommits.length === 0) {
         toast.success('Already up to date.')
       } else {
@@ -646,8 +649,32 @@ export function UpdaterCard({ devModeUnlocked = false }: UpdaterCardProps = {}) 
               <span>{formatRelative(status.lastFetchAt)}</span>
             </div>
 
+            {/* Updated outside the app (the Docker version) */}
+            {status.updateGuide && (
+              <div className="space-y-1 rounded-md border border-border bg-muted/30 p-3 text-xs">
+                {status.updateGuide.available ? (
+                  <p className="text-sm font-medium text-violet-700 dark:text-violet-300">
+                    Update available: {status.updateGuide.latestVersion}
+                    {status.head ? ` (you have ${status.head.shortSha})` : ''}
+                  </p>
+                ) : status.updateGuide.latestVersion ? (
+                  <p className="font-medium text-green-700 dark:text-green-300">You're on the latest version.</p>
+                ) : (
+                  <p className="text-muted-foreground">Press Check to see whether a newer version is out.</p>
+                )}
+                <a
+                  href={status.updateGuide.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-primary underline underline-offset-2"
+                >
+                  How to update the Docker version
+                </a>
+              </div>
+            )}
+
             {/* Blocked state */}
-            {isBlocked && (
+            {isBlocked && !status.updateGuide && (
               <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-xs">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                 <div className="space-y-1">

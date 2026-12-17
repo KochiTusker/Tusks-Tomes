@@ -48,11 +48,13 @@ again whenever Docker starts.
 | Start Tomes and open it | `Start-Tomes.bat` | `Start Tomes.command` | `./tomes.sh start` |
 | Stop it | `Stop-Tomes.bat` | `Stop Tomes.command` | `./tomes.sh stop` |
 | Update to the newest version | `Update-Tomes.bat` | `Update Tomes.command` | `./tomes.sh update` |
-| See what it is printing (it also shows an address starting `http://127.0.0.1:5173`; ignore it and use the address the start launcher opens) | `Logs-Tomes.bat` | `Logs Tomes.command` | `./tomes.sh logs` |
+| See what it is printing | `Logs-Tomes.bat` | `Logs Tomes.command` | `./tomes.sh logs` |
 | Set up Claude Code and sign it in to your Claude subscription (or press **Sign in to Claude Code** in Settings → Providers & models, which does the same without a terminal) | `Login-Claude.bat` | `Login Claude.command` | `./tomes.sh login-claude` |
 | Sign Codex in to your ChatGPT subscription | `Login-Codex.bat` | `Login Codex.command` | `./tomes.sh login-codex` |
 | Choose your Obsidian vault (opens a folder window) | `Choose-Obsidian-Vault.bat` | `Choose Obsidian Vault.command` | `./tomes.sh choose-vault` |
 | Write one file about this install, to send when asking for help | `Support-Tomes.bat` | `Support Tomes.command` | `./tomes.sh support` |
+
+After the first start, Docker Desktop's own Start and Stop buttons do the same on the same address, and Tomes comes back when Docker Desktop starts. A browser new to Tomes signs in once with the start launcher or with the `Sign in once from Docker Desktop` link in the container's Logs.
 
 On a Mac you can also run any of these from Terminal: `bash tomes.sh start`.
 
@@ -215,7 +217,7 @@ repair and diagnostics. These differ:
 |---|---|
 | "Install Claude Code" | Press **Sign in to Claude Code** in the Claude Code row: it downloads Claude Code the first time, then signs it in. The Login launcher does the same from a terminal. |
 | "Run `codex login`" | Use the Login-Codex launcher, then press **Check again**. It also downloads Codex the first time. |
-| **Settings → Maintenance → Updates** | Use the Update launcher. The Updates card shows the version you have and says the same. |
+| **Settings → Maintenance → Updates** | Check says whether a newer version is out and links to [Updating](https://kochitusker.github.io/Tusks-Tomes/docs/getting-started/docker/#updating), the one page with the update steps. The card never updates the Docker version itself. |
 | **Settings → Transcription → Install / Uninstall**, "Requires Python on your PATH" | Nothing to install: Python and Whisper are built in. Uninstall answers that Whisper is built in, changes nothing, and transcription still works. |
 | Guided setup offers to install Whisper | Skip that step; Whisper is already built in. |
 | Guided setup's Obsidian vault step | It has no box for a path. Finish it with the Choose Obsidian Vault launcher (see [Your own folders](#your-own-folders)). |
@@ -323,6 +325,7 @@ location**, choose a folder on another drive, then **Apply & restart**.
 | Linux: `Docker refused your user` | Run `sudo usermod -aG docker "$USER"`, log out and back in, then start again. Do not run the launcher with `sudo`. |
 | `port is already allocated` | Something else uses port 5180. Put `TOMES_PORT=5181` in `.env` and start again. |
 | The launcher says Tomes cannot save into a folder | Docker may not use that folder. On Windows or a Mac, check Docker Desktop → **Settings** → **Resources** → **File sharing**. On Linux, the launcher prints the command that lets it in. |
+| You started Tomes from Docker Desktop and the page says to sign in | Open the container's Logs in Docker Desktop and click the `Sign in once from Docker Desktop` link (it carries the key, so don't share it), or run the start launcher. The Support launcher removes the key from what it collects. |
 | The page says to open Tusk's Tomes with the launcher | Run the start launcher; it signs the browser in. Each browser signs in once. To cancel a sign-in link that someone else has seen, run `docker compose exec -w /tomes/home tomes rm .tomes-gate/token` in the folder with the launchers, then run the Stop launcher and the Start launcher. Every browser then signs in again through the start launcher. |
 | The Claude Code or Codex row in **Settings** reads "Couldn't check", with `spawn claude ENOENT` or `spawn codex ENOENT` | That tool is not downloaded yet: Tomes fetches Claude Code and Codex only when you sign in to them. Run the Claude or Codex login launcher, then press **Check again**. |
 | Transcription fails with a message to re-run the Audio Transcription install | The computer was too slow to load the transcription engine in time, which can happen on a slow or emulated one (for example arm64 under emulation). There is nothing to reinstall in Docker. Try again once the computer is idle. |

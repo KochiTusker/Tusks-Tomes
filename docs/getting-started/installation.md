@@ -10,7 +10,7 @@ This page gets you from a fresh `git clone` to a running app, in about five minu
 
 Tomes runs the same code either way. **Docker is the recommended route.** The install on your computer stays available as the alternative. Pick one.
 
-**Recommended: Docker.** You install only Docker Desktop (Windows, macOS) or Docker Engine with Compose (Linux). For transcription on a graphics card, you also need an NVIDIA card with a driver that supports CUDA 12.4 or newer, and on Linux the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html); the launcher checks this and falls back to the processor, and Macs always use the processor. You do **not** need to install Node.js, Python, the Whisper engine (faster-whisper), the CUDA libraries (cuDNN, cuBLAS) or ffmpeg. They are inside the image. Claude Code and Codex are not in the image: they download into your own Docker volume when you sign in. The image is about 4.3 GB on disk, and the 3 GB Whisper model downloads on first transcription. Docker is still in testing before its first public release.
+**Recommended: Docker.** You install only Docker Desktop (Windows, macOS) or Docker Engine with Compose (Linux). For transcription on a graphics card, you also need an NVIDIA card with a driver that supports CUDA 12.4 or newer, and on Linux the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html); the launcher checks this and falls back to the processor, and Macs always use the processor. You do **not** need to install Node.js, Python, the Whisper engine (faster-whisper), the CUDA libraries (cuDNN, cuBLAS) or ffmpeg. They are inside the image. Claude Code and Codex come with Docker: they download into your own Docker volume the first time you sign in, so they stay up to date and no login is stored in the image. The image is about 4.3 GB on disk, and the 3 GB Whisper model downloads on first transcription.
 
 **Without Docker.** You install Node.js 22+, Git, and Python 3.10–3.12 if you want audio transcription. The rest of this page covers it.
 
@@ -24,9 +24,9 @@ Tomes runs the same code either way. **Docker is the recommended route.** The in
 | Choosing folders | Tomes opens a folder window (Tusk's Lore, your Obsidian vault) | Set in a `.env` file beside the launchers; the Obsidian vault has its own Choose Obsidian Vault launcher |
 | Local models (Ollama, LM Studio) | Found at their usual addresses | The same: Tomes reaches them on your PC at their usual addresses |
 | Updates | The **Update** button in Settings | The Update launcher |
-| Status | The tested route | In testing: it runs on one Windows PC and has not yet been installed by anyone else |
+| Status | The tested route | Proven on Windows; the macOS and Linux launchers are not yet proven on real machines |
 
-The Docker guide is [`docker/README.md`](https://github.com/KochiTusker/Tusks-Tomes/blob/main/docker/README.md): install, start, sign in to Claude Code or Codex, where your files live, and what to do when something goes wrong. If something repeats, the Support launcher writes one file (versions, graphics card and driver, Docker) to send with your report. The rest of this page is the install without Docker.
+The step-by-step Docker guide is [Install with Docker](docker.md): install, start, sign in, choose your folders, and what to do when something goes wrong. [`docker/README.md`](https://github.com/KochiTusker/Tusks-Tomes/blob/main/docker/README.md) is the full reference. If something repeats, the Support launcher writes one file (versions, graphics card and driver, Docker) to send with your report. The rest of this page is the install without Docker.
 
 ---
 
@@ -463,6 +463,7 @@ Full details in [Extras & integrations](../extras/README.md).
 - [README](../../README.md) — what Tusk's Tomes is, who it's for, the project story.
 - [Walkthrough](quickstart.md) — your first session, end to end.
 - [Architecture](../about/how-its-built.md) — full system diagram, pipeline phases, module-level walkthrough.
+- [Install with Docker](docker.md) — the recommended route, step by step.
 - [Beginner's guide](without-a-terminal.md) — zero-terminal walkthrough for first-time GitHub users.
 - [Contributing](../../CONTRIBUTING.md) — how to send PRs and file bugs.
 - [Feedback form](https://docs.google.com/forms/d/e/1FAIpQLSdxdqOhb1SQvI3fs50gMJv_Cesh2MuxUm95QO2iZia5sFhyyQ/viewform?usp=header) — drop questions, feature ideas, or chronicle snippets. A community Discord is on the [roadmap](../about/roadmap.md); the form is the interim channel.

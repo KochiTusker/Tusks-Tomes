@@ -8,7 +8,7 @@ just makes things better.
 model**. Everything else on this page is optional, and you can add any of it
 later without reinstalling.
 
-> **Using Docker (recommended)?** You need only Docker Desktop (or Docker Engine with Compose on Linux) and one way to talk to a model; for transcription on an NVIDIA card, a driver that supports CUDA 12.4 or newer, and on Linux the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). Node.js, Git, Python and ffmpeg are not needed: they are inside the image. This page describes the install without Docker.
+> **Using Docker (recommended)?** You need only Docker Desktop (or Docker Engine with Compose on Linux) and one way to talk to a model; for transcription on an NVIDIA card, a driver that supports CUDA 12.4 or newer, and on Linux the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). Node.js, Git, Python and ffmpeg are not needed: they are inside the image. See [Install with Docker](docker.md). This page describes the install without Docker.
 
 | Tier | Meaning |
 |---|---|

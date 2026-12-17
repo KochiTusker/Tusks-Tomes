@@ -125,3 +125,43 @@ describe('UpdaterCard — Apply uses full 40-char sha', () => {
     expect(body.confirmRemoteHead.length).toBe(40)
   })
 })
+
+describe('UpdaterCard — the Docker version updates outside the app', () => {
+  const guideUrl = 'https://kochitusker.github.io/Tusks-Tomes/docs/getting-started/docker/#updating'
+  const dockerStatus = {
+    ...baseStatus,
+    branch: 'Docker version',
+    head: { ...baseStatus.head, shortSha: 'v2.9.2' },
+    remoteHead: undefined,
+    pendingCommits: [],
+    blockedReason: 'This is the Docker version of Tusk\'s Tomes, so it updates outside the app.',
+    remoteName: undefined,
+    updateGuide: { url: guideUrl },
+  }
+  let originalFetch: typeof fetch
+  beforeEach(() => {
+    originalFetch = globalThis.fetch
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url
+      const body = url.endsWith('/api/updater/check')
+        ? { ...dockerStatus, fetchOk: true, updateGuide: { url: guideUrl, latestVersion: '2.10.0', available: true } }
+        : dockerStatus
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }) as unknown as typeof fetch
+  })
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.restoreAllMocks()
+  })
+
+  it('links the update page, offers no Apply, and says when a newer version is out', async () => {
+    const { UpdaterCard } = await import('./UpdaterCard')
+    render(<UpdaterCard />)
+    const link = await screen.findByRole('link', { name: /how to update the docker version/i }, { timeout: 3000 })
+    expect(link).toHaveAttribute('href', guideUrl)
+    expect(screen.queryByText(/update blocked/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /apply/i })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /check/i }))
+    expect(await screen.findByText(/update available: 2\.10\.0 \(you have v2\.9\.2\)/i)).toBeInTheDocument()
+  })
+})

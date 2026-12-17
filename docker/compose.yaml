@@ -35,6 +35,10 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       GATE_PUBLIC_PORT: "${TOMES_PORT:-5180}"
+      # Prints a sign-in link in this container's log, so a Tomes started from
+      # Docker Desktop can be opened without a launcher. Only on this computer:
+      # the image itself never prints it.
+      GATE_LOG_SIGNIN_LINK: "1"
       # Local model runners on this computer, reached on their usual ports.
       # Add a port here if you moved a runner (comma-separated).
       FORWARD_PORTS: "${TOMES_FORWARD_PORTS:-11434,1234,8080,8888}"

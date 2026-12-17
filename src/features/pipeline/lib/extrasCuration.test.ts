@@ -6,19 +6,19 @@ import type { ExtrasOutput } from './types'
 // Invented lines on the synthetic cast; never real session dialogue.
 const EXTRAS: ExtrasOutput = {
   quotes: [
-    { speaker: 'Lucian', line: 'Have you heard of a window?', kind: 'funny' },
+    { speaker: 'Maeve', line: 'Have you heard of a window?', kind: 'funny' },
     {
-      speaker: 'Emeka & Lucian',
-      line: 'Emeka: "Why is it eating my cloak?" / Lucian: "Hungry mule."',
+      speaker: 'Eamon & Maeve',
+      line: 'Eamon: "Why is it eating my cloak?" / Maeve: "Hungry mule."',
       kind: 'funny',
       context: 'The mule is loose.',
       exchange: [
-        { speaker: 'Emeka', line: 'Why is it eating my cloak?' },
-        { speaker: 'Lucian', line: 'Hungry mule.' },
+        { speaker: 'Eamon', line: 'Why is it eating my cloak?' },
+        { speaker: 'Maeve', line: 'Hungry mule.' },
       ],
     },
   ],
-  jests: ['The mule ate Emeka’s cloak while Lucian blamed hunger.'],
+  jests: ['The mule ate Eamon’s cloak while Maeve blamed hunger.'],
   gore: ['A sentry fell from the wall.'],
 }
 
@@ -26,9 +26,9 @@ describe('formatExtrasForCuration', () => {
   it('numbers every entry by list and shows each quote’s shape', () => {
     const out = formatExtrasForCuration(EXTRAS).split('\n')
     expect(out).toEqual([
-      'Q1 [quote, funny, single line] Lucian: "Have you heard of a window?"',
-      'Q2 [quote, funny, exchange of 2 turns] Emeka: "Why is it eating my cloak?" / Lucian: "Hungry mule." (context: The mule is loose.)',
-      'J1 [jest] The mule ate Emeka’s cloak while Lucian blamed hunger.',
+      'Q1 [quote, funny, single line] Maeve: "Have you heard of a window?"',
+      'Q2 [quote, funny, exchange of 2 turns] Eamon: "Why is it eating my cloak?" / Maeve: "Hungry mule." (context: The mule is loose.)',
+      'J1 [jest] The mule ate Eamon’s cloak while Maeve blamed hunger.',
       'G1 [gore] A sentry fell from the wall.',
     ])
   })

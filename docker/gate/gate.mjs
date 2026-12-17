@@ -52,13 +52,37 @@ export const BROWSER_COPY_DIR = '/tmp/tusks-tomes-browser-copy'
 /** Tomes' in-app updater (Settings → Maintenance → Updates) pulls a git
  *  checkout, which the Docker version is not; the gate answers it instead. */
 export const UPDATER_APPLY_PATH = '/api/updater/apply'
+/** The one page that says how to update the Docker version. The steps live
+ *  only there, so changing them never needs a new image. */
+export const DOCKER_UPDATE_GUIDE = 'https://kochitusker.github.io/Tusks-Tomes/docs/getting-started/docker/#updating'
 export const DOCKER_UPDATE_HINT =
-  'This is the Docker version of Tusk\'s Tomes, so it updates with its Update launcher: ' +
-  'Update-Tomes.bat on Windows, Update Tomes.command on a Mac, ./tomes.sh update on Linux. ' +
-  'Your keys, library, recordings and logins are kept.'
-export const DOCKER_CHECK_HINT =
-  'the Docker version checks for updates when you run its Update launcher ' +
-  '(Update-Tomes.bat, Update Tomes.command or ./tomes.sh update)'
+  'This is the Docker version of Tusk\'s Tomes, so it updates outside the app. ' +
+  'Check shows whether a newer version is out; How to update has the steps.'
+/** Where Check reads the newest released version: package.json on the public
+ *  repository's main branch, which moves only when a release is published. */
+const LATEST_PACKAGE_URL = 'https://raw.githubusercontent.com/KochiTusker/Tusks-Tomes/main/package.json'
+const VERSION = /^\d+\.\d+\.\d+$/
+
+/** The newest released version, read when someone presses Check (never in
+ *  the background): `{ version }`, or `{ error }` when it cannot be read. */
+export async function latestReleasedVersion(fetchImpl = fetch) {
+  try {
+    const res = await fetchImpl(LATEST_PACKAGE_URL, { signal: AbortSignal.timeout(10_000) })
+    if (!res.ok) return { error: `GitHub answered ${res.status}` }
+    const version = String((await res.json())?.version ?? '')
+    return VERSION.test(version) ? { version } : { error: 'no version in the answer' }
+  } catch {
+    return { error: 'could not reach GitHub' }
+  }
+}
+
+/** True when `a` is a newer x.y.z version than `b`. */
+function newerVersion(a, b) {
+  const pa = a.split('.').map(Number)
+  const pb = String(b ?? '0.0.0').split('.').map(Number)
+  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0)
+  return false
+}
 /** The app's route for starting Ollama, LM Studio or Unsloth Studio. No
  *  screen calls it today (its button was removed), but it remains. Inside
  *  the container a launch finds no such program while the shell that runs
@@ -122,7 +146,20 @@ const START_LAUNCHERS = [['Start-Tomes.bat', 'on Windows'], ['Start Tomes.comman
  *  nothing in a JSON answer, which the app prints as it is. */
 export function signInHint(name = (launcher) => launcher) {
   const launchers = START_LAUNCHERS.map(([launcher, where]) => `${name(launcher)} ${where}`).join(', ')
-  return `Open Tusk's Tomes with its start launcher: ${launchers}. It signs this browser in.`
+  return (
+    `Open Tusk's Tomes with its start launcher: ${launchers}. It signs this browser in. ` +
+    "Started it from Docker Desktop? Open the sign-in link in this container's Logs once instead."
+  )
+}
+
+/** The container-log line that signs a browser in, for a Tomes started from
+ *  Docker Desktop rather than a launcher. Reading a container's log takes
+ *  the same access to Docker as reading the key off its volume, so the log
+ *  is shown the key only where it is asked for (GATE_LOG_SIGNIN_LINK=1, set
+ *  by the compose file on the user's own computer, never by the image).
+ *  The Support launcher removes `tomes_token=` values from what it collects. */
+export function signInLinkLine(publicPort, token) {
+  return `[gate] Sign in once from Docker Desktop: open http://localhost:${publicPort}/?tomes_token=${token}`
 }
 const COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -214,8 +251,8 @@ export function pickFolderAnswer(vaultDir = VAULT_DIR) {
     ok: false,
     reason: 'unavailable',
     detail:
-      'no Obsidian vault is set up for the Docker version yet: run the Choose Obsidian Vault ' +
-      'launcher beside the start launcher, which opens a folder picker on your computer',
+      'Tomes in Docker has no folder window of its own, so your browser opens its own instead ' +
+      '(or run the Choose Obsidian Vault launcher to keep the vault mounted)',
   }
 }
 
@@ -230,7 +267,7 @@ export function pickFolderAnswer(vaultDir = VAULT_DIR) {
  * to date" when it cannot know. `build` names the image (readBuildIdentity),
  * so what a user reads off the card is enough to run the same one.
  */
-export function dockerUpdaterStatus(appVersion, { check = false, build = null } = {}) {
+export function dockerUpdaterStatus(appVersion, { check = false, build = null, latest = null } = {}) {
   const status = {
     installedViaGit: true,
     branch: 'Docker version',
@@ -246,7 +283,13 @@ export function dockerUpdaterStatus(appVersion, { check = false, build = null } 
     const subject = build ? `Tusk's Tomes in Docker, build ${build}` : 'Tusk\'s Tomes in Docker'
     status.head = { sha: `v${appVersion}`, shortSha: `v${appVersion}`, subject, author: '', date: '' }
   }
-  return check ? { ...status, fetchOk: false, fetchError: DOCKER_CHECK_HINT } : status
+  status.updateGuide = { url: DOCKER_UPDATE_GUIDE }
+  if (!check) return status
+  if (!latest?.version) {
+    return { ...status, fetchOk: false, fetchError: `Couldn't check for a newer version: ${latest?.error ?? 'could not reach GitHub'}` }
+  }
+  const updateGuide = { url: DOCKER_UPDATE_GUIDE, latestVersion: latest.version, available: newerVersion(latest.version, appVersion) }
+  return { ...status, fetchOk: true, updateGuide }
 }
 
 /**
@@ -280,7 +323,14 @@ export const DOCKER_ANSWERS = [
   {
     paths: ['/api/updater/check'],
     methods: ['GET', 'POST'],
-    answer: (opts) => ({ status: 200, body: dockerUpdaterStatus(opts.appVersion, { check: true, build: opts.build }) }),
+    answer: async (opts) => ({
+      status: 200,
+      body: dockerUpdaterStatus(opts.appVersion, {
+        check: true,
+        build: opts.build,
+        latest: await latestReleasedVersion(opts.fetchImpl),
+      }),
+    }),
   },
   {
     paths: [UPDATER_APPLY_PATH],
@@ -504,6 +554,31 @@ export function rewriteLocation(location, appPort, publicPort) {
   return location
 }
 
+/** A line of the app's own log, as the container log shows it. The app
+ *  prints the address it listens on inside the container, which nobody can
+ *  open; the log shows the published address instead, and the ready line
+ *  says how this browser gets signed in. */
+export function publicLogLine(line, appPort, publicPort) {
+  let out = line
+  for (const prefix of [`http://127.0.0.1:${appPort}`, `http://localhost:${appPort}`]) {
+    out = out.split(prefix).join(`http://localhost:${publicPort}`)
+  }
+  if (out !== line && /\bREADY in\b/.test(out)) out += ' (open it with the start launcher, which signs this browser in)'
+  return out
+}
+
+/** Copies a stream of the app's log to `target` line by line through publicLogLine. */
+function relayLog(source, target, appPort, publicPort) {
+  let rest = ''
+  source.setEncoding('utf8')
+  source.on('data', (chunk) => {
+    const lines = (rest + chunk).split('\n')
+    rest = lines.pop() ?? ''
+    for (const line of lines) target.write(publicLogLine(line, appPort, publicPort) + '\n')
+  })
+  source.on('end', () => { if (rest) target.write(publicLogLine(rest, appPort, publicPort) + '\n') })
+}
+
 // ---------------------------------------------------------------------------
 // The gate server
 // ---------------------------------------------------------------------------
@@ -618,7 +693,7 @@ export function createGateServer(opts) {
     // Match the way the app's router does (any case, a trailing slash
     // allowed), so no spelling of a path reaches the app's own handler.
     const route = routeKey(url.pathname)
-    const answer = dockerAnswer(method, route, opts)
+    const answer = await dockerAnswer(method, route, opts)
     if (answer) return sendJson(res, answer)
 
     let body = null
@@ -796,9 +871,11 @@ function main() {
 
   const child = spawn(process.execPath, [appEntry], {
     cwd: appDir,
-    stdio: 'inherit',
+    stdio: ['inherit', 'pipe', 'pipe'],
     env: { ...env, NODE_ENV: 'production', PORT: String(appPort), TUSKS_HOST: appHost },
   })
+  relayLog(child.stdout, process.stdout, appPort, publicPort)
+  relayLog(child.stderr, process.stderr, appPort, publicPort)
 
   for (const port of forwardPorts) startForward(port, forwardHost)
 
@@ -809,6 +886,7 @@ function main() {
   const server = createGateServer({ token, publicPort, appHost, appPort, appVersion, build: identity?.build ?? null })
   server.listen(listenPort, env.GATE_LISTEN ?? '0.0.0.0', () => {
     console.log(`[gate] Tusk's Tomes will answer on http://localhost:${publicPort} (sign in with the start launcher)`)
+    if (env.GATE_LOG_SIGNIN_LINK === '1') console.log(signInLinkLine(publicPort, token))
   })
 
   let stopping = false

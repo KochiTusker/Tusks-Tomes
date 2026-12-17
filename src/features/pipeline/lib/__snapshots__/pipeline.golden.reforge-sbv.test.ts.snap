@@ -4840,10 +4840,10 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
         "chars": 737,
         "head": "{
   "jests": [
-    "Passage 62c73ab056a5: PC-Beta forgot the rope again."
+    "Passage 1e4f411d5c31: PC-Beta forgot the rope again."
   ],
  ",
-        "sha1": "e27d3a135ecc",
+        "sha1": "c3126fd4b3f3",
       },
       "phase": "phase4_extras",
       "totalChunks": 1,
@@ -4897,10 +4897,10 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
           "chars": 737,
           "head": "{
   "jests": [
-    "Passage 62c73ab056a5: PC-Beta forgot the rope again."
+    "Passage 1e4f411d5c31: PC-Beta forgot the rope again."
   ],
  ",
-          "sha1": "e27d3a135ecc",
+          "sha1": "c3126fd4b3f3",
         },
         "phase": "phase4",
         "totalChunks": 1,
@@ -4909,22 +4909,22 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
     {
       "extras": {
         "gore": [
-          "Passage 62c73ab056a5: a sentry fell from the wall of Place-Delta.",
+          "Passage 1e4f411d5c31: a sentry fell from the wall of Place-Delta.",
         ],
         "jests": [
-          "Passage 62c73ab056a5: PC-Beta forgot the rope again.",
+          "Passage 1e4f411d5c31: PC-Beta forgot the rope again.",
         ],
         "quotes": [
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, 62c73ab056a5.",
+            "line": "We hold the line, 1e4f411d5c31.",
             "speaker": "PC-Alpha",
           },
           {
             "exchange": [
               {
-                "line": "You were warned, 62c73ab056a5.",
+                "line": "You were warned, 1e4f411d5c31.",
                 "speaker": "NPC-Gamma",
               },
               {
@@ -4933,7 +4933,7 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
               },
             ],
             "kind": "dark",
-            "line": "NPC-Gamma: "You were warned, 62c73ab056a5." / PC-Beta: "And yet here we are."",
+            "line": "NPC-Gamma: "You were warned, 1e4f411d5c31." / PC-Beta: "And yet here we are."",
             "speaker": "NPC-Gamma & PC-Beta",
           },
         ],
@@ -4942,22 +4942,22 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
     {
       "extras": {
         "gore": [
-          "Passage 62c73ab056a5: a sentry fell from the wall of Place-Delta.",
+          "Passage 1e4f411d5c31: a sentry fell from the wall of Place-Delta.",
         ],
         "jests": [
-          "Passage 62c73ab056a5: PC-Beta forgot the rope again.",
+          "Passage 1e4f411d5c31: PC-Beta forgot the rope again.",
         ],
         "quotes": [
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, 62c73ab056a5.",
+            "line": "We hold the line, 1e4f411d5c31.",
             "speaker": "PC-Alpha",
           },
           {
             "exchange": [
               {
-                "line": "You were warned, 62c73ab056a5.",
+                "line": "You were warned, 1e4f411d5c31.",
                 "speaker": "NPC-Gamma",
               },
               {
@@ -4966,7 +4966,7 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
               },
             ],
             "kind": "dark",
-            "line": "NPC-Gamma: "You were warned, 62c73ab056a5." / PC-Beta: "And yet here we are."",
+            "line": "NPC-Gamma: "You were warned, 1e4f411d5c31." / PC-Beta: "And yet here we are."",
             "speaker": "NPC-Gamma & PC-Beta",
           },
         ],
@@ -4982,22 +4982,22 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
     {
       "extras": {
         "gore": [
-          "Passage 62c73ab056a5: a sentry fell from the wall of Place-Delta.",
+          "Passage 1e4f411d5c31: a sentry fell from the wall of Place-Delta.",
         ],
         "jests": [
-          "Passage 62c73ab056a5: PC-Beta forgot the rope again.",
+          "Passage 1e4f411d5c31: PC-Beta forgot the rope again.",
         ],
         "quotes": [
           {
             "context": "Before the gate.",
             "kind": "funny",
-            "line": "We hold the line, 62c73ab056a5.",
+            "line": "We hold the line, 1e4f411d5c31.",
             "speaker": "PC-Alpha",
           },
           {
             "exchange": [
               {
-                "line": "You were warned, 62c73ab056a5.",
+                "line": "You were warned, 1e4f411d5c31.",
                 "speaker": "NPC-Gamma",
               },
               {
@@ -5006,7 +5006,7 @@ exports[`golden: Reforge > 7b. keep the chronicle, extras from the chronicle on 
               },
             ],
             "kind": "dark",
-            "line": "NPC-Gamma: "You were warned, 62c73ab056a5." / PC-Beta: "And yet here we are."",
+            "line": "NPC-Gamma: "You were warned, 1e4f411d5c31." / PC-Beta: "And yet here we are."",
             "speaker": "NPC-Gamma & PC-Beta",
           },
         ],
@@ -5145,7 +5145,7 @@ correctly. It does NOT license editing a quote: quoted speech stays verbatim.
 
 # SOURCE — NARRATIVE CHRONICLE PROSE 1/1
 This is finished third-person prose, NOT a raw transcript. Spoken lines appear
-inline as attributed quoted speech (e.g. Emeka said, "We march."). Pull the
+inline as attributed quoted speech (e.g. Eamon said, "We march."). Pull the
 verbatim quoted lines for "quotes", and read the surrounding narration for the
 funny / dark beats. (Quotes here are necessarily limited to what the prose
 preserves — that's expected.)
@@ -5333,8 +5333,8 @@ Empty arrays are fine if a category has nothing standout in this chunk.",
       },
       "responseText": {
         "chars": 407,
-        "head": "{"jests":["Passage 62c73ab056a5: PC-Beta forgot the rope again."],"gore":["Passa",
-        "sha1": "0de9becc84ab",
+        "head": "{"jests":["Passage 1e4f411d5c31: PC-Beta forgot the rope again."],"gore":["Passa",
+        "sha1": "b50434ac8a02",
       },
       "segment": "main",
       "seq": 0,
@@ -5367,10 +5367,10 @@ whole has duplicates and uneven quality. Decide which entries to KEEP.
 # THE ENTRIES
 Q = quote (verbatim line or exchange), J = jest (description of a funny
 moment), G = gore (description of a dark or visceral moment).
-Q1 [quote, funny, single line] PC-Alpha: "We hold the line, 62c73ab056a5." (context: Before the gate.)
-Q2 [quote, dark, exchange of 2 turns] NPC-Gamma: "You were warned, 62c73ab056a5." / PC-Beta: "And yet here we are."
-J1 [jest] Passage 62c73ab056a5: PC-Beta forgot the rope again.
-G1 [gore] Passage 62c73ab056a5: a sentry fell from the wall of Place-Delta.
+Q1 [quote, funny, single line] PC-Alpha: "We hold the line, 1e4f411d5c31." (context: Before the gate.)
+Q2 [quote, dark, exchange of 2 turns] NPC-Gamma: "You were warned, 1e4f411d5c31." / PC-Beta: "And yet here we are."
+J1 [jest] Passage 1e4f411d5c31: PC-Beta forgot the rope again.
+G1 [gore] Passage 1e4f411d5c31: a sentry fell from the wall of Place-Delta.
 
 # HOW TO DECIDE
 1. Duplicates: when two entries are the same moment, keep one.
@@ -5396,7 +5396,7 @@ List the id of every entry to keep, from any of the three lists.",
       "requestOptions": {
         "hasSignal": false,
       },
-      "responseText": "UNCLASSIFIED 36675f85e15c",
+      "responseText": "UNCLASSIFIED 4863a9c3255e",
       "segment": "main",
       "seq": 1,
       "via": "fetch POST /api/codex/generate",
@@ -5765,22 +5765,22 @@ Chapter beat 9. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-
     },
     "extras": {
       "gore": [
-        "Passage 62c73ab056a5: a sentry fell from the wall of Place-Delta.",
+        "Passage 1e4f411d5c31: a sentry fell from the wall of Place-Delta.",
       ],
       "jests": [
-        "Passage 62c73ab056a5: PC-Beta forgot the rope again.",
+        "Passage 1e4f411d5c31: PC-Beta forgot the rope again.",
       ],
       "quotes": [
         {
           "context": "Before the gate.",
           "kind": "funny",
-          "line": "We hold the line, 62c73ab056a5.",
+          "line": "We hold the line, 1e4f411d5c31.",
           "speaker": "PC-Alpha",
         },
         {
           "exchange": [
             {
-              "line": "You were warned, 62c73ab056a5.",
+              "line": "You were warned, 1e4f411d5c31.",
               "speaker": "NPC-Gamma",
             },
             {
@@ -5789,7 +5789,7 @@ Chapter beat 9. Under the Place-Delta sky, PC-Alpha pressed the matter while PC-
             },
           ],
           "kind": "dark",
-          "line": "NPC-Gamma: "You were warned, 62c73ab056a5." / PC-Beta: "And yet here we are."",
+          "line": "NPC-Gamma: "You were warned, 1e4f411d5c31." / PC-Beta: "And yet here we are."",
           "speaker": "NPC-Gamma & PC-Beta",
         },
       ],

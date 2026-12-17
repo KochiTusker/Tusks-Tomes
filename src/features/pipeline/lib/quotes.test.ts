@@ -22,12 +22,12 @@ import type { Quote } from '@/features/pipeline/lib/types'
 const MULE_EXCHANGE = {
   kind: 'funny',
   exchange: [
-    { speaker: 'Emeka', line: 'Did you feed the mule this morning?' },
-    { speaker: 'Lucian', line: 'I always feed the mule.' },
-    { speaker: 'Emeka', line: 'Then why is it eating my cloak?' },
-    { speaker: 'Lucian', line: "It's a very hungry mule. That is not on me." },
-    { speaker: 'Vesna', line: "You can't even see the mule from here." },
-    { speaker: 'Lucian', line: 'Have you heard of a window, Vesna?' },
+    { speaker: 'Eamon', line: 'Did you feed the mule this morning?' },
+    { speaker: 'Maeve', line: 'I always feed the mule.' },
+    { speaker: 'Eamon', line: 'Then why is it eating my cloak?' },
+    { speaker: 'Maeve', line: "It's a very hungry mule. That is not on me." },
+    { speaker: 'Verity', line: "You can't even see the mule from here." },
+    { speaker: 'Maeve', line: 'Have you heard of a window, Verity?' },
   ],
 }
 
@@ -47,15 +47,15 @@ describe('normalizeQuoteKind', () => {
 
 describe('normalizeQuote — single line', () => {
   it('keeps the flat shape and trims', () => {
-    expect(normalizeQuote({ speaker: '  Vesna ', line: " that's a rock ", kind: 'stupid' })).toEqual({
-      speaker: 'Vesna',
+    expect(normalizeQuote({ speaker: '  Verity ', line: " that's a rock ", kind: 'stupid' })).toEqual({
+      speaker: 'Verity',
       line: "that's a rock",
       kind: 'stupid',
     })
   })
 
   it('drops entries missing a speaker or a line', () => {
-    expect(normalizeQuote({ speaker: 'Vesna' })).toBeNull()
+    expect(normalizeQuote({ speaker: 'Verity' })).toBeNull()
     expect(normalizeQuote({ line: 'orphaned' })).toBeNull()
     expect(normalizeQuote({ speaker: '  ', line: '  ' })).toBeNull()
     expect(normalizeQuote('not an object')).toBeNull()
@@ -63,12 +63,12 @@ describe('normalizeQuote — single line', () => {
   })
 
   it('carries an optional context sentence', () => {
-    expect(normalizeQuote({ speaker: 'Lucian', line: 'Much obliged.', context: ' He had just been healed. ' }))
-      .toEqual({ speaker: 'Lucian', line: 'Much obliged.', kind: 'funny', context: 'He had just been healed.' })
+    expect(normalizeQuote({ speaker: 'Maeve', line: 'Much obliged.', context: ' He had just been healed. ' }))
+      .toEqual({ speaker: 'Maeve', line: 'Much obliged.', kind: 'funny', context: 'He had just been healed.' })
   })
 
   it('omits context entirely when blank', () => {
-    expect(normalizeQuote({ speaker: 'Vesna', line: 'no', context: '   ' })).not.toHaveProperty('context')
+    expect(normalizeQuote({ speaker: 'Verity', line: 'no', context: '   ' })).not.toHaveProperty('context')
   })
 })
 
@@ -77,14 +77,14 @@ describe('normalizeQuote — exchange', () => {
     const q = normalizeQuote(MULE_EXCHANGE)!
     expect(q.exchange).toHaveLength(6)
     expect(q.exchange!.map((t) => t.speaker)).toEqual([
-      'Emeka', 'Lucian', 'Emeka', 'Lucian', 'Vesna', 'Lucian',
+      'Eamon', 'Maeve', 'Eamon', 'Maeve', 'Verity', 'Maeve',
     ])
     // Participants are unique, in order of first appearance.
-    expect(q.speaker).toBe('Emeka, Lucian & Vesna')
+    expect(q.speaker).toBe('Eamon, Maeve & Verity')
     // The flat `line` still reads as the whole exchange for any consumer
     // that only understands the pre-exchange shape.
-    expect(q.line).toContain('Emeka: "Did you feed the mule this morning?"')
-    expect(q.line).toContain('Lucian: "Have you heard of a window, Vesna?"')
+    expect(q.line).toContain('Eamon: "Did you feed the mule this morning?"')
+    expect(q.line).toContain('Maeve: "Have you heard of a window, Verity?"')
     expect(q.kind).toBe('funny')
   })
 
@@ -92,23 +92,23 @@ describe('normalizeQuote — exchange', () => {
     const q = normalizeQuote({
       kind: 'dark',
       exchange: [
-        { speaker: 'Emeka', line: 'We march.' },
-        { speaker: 'Lucian' },
+        { speaker: 'Eamon', line: 'We march.' },
+        { speaker: 'Maeve' },
         'garbage',
         { line: 'no speaker' },
-        { speaker: 'Vesna', line: 'Fine.' },
+        { speaker: 'Verity', line: 'Fine.' },
       ],
     })!
     expect(q.exchange).toEqual([
-      { speaker: 'Emeka', line: 'We march.' },
-      { speaker: 'Vesna', line: 'Fine.' },
+      { speaker: 'Eamon', line: 'We march.' },
+      { speaker: 'Verity', line: 'Fine.' },
     ])
     expect(q.kind).toBe('dark')
   })
 
   it('folds a one-turn exchange back to the flat shape', () => {
-    const q = normalizeQuote({ kind: 'stupid', exchange: [{ speaker: 'Lucian', line: 'Solo.' }] })
-    expect(q).toEqual({ speaker: 'Lucian', line: 'Solo.', kind: 'stupid' })
+    const q = normalizeQuote({ kind: 'stupid', exchange: [{ speaker: 'Maeve', line: 'Solo.' }] })
+    expect(q).toEqual({ speaker: 'Maeve', line: 'Solo.', kind: 'stupid' })
     expect(q).not.toHaveProperty('exchange')
   })
 
@@ -119,7 +119,7 @@ describe('normalizeQuote — exchange', () => {
 
   it('ignores a stray speaker/line pair when a valid exchange is present', () => {
     const q = normalizeQuote({ speaker: 'Whoever', line: 'stray', ...MULE_EXCHANGE })!
-    expect(q.speaker).toBe('Emeka, Lucian & Vesna')
+    expect(q.speaker).toBe('Eamon, Maeve & Verity')
     expect(q.line).not.toBe('stray')
   })
 })
@@ -127,7 +127,7 @@ describe('normalizeQuote — exchange', () => {
 describe('normalizeQuotes', () => {
   it('filters unusable entries out of a mixed array', () => {
     expect(normalizeQuotes([
-      { speaker: 'Vesna', line: 'ok' },
+      { speaker: 'Verity', line: 'ok' },
       null,
       { speaker: 'X' },
       MULE_EXCHANGE,
@@ -157,12 +157,12 @@ describe('exchangeSpeakers / flattenExchange', () => {
 
 describe('normalizeQuote — transcript markers', () => {
   it('strips a [loud] hint the model copied into a line or a turn', () => {
-    expect(normalizeQuote({ speaker: 'Lucian', line: 'Never! [loud]', kind: 'funny' })?.line).toBe('Never!')
+    expect(normalizeQuote({ speaker: 'Maeve', line: 'Never! [loud]', kind: 'funny' })?.line).toBe('Never!')
     const ex = normalizeQuote({
       kind: 'funny',
       exchange: [
-        { speaker: 'Emeka', line: 'We march.' },
-        { speaker: 'Lucian', line: 'WHAT?! [loud]' },
+        { speaker: 'Eamon', line: 'We march.' },
+        { speaker: 'Maeve', line: 'WHAT?! [loud]' },
       ],
     })
     expect(ex?.exchange?.[1].line).toBe('WHAT?!')
@@ -170,10 +170,10 @@ describe('normalizeQuote — transcript markers', () => {
 })
 
 describe('appendNovelQuotes', () => {
-  const single: Quote = { speaker: 'Vesna', line: "that's a rock", kind: 'stupid' }
+  const single: Quote = { speaker: 'Verity', line: "that's a rock", kind: 'stupid' }
 
   it('appends novel entries', () => {
-    const out = appendNovelQuotes([single], [{ speaker: 'Lucian', line: 'The mule agrees.', kind: 'funny' }])
+    const out = appendNovelQuotes([single], [{ speaker: 'Maeve', line: 'The mule agrees.', kind: 'funny' }])
     expect(out).toHaveLength(2)
   })
 
@@ -183,12 +183,12 @@ describe('appendNovelQuotes', () => {
 
   it('drops a standalone line that already sits inside an accumulated exchange', () => {
     const exchange = normalizeQuote(MULE_EXCHANGE)!
-    const dupOfATurn: Quote = { speaker: 'Vesna', line: "You can't even see the mule from here.", kind: 'funny' }
+    const dupOfATurn: Quote = { speaker: 'Verity', line: "You can't even see the mule from here.", kind: 'funny' }
     expect(appendNovelQuotes([exchange], [dupOfATurn])).toHaveLength(1)
   })
 
   it('lets an exchange replace a standalone line it contains (the line was its payoff)', () => {
-    const alreadyHave: Quote = { speaker: 'Lucian', line: 'I always feed the mule.', kind: 'funny' }
+    const alreadyHave: Quote = { speaker: 'Maeve', line: 'I always feed the mule.', kind: 'funny' }
     const other: Quote = { speaker: 'Kit', line: 'Unrelated.', kind: 'funny' }
     const exchange = normalizeQuote(MULE_EXCHANGE)!
     expect(appendNovelQuotes([other, alreadyHave], [exchange])).toEqual([other, exchange])
@@ -207,7 +207,7 @@ describe('appendNovelQuotes', () => {
     const partial = normalizeQuote({
       kind: 'funny',
       exchange: [
-        { speaker: 'Vesna', line: "You can't even see the mule from here." },
+        { speaker: 'Verity', line: "You can't even see the mule from here." },
         { speaker: 'Kit', line: 'Neither can the mule.' },
       ],
     })!
@@ -231,23 +231,23 @@ describe('appendNovelQuotes', () => {
 describe('quoteKeys', () => {
   it('claims one key per turn plus the entry key', () => {
     expect(quoteKeys(normalizeQuote(MULE_EXCHANGE)!)).toHaveLength(7)
-    expect(quoteKeys({ speaker: 'Vesna', line: 'x' })).toEqual(['Vesna::x'])
+    expect(quoteKeys({ speaker: 'Verity', line: 'x' })).toEqual(['Verity::x'])
   })
 })
 
 describe('quoteToPlainText', () => {
   it('quotes a single line', () => {
-    expect(quoteToPlainText({ speaker: 'Vesna', line: 'a rock' })).toBe('Vesna: "a rock"')
+    expect(quoteToPlainText({ speaker: 'Verity', line: 'a rock' })).toBe('Verity: "a rock"')
   })
 
   it('renders an exchange without nesting quotes inside quotes', () => {
     const text = quoteToPlainText(normalizeQuote(MULE_EXCHANGE)!)
-    expect(text.startsWith('Emeka: "Did you feed the mule')).toBe(true)
+    expect(text.startsWith('Eamon: "Did you feed the mule')).toBe(true)
     expect(text).not.toContain('""')
   })
 
   it('prefixes context when present', () => {
-    expect(quoteToPlainText({ speaker: 'Lucian', line: 'Thanks.', context: 'He was just healed.' }))
-      .toBe('(He was just healed.) Lucian: "Thanks."')
+    expect(quoteToPlainText({ speaker: 'Maeve', line: 'Thanks.', context: 'He was just healed.' }))
+      .toBe('(He was just healed.) Maeve: "Thanks."')
   })
 })

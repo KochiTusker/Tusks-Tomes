@@ -299,9 +299,10 @@ exports[`audio add-on absent, everything configured > Tome of Lore: each section
 exports[`audio add-on absent, everything configured > Tome of Lore: each section, opened > Tome of Lore > Lore source 1`] = `
 "  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
-  Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
+  Choose which source grounds your chronicles, and which Obsidian vault to use. Everything below reflects the active source; vault readiness and Mode-B are in Obsidian Vault Lore below.
   [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Lore folder. Your Obsidian vault is configured but not in use.
+  Obsidian vault:none chosen [button "Choose vault…"]
+  Active: Lore folder. No Obsidian vault chosen yet.
   Obsidian Vault Lore (read-only)Experimental
   Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
@@ -403,7 +404,7 @@ exports[`audio add-on absent, everything configured > Tome of Lore: each section
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Oskar"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -413,7 +414,7 @@ exports[`audio add-on absent, everything configured > Tome of Lore: each section
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Oskar"]"
 `;
 
 exports[`audio add-on absent, everything configured > every tab, in order > Chronicle panel 1`] = `
@@ -1049,9 +1050,10 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
 [button "Names & corrections"]
   [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains.5" closed] Lore sourceLore folderWhere your canon is read from, and the notes it contains.5
   Lore Source
-  Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
+  Choose which source grounds your chronicles, and which Obsidian vault to use. Everything below reflects the active source; vault readiness and Mode-B are in Obsidian Vault Lore below.
   [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Lore folder. Your Obsidian vault is configured but not in use.
+  Obsidian vault:none chosen [button "Choose vault…"]
+  Active: Lore folder. No Obsidian vault chosen yet.
   Obsidian Vault Lore (read-only)Experimental
   Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
@@ -1150,7 +1152,7 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Oskar"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -1160,7 +1162,7 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Oskar"]"
 `;
 
 exports[`audio add-on absent, everything configured > every tab, in order > Tome of Lore panel, every section expanded 1`] = `
@@ -1169,9 +1171,10 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
 [button "Names & corrections"]
   [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
-  Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
+  Choose which source grounds your chronicles, and which Obsidian vault to use. Everything below reflects the active source; vault readiness and Mode-B are in Obsidian Vault Lore below.
   [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Lore folder. Your Obsidian vault is configured but not in use.
+  Obsidian vault:none chosen [button "Choose vault…"]
+  Active: Lore folder. No Obsidian vault chosen yet.
   Obsidian Vault Lore (read-only)Experimental
   Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
@@ -1270,7 +1273,7 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Oskar"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -1280,7 +1283,7 @@ exports[`audio add-on absent, everything configured > every tab, in order > Tome
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Oskar"]"
 `;
 
 exports[`audio add-on absent, everything configured > every tab, in order > requests after expanding Chronicle 1`] = `""`;
@@ -1750,9 +1753,10 @@ exports[`audio add-on installed, everything configured > Tome of Lore: each sect
 exports[`audio add-on installed, everything configured > Tome of Lore: each section, opened > Tome of Lore > Lore source 1`] = `
 "  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
-  Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
+  Choose which source grounds your chronicles, and which Obsidian vault to use. Everything below reflects the active source; vault readiness and Mode-B are in Obsidian Vault Lore below.
   [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Lore folder. Your Obsidian vault is configured but not in use.
+  Obsidian vault:none chosen [button "Choose vault…"]
+  Active: Lore folder. No Obsidian vault chosen yet.
   Obsidian Vault Lore (read-only)Experimental
   Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
@@ -1854,7 +1858,7 @@ exports[`audio add-on installed, everything configured > Tome of Lore: each sect
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Oskar"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -1864,7 +1868,7 @@ exports[`audio add-on installed, everything configured > Tome of Lore: each sect
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Oskar"]"
 `;
 
 exports[`audio add-on installed, everything configured > every tab, in order > Chronicle panel 1`] = `
@@ -2594,9 +2598,10 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
 [button "Names & corrections"]
   [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains.5" closed] Lore sourceLore folderWhere your canon is read from, and the notes it contains.5
   Lore Source
-  Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
+  Choose which source grounds your chronicles, and which Obsidian vault to use. Everything below reflects the active source; vault readiness and Mode-B are in Obsidian Vault Lore below.
   [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Lore folder. Your Obsidian vault is configured but not in use.
+  Obsidian vault:none chosen [button "Choose vault…"]
+  Active: Lore folder. No Obsidian vault chosen yet.
   Obsidian Vault Lore (read-only)Experimental
   Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
@@ -2695,7 +2700,7 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Oskar"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -2705,7 +2710,7 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Oskar"]"
 `;
 
 exports[`audio add-on installed, everything configured > every tab, in order > Tome of Lore panel, every section expanded 1`] = `
@@ -2714,9 +2719,10 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
 [button "Names & corrections"]
   [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
-  Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
+  Choose which source grounds your chronicles, and which Obsidian vault to use. Everything below reflects the active source; vault readiness and Mode-B are in Obsidian Vault Lore below.
   [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Lore folder. Your Obsidian vault is configured but not in use.
+  Obsidian vault:none chosen [button "Choose vault…"]
+  Active: Lore folder. No Obsidian vault chosen yet.
   Obsidian Vault Lore (read-only)Experimental
   Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
@@ -2815,7 +2821,7 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   Player name
   [textbox "Player name" value="Player-One" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Alpha" placeholder="Olamide"]
+  [textbox "Character name" value="PC-Alpha" placeholder="Oskar"]
   Track: Handle-Two
   [button "Remove speaker"]
   Speaker ID
@@ -2825,7 +2831,7 @@ exports[`audio add-on installed, everything configured > every tab, in order > T
   Player name
   [textbox "Player name" value="Player-Two" placeholder="Wyldfyre"]
   Character name
-  [textbox "Character name" value="PC-Bravo" placeholder="Olamide"]"
+  [textbox "Character name" value="PC-Bravo" placeholder="Oskar"]"
 `;
 
 exports[`audio add-on installed, everything configured > every tab, in order > requests after expanding Chronicle 1`] = `""`;
@@ -3212,9 +3218,10 @@ exports[`first run: no keys, no audio, no content > Tome of Lore: each section, 
 exports[`first run: no keys, no audio, no content > Tome of Lore: each section, opened > Tome of Lore > Lore source 1`] = `
 "  [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
-  Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
+  Choose which source grounds your chronicles, and which Obsidian vault to use. Everything below reflects the active source; vault readiness and Mode-B are in Obsidian Vault Lore below.
   [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Lore folder. Your Obsidian vault is configured but not in use.
+  Obsidian vault:none chosen [button "Choose vault…"]
+  Active: Lore folder. No Obsidian vault chosen yet.
   Obsidian Vault Lore (read-only)Experimental
   Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
@@ -3712,9 +3719,10 @@ exports[`first run: no keys, no audio, no content > every tab, in order > Tome o
 [button "Names & corrections"]
   [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains.5" closed] Lore sourceLore folderWhere your canon is read from, and the notes it contains.5
   Lore Source
-  Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
+  Choose which source grounds your chronicles, and which Obsidian vault to use. Everything below reflects the active source; vault readiness and Mode-B are in Obsidian Vault Lore below.
   [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Lore folder. Your Obsidian vault is configured but not in use.
+  Obsidian vault:none chosen [button "Choose vault…"]
+  Active: Lore folder. No Obsidian vault chosen yet.
   Obsidian Vault Lore (read-only)Experimental
   Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]
@@ -3779,9 +3787,10 @@ exports[`first run: no keys, no audio, no content > every tab, in order > Tome o
 [button "Names & corrections"]
   [summary "Lore sourceLore folderWhere your canon is read from, and the notes it contains." open] Lore sourceLore folderWhere your canon is read from, and the notes it contains.
   Lore Source
-  Choose which source grounds your chronicles. Everything below reflects the active source. Configure the vault path, readiness, and Mode-B in Settings → Obsidian Vault Lore.
+  Choose which source grounds your chronicles, and which Obsidian vault to use. Everything below reflects the active source; vault readiness and Mode-B are in Obsidian Vault Lore below.
   [radio "Lore folder" checked=true] [radio "Obsidian vault" checked=false]
-  Active: Lore folder. Your Obsidian vault is configured but not in use.
+  Obsidian vault:none chosen [button "Choose vault…"]
+  Active: Lore folder. No Obsidian vault chosen yet.
   Obsidian Vault Lore (read-only)Experimental
   Ground chronicles against an Obsidian vault instead of the lore folder. The app reads your notes' frontmatter aliases + bodies — it never writes into the vault (except the explicit "Build graphify map" action below). Off by default.
   [button "Refresh"]

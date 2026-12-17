@@ -244,3 +244,46 @@ export async function allowReading(folder: ChosenFolder): Promise<boolean> {
   if ((await h.queryPermission?.({ mode: 'read' })) === 'granted') return true
   return (await h.requestPermission?.({ mode: 'read' })) === 'granted'
 }
+
+export type PickedVault = { ok: true; path: string } | { ok: false; reason: string; detail?: string }
+
+/** Set once Tomes has said it has no folder window of its own, so later clicks
+ *  open the browser's window straight from the click, as browsers require. */
+let browserWindowOnly = false
+
+/** A vault folder for a click on Browse…: the computer's own folder window
+ *  when Tomes can open one, else the browser's (a container or a cloud host),
+ *  whose notes come over as a copy kept while Tomes runs. */
+export async function pickVaultFolder(
+  deps: {
+    fetchImpl?: typeof fetch
+    choose?: () => Promise<ChosenFolder | null>
+    send?: (folder: ChosenFolder) => Promise<{ path: string }>
+    /** Ask Tomes for its own folder window first (default: until it has said it has none). */
+    askTomesFirst?: boolean
+  } = {},
+): Promise<PickedVault> {
+  const fetchImpl = deps.fetchImpl ?? fetch
+  const choose = deps.choose ?? chooseFolderInBrowser
+  const send = deps.send ?? ((folder: ChosenFolder) => sendFolderToTomes(folder, () => undefined))
+  if (deps.askTomesFirst ?? !browserWindowOnly) {
+    const picked = (await fetchImpl('/api/obsidian/pick-folder', { method: 'POST' })
+      .then((r) => r.json())
+      .catch(() => null)) as { ok?: boolean; path?: string; reason?: string; detail?: string } | null
+    if (picked?.ok && picked.path) return { ok: true, path: picked.path }
+    if (picked?.reason !== 'unavailable') return { ok: false, reason: picked?.reason ?? 'error', detail: picked?.detail }
+    browserWindowOnly = true
+  }
+  let folder: ChosenFolder | null
+  try {
+    folder = await choose()
+  } catch (err) {
+    const name = (err as Error).name
+    if (name === 'SecurityError' || name === 'NotAllowedError') {
+      return { ok: false, reason: 'error', detail: 'your browser wants a fresh click to open its folder window. Click again' }
+    }
+    throw err
+  }
+  if (!folder) return { ok: false, reason: 'cancelled' }
+  return { ok: true, path: (await send(folder)).path }
+}

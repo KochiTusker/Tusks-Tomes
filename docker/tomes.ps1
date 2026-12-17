@@ -343,9 +343,30 @@ function Invoke-Stop {
     Say 'Your keys, library, recordings and logins are kept.'
 }
 
+# A copy built from source gets the newest source first: git pull in a clone.
+# A ZIP download cannot update itself, so it says where to get the new one.
+function Update-Source {
+    $root = Split-Path -Parent $script:Here
+    if (-not (Test-Path -LiteralPath (Join-Path $root '.git'))) {
+        Die 'This folder was not downloaded with Git. Download the newest ZIP from the Tusk''s Tomes page, unpack it over this folder (keep .env and data), then run Update again.'
+    }
+    if (-not (Test-Program 'git')) { Die 'Git is not installed, so Tomes cannot get its newest version. Install Git, or download the newest ZIP.' }
+    # Files of your own do not block an update: git pull --ff-only refuses on its own if one would be overwritten.
+    $changed = @(& git -C $root status --porcelain --untracked-files=no 2>$null)
+    if ($changed.Count -gt 0) {
+        Write-Host ' [error] These files that belong to Tomes have been edited, so nothing was updated:'
+        foreach ($line in $changed) { Write-Host "           $line" }
+        Die 'Copy out anything you want to keep, then undo those edits (git checkout -- .) and try again.'
+    }
+    Say 'Getting the newest Tusk''s Tomes...'
+    & git -C $root pull --ff-only
+    if ($LASTEXITCODE -ne 0) { Die 'The update did not complete. Nothing was changed.' }
+}
+
 function Invoke-Update {
     Initialize-Docker
     if ($script:Files -contains 'compose.build.yaml') {
+        Update-Source
         Say 'Building Tusk''s Tomes from this folder''s source...'
         Invoke-Dc build --pull
     } else {

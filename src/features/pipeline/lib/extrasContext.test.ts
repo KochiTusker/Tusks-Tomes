@@ -16,9 +16,9 @@ const line = (speaker: string, text: string) => `[${speaker}] ${text}`
 
 describe('extrasMargins', () => {
   const chunks = [
-    Array.from({ length: 400 }, (_, i) => line('Emeka', `first chunk line ${i}`)).join('\n'),
-    Array.from({ length: 400 }, (_, i) => line('Lucian', `middle chunk line ${i}`)).join('\n'),
-    Array.from({ length: 400 }, (_, i) => line('Vesna', `last chunk line ${i}`)).join('\n'),
+    Array.from({ length: 400 }, (_, i) => line('Eamon', `first chunk line ${i}`)).join('\n'),
+    Array.from({ length: 400 }, (_, i) => line('Maeve', `middle chunk line ${i}`)).join('\n'),
+    Array.from({ length: 400 }, (_, i) => line('Verity', `last chunk line ${i}`)).join('\n'),
   ]
 
   it('gives the first chunk only a margin after, and the last only a margin before', () => {
@@ -32,11 +32,11 @@ describe('extrasMargins', () => {
     const { before, after } = extrasMargins(chunks, 1)
     expect(before.length).toBeLessThanOrEqual(EXTRAS_MARGIN_MAX_CHARS)
     expect(after.length).toBeLessThanOrEqual(EXTRAS_MARGIN_MAX_CHARS)
-    expect(before.startsWith('[Emeka] first chunk line ')).toBe(true)
+    expect(before.startsWith('[Eamon] first chunk line ')).toBe(true)
     expect(before.endsWith('first chunk line 399')).toBe(true)
-    expect(after.startsWith('[Vesna] last chunk line 0\n')).toBe(true)
+    expect(after.startsWith('[Verity] last chunk line 0\n')).toBe(true)
     expect(after.endsWith(')')).toBe(false)
-    expect(after.split('\n').every((l) => /^\[Vesna\] last chunk line \d+$/.test(l))).toBe(true)
+    expect(after.split('\n').every((l) => /^\[Verity\] last chunk line \d+$/.test(l))).toBe(true)
   })
 
   it('scales the margin down for small chunks', () => {
@@ -47,7 +47,7 @@ describe('extrasMargins', () => {
   it('takes a fused span’s margins from either side of the whole span', () => {
     const { before, after } = extrasMargins(chunks, 0, 1)
     expect(before).toBe('')
-    expect(after.startsWith('[Vesna]')).toBe(true)
+    expect(after.startsWith('[Verity]')).toBe(true)
   })
 })
 
@@ -66,31 +66,31 @@ describe('isLaughter', () => {
 describe('findReactionHints', () => {
   it('ties a burst of laughter to the line before it and counts who laughed', () => {
     const chunk = [
-      line('Emeka', 'Did you feed the mule?'),
-      line('Lucian', 'Have you heard of a window, Emeka?'),
-      line('Vesna', 'Hahaha'),
-      line('Emeka', 'ha ha ha oh my god'),
+      line('Eamon', 'Did you feed the mule?'),
+      line('Maeve', 'Have you heard of a window, Eamon?'),
+      line('Verity', 'Hahaha'),
+      line('Eamon', 'ha ha ha oh my god'),
       line('DM (DM)', 'Okay, roll initiative.'),
     ].join('\n')
     const hints = findReactionHints(chunk)
     expect(hints).toHaveLength(1)
-    expect(hints[0].anchor).toEqual({ speaker: 'Lucian', text: 'Have you heard of a window, Emeka?' })
-    expect(hints[0].laughers).toEqual(['Vesna', 'Emeka'])
+    expect(hints[0].anchor).toEqual({ speaker: 'Maeve', text: 'Have you heard of a window, Eamon?' })
+    expect(hints[0].laughers).toEqual(['Verity', 'Eamon'])
   })
 
   it('treats laughter after words on the same line as the speaker laughing at their own line', () => {
-    const hints = findReactionHints(line('Vesna', 'I punch the duck. Hahaha'))
+    const hints = findReactionHints(line('Verity', 'I punch the duck. Hahaha'))
     expect(hints[0].anchor.text).toBe('I punch the duck. Hahaha')
   })
 
   it('treats a line that opens with laughter as a reaction to the line before', () => {
-    const chunk = [line('Emeka', 'I brought a spoon.'), line('Lucian', "Hahaha, you can't fight with a spoon")].join('\n')
-    expect(findReactionHints(chunk)[0].anchor.speaker).toBe('Emeka')
+    const chunk = [line('Eamon', 'I brought a spoon.'), line('Maeve', "Hahaha, you can't fight with a spoon")].join('\n')
+    expect(findReactionHints(chunk)[0].anchor.speaker).toBe('Eamon')
   })
 
   it('uses the margin for the anchor but does not report laughter inside it', () => {
-    const before = [line('Emeka', 'old joke'), line('Lucian', 'hahaha'), line('Emeka', 'And then I sat on it.')].join('\n')
-    const chunk = [line('Vesna', 'lol'), line('Lucian', 'Moving on.')].join('\n')
+    const before = [line('Eamon', 'old joke'), line('Maeve', 'hahaha'), line('Eamon', 'And then I sat on it.')].join('\n')
+    const chunk = [line('Verity', 'lol'), line('Maeve', 'Moving on.')].join('\n')
     const hints = findReactionHints(chunk, before)
     expect(hints).toHaveLength(1)
     expect(hints[0].anchor.text).toBe('And then I sat on it.')
@@ -104,9 +104,9 @@ describe('findReactionHints', () => {
   it('keeps only the strongest reactions, in source order', () => {
     const lines: string[] = []
     for (let i = 0; i < MAX_REACTION_HINTS + 5; i++) {
-      lines.push(line('Emeka', `joke ${i}`), line('Lucian', 'haha'))
-      if (i === MAX_REACTION_HINTS + 4) lines.push(line('Vesna', 'hahaha'), line('Kit', 'lol'))
-      lines.push(line('Emeka', 'anyway'))
+      lines.push(line('Eamon', `joke ${i}`), line('Maeve', 'haha'))
+      if (i === MAX_REACTION_HINTS + 4) lines.push(line('Verity', 'hahaha'), line('Kit', 'lol'))
+      lines.push(line('Eamon', 'anyway'))
     }
     const hints = findReactionHints(lines.join('\n'))
     expect(hints).toHaveLength(MAX_REACTION_HINTS)
@@ -115,35 +115,35 @@ describe('findReactionHints', () => {
   })
 
   it('finds nothing in a chunk with no laughter', () => {
-    expect(findReactionHints([line('Emeka', 'We march.'), line('Lucian', 'Ha! Fine.')].join('\n'))).toEqual([])
+    expect(findReactionHints([line('Eamon', 'We march.'), line('Maeve', 'Ha! Fine.')].join('\n'))).toEqual([])
   })
 })
 
 describe('findReactionHints — loudness markers', () => {
   it('treats a short loud line as a reaction to the line before it, and joins it to the laughter', () => {
     const chunk = [
-      line('Emeka', 'I sold the mule to the mule.'),
-      line('Lucian', 'WHAT?! [loud]'),
-      line('Vesna', 'hahaha [loud]'),
+      line('Eamon', 'I sold the mule to the mule.'),
+      line('Maeve', 'WHAT?! [loud]'),
+      line('Verity', 'hahaha [loud]'),
       line('Kit', 'Roll for it.'),
     ].join('\n')
     const hints = findReactionHints(chunk)
     expect(hints).toEqual([
-      { anchor: { speaker: 'Emeka', text: 'I sold the mule to the mule.' }, laughers: ['Vesna'], loud: ['Lucian', 'Vesna'] },
+      { anchor: { speaker: 'Eamon', text: 'I sold the mule to the mule.' }, laughers: ['Verity'], loud: ['Maeve', 'Verity'] },
     ])
   })
 
   it('anchors a long loud line on itself and strips the marker from the anchor', () => {
-    const hints = findReactionHints(line('Emeka', 'I am going to punch the dragon in its stupid face [loud]'))
+    const hints = findReactionHints(line('Eamon', 'I am going to punch the dragon in its stupid face [loud]'))
     expect(hints).toEqual([
-      { anchor: { speaker: 'Emeka', text: 'I am going to punch the dragon in its stupid face' }, laughers: [], loud: ['Emeka'] },
+      { anchor: { speaker: 'Eamon', text: 'I am going to punch the dragon in its stupid face' }, laughers: [], loud: ['Eamon'] },
     ])
   })
 
   it('ranks laughter with a spike above either alone when trimming', () => {
     const lines: string[] = []
-    for (let i = 0; i < MAX_REACTION_HINTS; i++) lines.push(line('Emeka', `joke ${i}`), line('Lucian', 'haha'), line('Kit', 'anyway'))
-    lines.push(line('Emeka', 'the big one'), line('Lucian', 'haha [loud]'), line('Kit', 'anyway'))
+    for (let i = 0; i < MAX_REACTION_HINTS; i++) lines.push(line('Eamon', `joke ${i}`), line('Maeve', 'haha'), line('Kit', 'anyway'))
+    lines.push(line('Eamon', 'the big one'), line('Maeve', 'haha [loud]'), line('Kit', 'anyway'))
     const hints = findReactionHints(lines.join('\n'))
     expect(hints).toHaveLength(MAX_REACTION_HINTS)
     expect(hints[hints.length - 1].anchor.text).toBe('the big one')
@@ -153,13 +153,13 @@ describe('findReactionHints — loudness markers', () => {
 describe('formatReactionHints', () => {
   it('renders one bullet per hint and clips long anchors', () => {
     const out = formatReactionHints([
-      { anchor: { speaker: 'Lucian', text: 'Window.' }, laughers: ['Vesna', 'Emeka'], loud: [] },
+      { anchor: { speaker: 'Maeve', text: 'Window.' }, laughers: ['Verity', 'Eamon'], loud: [] },
       { anchor: { speaker: '', text: 'x'.repeat(300) }, laughers: ['Kit'], loud: [] },
-      { anchor: { speaker: 'Kit', text: 'Run.' }, laughers: ['Emeka'], loud: ['Emeka', 'Lucian'] },
+      { anchor: { speaker: 'Kit', text: 'Run.' }, laughers: ['Eamon'], loud: ['Eamon', 'Maeve'] },
     ])
     const [a, b, c] = out.split('\n')
-    expect(c).toBe('- after [Kit] "Run." — Emeka laughed; 2 people got loud (Emeka, Lucian)')
-    expect(a).toBe('- after [Lucian] "Window." — 2 people laughed (Vesna, Emeka)')
+    expect(c).toBe('- after [Kit] "Run." — Eamon laughed; 2 people got loud (Eamon, Maeve)')
+    expect(a).toBe('- after [Maeve] "Window." — 2 people laughed (Verity, Eamon)')
     expect(b.length).toBeLessThan(200)
     expect(b.endsWith('…" — Kit laughed')).toBe(true)
   })
@@ -167,7 +167,7 @@ describe('formatReactionHints', () => {
 
 describe('phase 4 prompts with surroundings', () => {
   const base = { groundedChunk: 'THE CHUNK', dmAnswers: {}, kbConcat: '', index: 1, total: 3 }
-  const extra = { contextBefore: 'BEFORE LINES', contextAfter: 'AFTER LINES', reactionHints: '- after [Lucian] "x" — Kit laughed' }
+  const extra = { contextBefore: 'BEFORE LINES', contextAfter: 'AFTER LINES', reactionHints: '- after [Maeve] "x" — Kit laughed' }
 
   it.each([
     ['cloud', phase4Extras],
@@ -177,7 +177,7 @@ describe('phase 4 prompts with surroundings', () => {
     expect(p.indexOf('BEFORE LINES')).toBeLessThan(p.indexOf('THE CHUNK'))
     expect(p.indexOf('AFTER LINES')).toBeGreaterThan(p.indexOf('THE CHUNK'))
     expect(p).toContain('WHERE THE TABLE LAUGHED')
-    expect(p).toContain('- after [Lucian] "x" — Kit laughed')
+    expect(p).toContain('- after [Maeve] "x" — Kit laughed')
   })
 
   it.each([
