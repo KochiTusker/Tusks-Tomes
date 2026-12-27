@@ -16,9 +16,10 @@
 
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { ensureDir, glossaryFile, readJson, speakersFile, writeJson } from '../../../../platform/appData.js'
+import { ensureDir, glossaryFile, readJson, speakersFile, writeFileAtomic, writeJson } from '../../../../platform/appData.js'
 import { findSpeakerFor } from '../../../../../shared/speakers/identity.js'
-import { throughputOf, type LiveCurrent } from '../sessions/liveSessionBridge.js'
+import { exportRawTranscript } from '../sessions/rawTranscriptExport.js'
+import { NothingToRelabelError, throughputOf, type LiveCurrent } from '../sessions/liveSessionBridge.js'
 import {
   audioDir,
   manifestPath,
@@ -41,6 +42,10 @@ import {
   type TranscribeOptions,
   type TranscribeResult,
 } from './invoke.js'
+import { linesOf } from './lines.js'
+import { startJob, type StatusJob } from '../../../../platform/statusLines.js'
+import { readEngineConfig } from './engineConfig.js'
+import { forLog } from '../logged.js'
 
 type Speaker = {
   discordUserId: string
@@ -121,6 +126,11 @@ export type LiveSessionState = {
   failure: string | null
   /** Completed utterances per device. */
   devices: Record<string, number>
+  /** What a paid engine has charged for this recording so far. */
+  costUsd?: number
+  /** The finished transcript this run started on top of, put back if the run
+   *  transcribes nothing. */
+  previous?: { transcribedAt: string | null; sbvPath: string }
 }
 
 type QueueItem = {
@@ -135,7 +145,30 @@ const queue: QueueItem[] = []
 let workerRunning = false
 const subscribers = new Set<(sessionId: string) => void>()
 
+const statusJobs = new Map<string, StatusJob>()
+
+/** Keeps the container log's status line in step with the run: every change to
+ *  a run already comes through notify(). */
+function reportStatus(sessionId: string): void {
+  const state = sessions.get(sessionId)
+  let job = statusJobs.get(sessionId)
+  if (state && isRunning(state)) {
+    if (!job) {
+      job = startJob('Transcribing session audio', { unit: 'clips' })
+      statusJobs.set(sessionId, job)
+    }
+    if (state.runState === 'loading_model') job.stage('loading the speech model')
+    else job.progress(state.utterancesDone, state.utterancesTotal)
+  } else if (job) {
+    statusJobs.delete(sessionId)
+    const failed = state?.errors.filter((e) => !e.startsWith('note:')).length ?? 0
+    if (!state || state.runState === 'failed') job.fail()
+    else job.finish(failed > 0 ? `clips that could not be transcribed: ${failed}` : undefined)
+  }
+}
+
 function notify(sessionId: string): void {
+  reportStatus(sessionId)
   for (const fn of subscribers) {
     try {
       fn(sessionId)
@@ -150,7 +183,8 @@ async function loadSpeakers(): Promise<Speaker[]> {
   return doc?.speakers ?? []
 }
 
-async function buildBiasPrompt(): Promise<string> {
+/** Names to bias Whisper with: the glossary's, which the user chose. */
+async function glossaryNames(): Promise<string[]> {
   const doc = await readJson<GlossaryDocument | null>(glossaryFile(), null)
   const names: string[] = []
   if (doc) {
@@ -161,7 +195,17 @@ async function buildBiasPrompt(): Promise<string> {
       if (r.to && /^[A-Z]/.test(r.to)) names.push(r.to)
     }
   }
-  return buildInitialPrompt(names)
+  return names
+}
+
+/** The prompt one run uses. A glossary that cannot be read, or holds something
+ *  that is no name, costs the prompt and never the run. */
+async function glossaryPrompt(): Promise<string> {
+  try {
+    return buildInitialPrompt(await glossaryNames())
+  } catch {
+    return ''
+  }
 }
 
 function speakerDisplayFor(
@@ -196,10 +240,14 @@ export function fmtSbvTime(ms: number): string {
   return `${pad(hours, 1)}:${pad(minutes)}:${pad(seconds)}.${pad(millis, 3)}`
 }
 
-/** Re-build session.sbv from the current segments + the current speakers.json mapping. */
-async function rewriteSbv(state: LiveSessionState): Promise<string> {
+/**
+ * Write session.sbv from the given segments and the current speakers.json
+ * mapping. The one writer of the transcript: the live run and a re-label
+ * after the run is forgotten both come through here.
+ */
+async function rewriteSbv(sessionId: string, segments: readonly LiveSegment[]): Promise<string> {
   const speakers = await loadSpeakers()
-  const sorted = [...state.segments].sort((a, b) => a.absStartMs - b.absStartMs)
+  const sorted = [...segments].sort((a, b) => a.absStartMs - b.absStartMs)
   const lines: string[] = []
   for (const seg of sorted) {
     const display = speakerDisplayFor(seg.userId, seg.discordDisplayName, speakers)
@@ -210,51 +258,43 @@ async function rewriteSbv(state: LiveSessionState): Promise<string> {
     lines.push('')
   }
   const sbv = lines.join('\n')
-  const sbvPath = path.join(sessionDir(state.sessionId), 'session.sbv')
-  await ensureDir(path.dirname(sbvPath))
-  await fs.writeFile(sbvPath, sbv, 'utf8')
+  const sbvPath = path.join(sessionDir(sessionId), 'session.sbv')
+  await writeFileAtomic(sbvPath, sbv)
   return sbv
 }
 
 /**
- * Maximum silence (ms) between consecutive Whisper words before we treat
- * them as separate spoken moments. 2s is loose enough to keep natural
- * sentence-internal pauses together, tight enough to break across
- * "speaker stopped talking, came back later" gaps.
+ * One utterance's engine result as cues on the session clock: its lines
+ * (lines.ts), offset by when the utterance started. The live
+ * run and the rebuild from disk both use this, so a rebuilt transcript has
+ * exactly the cues the run wrote.
  */
-const SEGMENT_SPLIT_GAP_MS = 2000
-
-/**
- * Split a Whisper segment into one or more sub-segments at any
- * word-to-word silence gap longer than SEGMENT_SPLIT_GAP_MS. Re-derives
- * the sub-segment's start/end from the first/last word of each cluster
- * so timestamps reflect when the speaker was actually talking. Returns
- * the original segment unchanged if it has no word timings or no gap
- * exceeds the threshold.
- */
-export function splitSegmentByGaps(segment: Segment): Segment[] {
-  if (!segment.words || segment.words.length === 0) return [segment]
-  const groups: Segment['words'][] = []
-  let current: Segment['words'] = []
-  for (const word of segment.words) {
-    if (current.length > 0) {
-      const last = current[current.length - 1]
-      if (word.startMs - last.endMs > SEGMENT_SPLIT_GAP_MS) {
-        groups.push(current)
-        current = []
-      }
-    }
-    current.push(word)
-  }
-  if (current.length > 0) groups.push(current)
-  if (groups.length <= 1) return [segment]
-  return groups.map((words) => ({
-    startMs: words[0].startMs,
-    endMs: words[words.length - 1].endMs,
-    text: words.map((w) => w.text).join(' ').trim(),
-    words,
-    confidence: segment.confidence,
+function segmentsFromResult(
+  participant: { discordUserId: string; discordDisplayName?: string },
+  utterance: Pick<UtteranceEntry, 'utteranceId' | 'startedAtMs'>,
+  result: { segments: Segment[] },
+): LiveSegment[] {
+  return linesOf(result.segments).map((line) => ({
+    userId: participant.discordUserId,
+    discordDisplayName: participant.discordDisplayName,
+    utteranceId: utterance.utteranceId,
+    absStartMs: utterance.startedAtMs + line.startMs,
+    absEndMs: utterance.startedAtMs + line.endMs,
+    text: line.text,
+    words: line.words,
   }))
+}
+
+function utteranceJsonPath(sessionId: string, discordUserId: string, utteranceId: string): string {
+  const root = path.join(sessionDir(sessionId), 'transcripts')
+  const file = path.join(root, discordUserId, `${utteranceId}.json`)
+  // The ids come from the manifest; a malformed one must not reach a file
+  // outside the session's own transcripts folder.
+  const rel = path.relative(root, file)
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(`utterance path leaves the session folder: ${discordUserId}/${utteranceId}`)
+  }
+  return file
 }
 
 async function persistUtteranceJson(args: {
@@ -263,13 +303,9 @@ async function persistUtteranceJson(args: {
   utteranceId: string
   data: unknown
 }): Promise<void> {
-  const dir = path.join(sessionDir(args.sessionId), 'transcripts', args.discordUserId)
-  await ensureDir(dir)
-  await fs.writeFile(
-    path.join(dir, `${args.utteranceId}.json`),
-    JSON.stringify(args.data, null, 2),
-    'utf8'
-  )
+  // Whole or not at all: a restart must not leave half a result for the
+  // resumed run, or a re-label, to read.
+  await writeJson(utteranceJsonPath(args.sessionId, args.discordUserId, args.utteranceId), args.data)
 }
 
 /**
@@ -334,6 +370,7 @@ type Attempt = {
 async function transcribeWithFallback(
   state: LiveSessionState,
   tag: string,
+  track: string,
   request: TranscribeOptions
 ): Promise<Attempt> {
   // The cloud engines have no GPU or CPU here to fall back between, and
@@ -343,7 +380,7 @@ async function transcribeWithFallback(
   if (engine === 'openrouter' || engine === 'cloud-gpu') {
     return { result: await transcribeFile(request), cpuFallback: false }
   }
-  const cpuRequest: TranscribeOptions = { ...request, device: 'cpu', computeType: 'int8' }
+  const cpuRequest: TranscribeOptions = { ...request, device: 'cpu', computeType: 'int8', fast: false }
   if (gpuUnavailable) {
     setAttempt(state, 3)
     return {
@@ -357,25 +394,25 @@ async function transcribeWithFallback(
   } catch (gpuErr1) {
     const msg1 = firstLine(gpuErr1)
     if (isCudaClassError(msg1)) {
-      console.warn(`[liveQueue] ${tag}: resetting the GPU worker after a CUDA-class failure: ${msg1}`)
+      console.warn(`[liveQueue] ${track}: resetting the GPU worker after a CUDA-class failure: ${forLog(msg1)}`)
       addNote(state, `${tag}: GPU worker reset after a CUDA-class failure (${msg1})`)
       await resetGpuWorker().catch((resetErr) => {
         console.warn('[liveQueue] GPU worker reset failed:', resetErr)
       })
     }
-    console.warn(`[liveQueue] retry ${tag} on GPU after failure: ${msg1}`)
+    console.warn(`[liveQueue] retry ${track} on GPU after failure: ${forLog(msg1)}`)
     setAttempt(state, 2)
     try {
-      return { result: await transcribeFile(request), cpuFallback: false }
+      return { result: await transcribeFile({ ...request, fast: false }), cpuFallback: false }
     } catch (gpuErr2) {
       const msg2 = firstLine(gpuErr2)
-      console.warn(`[liveQueue] retry ${tag} on CPU after GPU failure: ${msg2}`)
+      console.warn(`[liveQueue] retry ${track} on CPU after GPU failure: ${forLog(msg2)}`)
       setAttempt(state, 3)
       const result = await transcribeFile(cpuRequest)
       if (!gpuUnavailable) {
         gpuUnavailable = { reason: msg2 }
         console.warn(
-          `[liveQueue] GPU unavailable until the server restarts; later utterances go straight to the CPU: ${msg2}`
+          `[liveQueue] GPU unavailable until the server restarts; later utterances go straight to the CPU: ${forLog(msg2)}`
         )
         addNote(
           state,
@@ -415,6 +452,7 @@ function describeEngine(attempt: Attempt): EngineSnapshot {
 
 function buildSnapshot(state: LiveSessionState): ProcessingProgress {
   return {
+    ...(state.costUsd ? { costUsd: state.costUsd } : {}),
     runState: state.runState,
     startedAt: state.startedAt,
     lastActivityAt: state.lastActivityAt,
@@ -424,6 +462,7 @@ function buildSnapshot(state: LiveSessionState): ProcessingProgress {
     utterancesDone: state.utterancesDone,
     engine: state.engine,
     throughput: throughputOf(state.completed),
+    timedAudioMs: state.completed.reduce((sum, c) => sum + c.audioMs, 0),
     devices: { ...state.devices },
     failure: state.failure,
   }
@@ -463,6 +502,11 @@ async function persistSnapshot(state: LiveSessionState): Promise<void> {
   }
 }
 
+/** Deleting a recording leaves its run nothing to do, and nowhere to write. */
+async function stillKept(sessionId: string): Promise<void> {
+  if (!(await readManifest(sessionId))) throw new Error('the recording was deleted')
+}
+
 async function processItem(item: QueueItem): Promise<void> {
   const state = sessions.get(item.sessionId)
   if (!state) {
@@ -470,7 +514,10 @@ async function processItem(item: QueueItem): Promise<void> {
     return
   }
   const tag = `${item.participant.discordUserId}/${item.utterance.utteranceId}`
-  console.log(`[liveQueue] start ${tag} (${item.audioPath})`)
+  // The run's own list names the speaker; the log only counts.
+  const speaker = [...state.participants.keys()].indexOf(item.participant.discordUserId) + 1
+  const track = `track ${speaker}, ${item.utterance.utteranceId}`
+  console.log(`[liveQueue] start ${track}`)
   const startedAt = Date.now()
   const current: LiveCurrent = {
     utteranceId: item.utterance.utteranceId,
@@ -485,6 +532,7 @@ async function processItem(item: QueueItem): Promise<void> {
   state.lastActivityAt = startedAt
   notify(item.sessionId)
   try {
+    await stillKept(item.sessionId)
     const speakers = await loadSpeakers()
     const speakerDisplay = speakerDisplayFor(
       item.participant.discordUserId,
@@ -533,8 +581,9 @@ async function processItem(item: QueueItem): Promise<void> {
         notify(item.sessionId)
       },
     }
-    const attempt = await transcribeWithFallback(state, tag, request)
+    const attempt = await transcribeWithFallback(state, tag, track, request)
     const { result } = attempt
+    await stillKept(item.sessionId)
     await persistUtteranceJson({
       sessionId: item.sessionId,
       discordUserId: item.participant.discordUserId,
@@ -549,22 +598,12 @@ async function processItem(item: QueueItem): Promise<void> {
     // cue sorts to the start of the SBV and the chronicle pipeline
     // reads it as the opening monologue instead of interleaving the
     // moments with the other speakers.
-    for (const segment of result.segments as Segment[]) {
-      for (const sub of splitSegmentByGaps(segment)) {
-        state.segments.push({
-          userId: item.participant.discordUserId,
-          discordDisplayName: item.participant.discordDisplayName,
-          utteranceId: item.utterance.utteranceId,
-          absStartMs: item.utterance.startedAtMs + sub.startMs,
-          absEndMs: item.utterance.startedAtMs + sub.endMs,
-          text: sub.text,
-          words: sub.words,
-        })
-      }
-    }
+    state.segments.push(
+      ...segmentsFromResult(item.participant, item.utterance, result as { segments: Segment[] }),
+    )
     // Refresh the SBV on disk after each utterance. This makes the live
     // transcript available to /api/sessions/:id/sbv even while recording.
-    await rewriteSbv(state)
+    await rewriteSbv(state.sessionId, state.segments)
     const audioMs = item.utterance.durationMs || 0
     // The engine's own elapsed time leaves out the one-off model load, so
     // the first utterance of a run does not drag the projection for every
@@ -574,17 +613,19 @@ async function processItem(item: QueueItem): Promise<void> {
         ? result.elapsedMs
         : Date.now() - startedAt
     state.completed.push({ audioMs, elapsedMs })
+    state.costUsd = (state.costUsd ?? 0) + (result.costUsd ?? 0)
     state.processedAudioMs += audioMs
     const device = attempt.cpuFallback ? 'cpu' : result.device || 'cuda'
     state.devices[device] = (state.devices[device] ?? 0) + 1
     state.engine = describeEngine(attempt)
     console.log(
-      `[liveQueue] done  ${tag} — ${result.segments.length} segments in ${result.elapsedMs}ms`
+      `[liveQueue] done  ${track} — ${result.segments.length} segments in ${result.elapsedMs}ms`
     )
   } catch (err) {
-    const message = `${tag}: ${(err as Error).message}`
-    console.error('[liveQueue] FAIL', message)
-    state.errors.push(message)
+    const { message } = err as Error
+    console.error(`[liveQueue] FAIL ${track}: ${forLog(message)}`)
+    state.errors.push(`${tag}: ${message}`)
+    state.costUsd = (state.costUsd ?? 0) + ((err as { costUsd?: number }).costUsd ?? 0)
   } finally {
     state.pending = Math.max(0, state.pending - 1)
     state.processedUtterances += 1
@@ -675,10 +716,28 @@ export async function finalizeLiveSession(sessionId: string): Promise<LiveSessio
     await sleep(200)
   }
 
+  await stillKept(sessionId)
+
+  // A run in which nothing was transcribed (no credit, no connection) is a
+  // failure, not a finished transcript: Process stays available to try again.
+  const failures = state.errors.filter((e) => !e.startsWith('note:'))
+  if (state.enqueued > 0 && failures.length >= state.enqueued) {
+    // Trying again must never cost the user the transcript they already had.
+    if (state.previous) {
+      state.runState = 'done'
+      state.lastActivityAt = Date.now()
+      await writeSnapshot(state, state.previous)
+      notify(sessionId)
+      return state
+    }
+    await failLiveSession(sessionId, failures[0].replace(/^[^ ]+: /, ''))
+    return state
+  }
+
   state.runState = 'finalising'
   state.lastActivityAt = Date.now()
   notify(sessionId)
-  await rewriteSbv(state)
+  await rewriteSbv(sessionId, state.segments)
   state.runState = 'done'
   state.lastActivityAt = Date.now()
   // Written before this returns, and not best-effort: callers forget the
@@ -689,6 +748,8 @@ export async function finalizeLiveSession(sessionId: string): Promise<LiveSessio
     transcribedAt: new Date().toISOString(),
     sbvPath: 'session.sbv',
   })
+  // A copy in the Output folder; best-effort, it never fails the run.
+  await exportRawTranscript(sessionId)
   notify(sessionId)
   return state
 }
@@ -762,15 +823,90 @@ export function getLiveSessionState(sessionId: string): LiveSessionState | undef
 }
 
 /**
+ * The cues of a session whose run is no longer in memory, rebuilt from what
+ * the run left on disk: the manifest's utterance offsets and each
+ * utterance's saved engine result. Manifest order (participants, then
+ * utterances) is the order the run enqueued them, so the stable sort in
+ * rewriteSbv breaks ties the same way. An utterance with no saved result
+ * failed in its run and is skipped, as the run skipped it.
+ */
+async function segmentsFromDisk(sessionId: string): Promise<LiveSegment[]> {
+  const manifest = await readManifest(sessionId)
+  const segments: LiveSegment[] = []
+  for (const participant of manifest?.participants ?? []) {
+    for (const utterance of participant.utterances) {
+      let raw: string
+      try {
+        raw = await fs.readFile(utteranceJsonPath(sessionId, participant.discordUserId, utterance.utteranceId), 'utf8')
+      } catch (err) {
+        // No saved result: the utterance failed in its run. Anything else
+        // (unreadable, a bad path) stops the refresh rather than writing a
+        // transcript with that utterance's cues missing.
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') continue
+        throw err
+      }
+      const result = JSON.parse(raw) as { segments?: Segment[] }
+      segments.push(...segmentsFromResult(participant, utterance, { segments: result.segments ?? [] }))
+    }
+  }
+  return segments
+}
+
+/**
  * Force a fresh SBV write — used after the user updates the speaker
  * mapping via the Upload panel so the new player / character labels
- * propagate to the on-disk transcript immediately.
+ * propagate to the on-disk transcript immediately. Every finished run is
+ * forgotten straight away, so unless a run is under way the cues are
+ * rebuilt from disk; the rebuilt cues are not kept, so the live endpoint goes on
+ * reading the finished run's snapshot from the manifest. Throws
+ * NothingToRelabelError, and writes nothing, when there is nothing to
+ * re-label.
  */
 export async function refreshLiveSbv(sessionId: string): Promise<void> {
-  const state = sessions.get(sessionId)
-  if (!state) return
-  await rewriteSbv(state)
+  // A run under way owns the transcript: re-label its cues. A run that
+  // ended (done, or failed and kept so the panel can say so) may hold
+  // fewer cues than the disk, so the disk is the source then.
+  const running = sessions.get(sessionId)
+  if (running && isRunning(running)) {
+    // A run that has only just started holds no cues yet; writing that
+    // would empty the transcript on disk.
+    if (running.segments.length === 0) return
+    await rewriteSbv(sessionId, running.segments)
+    notify(sessionId)
+    return
+  }
+  const segments = await segmentsFromDisk(sessionId)
+  if (segments.length === 0) throw new NothingToRelabelError(sessionId)
+  // A run may have started while the disk was read; its cues win.
+  const started = sessions.get(sessionId)
+  await rewriteSbv(sessionId, started && isRunning(started) ? started.segments : segments)
+  // The copy in the Output folder has the names too, once there is one.
+  if ((await readManifest(sessionId))?.processing.sbvPath) await exportRawTranscript(sessionId)
   notify(sessionId)
+}
+
+/**
+ * The utterances of a session a run has already transcribed. Trying again
+ * after a failure or a restart does only the rest, so no track is redone and
+ * the cloud engine is never paid twice for the same audio.
+ */
+async function savedResults(
+  sessionId: string,
+  manifest: SessionManifest,
+): Promise<Map<UtteranceEntry, { segments: Segment[] }>> {
+  const out = new Map<UtteranceEntry, { segments: Segment[] }>()
+  for (const participant of manifest.participants) {
+    for (const utterance of participant.utterances) {
+      try {
+        const raw = await fs.readFile(utteranceJsonPath(sessionId, participant.discordUserId, utterance.utteranceId), 'utf8')
+        const result = JSON.parse(raw) as { segments?: Segment[] }
+        if (Array.isArray(result.segments)) out.set(utterance, { segments: result.segments })
+      } catch {
+        /* never transcribed, or half written when the server stopped: do it */
+      }
+    }
+  }
+  return out
 }
 
 /**
@@ -807,22 +943,49 @@ export async function transcribeExistingSession(sessionId: string): Promise<Live
     // Release the claim, marked so a caller that joined the run stops waiting.
     state.runState = 'failed'
     state.failure = (err as Error).message
+    notify(sessionId)
     sessions.delete(sessionId)
     throw err
   }
-  state.initialPrompt = await buildBiasPrompt().catch(() => '')
+  const { sbvPath, transcribedAt } = manifest.processing
+  if (sbvPath) state.previous = { transcribedAt, sbvPath }
+  state.initialPrompt = await glossaryPrompt()
+  // A run that finished cleanly is being done afresh on purpose; only one
+  // that failed, or was cut off, carries on from what it has.
+  const clean = !!transcribedAt && !(manifest.processing.errors ?? []).some((e) => !e.startsWith('note:'))
+  const done = clean ? new Map<UtteranceEntry, { segments: Segment[] }>() : await savedResults(sessionId, manifest)
+  if (done.size > 0) {
+    addNote(state, `${done.size} already transcribed; kept, not done again`)
+    state.costUsd = manifest.processing.progress?.costUsd
+  }
+  // What is already transcribed is counted before the first snapshot, so a
+  // run cut off again before its next track still says what it has.
   for (const participant of manifest.participants) {
     for (const utterance of participant.utterances) {
+      state.participants.set(participant.discordUserId, { discordDisplayName: participant.discordDisplayName })
       state.utterancesTotal += 1
       state.totalAudioMs += utterance.durationMs || 0
+      const saved = done.get(utterance)
+      if (!saved) continue
+      state.segments.push(...segmentsFromResult(participant, utterance, saved))
+      state.enqueued += 1
+      state.processedUtterances += 1
+      state.utterancesDone += 1
+      state.processedAudioMs += utterance.durationMs || 0
     }
   }
   // A snapshot before the first utterance: a server that dies while the
   // model is still loading would otherwise leave nothing on disk to say a
-  // run had begun.
-  await persistSnapshot(state)
+  // run had begun. The last run's finished marks go, or this one would read
+  // as final while it is still under way.
+  try {
+    await writeSnapshot(state, { transcribedAt: null, sbvPath: null })
+  } catch (err) {
+    console.warn('[liveQueue] failed to persist progress to manifest:', err)
+  }
   for (const participant of manifest.participants) {
     for (const utterance of participant.utterances) {
+      if (done.has(utterance)) continue
       const audioPath = path.join(
         audioDir(sessionId, participant.discordUserId),
         utterance.filename

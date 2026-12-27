@@ -16,7 +16,7 @@
 // cannot make 26 requests fit inside 12. Pacing is RateLimitState's job and is
 // entirely separate.
 
-import type { RunCostEstimate } from '@/features/providers'
+import type { RunCostEstimate } from '@shared/engine/providers/pricing'
 
 export interface PreflightVerdict {
   /** True when the run is expected to finish inside the remaining budget. */

@@ -1,10 +1,12 @@
 # Security policy
 
-Tusk's Tomes is a **local-first** application — it runs on your machine, binds only to `127.0.0.1` by default, has no telemetry, and only ever sends text (never audio) to the LLM provider you configure. The risk surface is small but not zero. This page lays out what's covered, what isn't, and what you can do to keep yourself safe.
+<sub>Last edited 22 December 2026</sub>
+
+Tusk's Tomes is a **local-first** application — it runs on your machine, binds only to `127.0.0.1` by default, has no telemetry, and sends the LLM provider you configure text, never audio. Audio goes out only if you choose cloud transcription, which is off by default. The risk surface is small but not zero. This page lays out what's covered, what isn't, and what you can do to keep yourself safe.
 
 ## Trust model in one paragraph
 
-Apart from the model providers you choose, Tomes runs on your machine. API keys are encrypted at rest at `{configDir}/providers.enc` using AES-256-GCM with a scrypt-derived key bound to your machine identity (hostname + username + platform) and a salt kept beside the file. The Express server binds to loopback by default; all `/api/*` state-changing routes are same-origin gated to block drive-by-CSRF; chronicle save paths are sanitised against traversal; the local-LLM proxy refuses any target outside loopback or RFC-1918 LAN. No audio leaves the host: Whisper runs in a separate Python process on your machine when the audio module is installed.
+Apart from the model providers you choose, Tomes runs on your machine. API keys are encrypted at rest at `{configDir}/providers.enc` using AES-256-GCM with a scrypt-derived key bound to your machine identity (hostname + username + platform) and a salt kept beside the file. The Express server binds to loopback by default; all `/api/*` state-changing routes are same-origin gated to block drive-by-CSRF; chronicle save paths are sanitised against traversal; the local-LLM proxy refuses any target outside loopback or RFC-1918 LAN. Audio stays on the host unless you choose cloud transcription in **Settings → Add-ons**. Otherwise Whisper runs in a separate Python process on your machine, when the audio module is installed.
 
 ![A drawing of the moving parts and the wires between them. Inside your computer, the Tomes page in your browser gets your stored keys from a host-only route and talks over loopback, which never touches the network, to the Tomes server on 127.0.0.1. Beside the server sit the keystore, Whisper, the claude and codex command-line tools and a local runner. A dashed wire runs to your network, where another device and a runner on another machine sit. That wire is plain HTTP, so anyone on that network can read or change the traffic; a figure inside the network box marks someone who can listen. It is used only if you open Tomes to the LAN or point at a runner there. A solid wire with a padlock marked HTTPS runs to the internet, to Gemini and OpenRouter and to Anthropic and OpenAI: a listener on the way sees only scrambled traffic, and the provider reads what you send it.](../docs/assets/diagrams/threat-model-wires.svg)
 
@@ -42,7 +44,7 @@ The base install (paste-a-transcript chronicling with a cloud LLM) is the smalle
 ### Path-traversal + injection — the boring-but-important bits
 
 - The chronicle save endpoint sanitises the campaign name (strips `\/:*?"<>|` + control characters) and resolves against `<repo>/Sessions/` before writing, so a malicious campaign string can't escape the directory.
-- The docs viewer (`/api/docs/:slug`) uses an allowlist-based slug→path Map built at startup; there is no string-concatenation of user input with disk paths.
+- Help (`/api/docs`) sends the guides listed in `docs/guides.json` and takes no input, so a request can't name a file.
 - Run-checkpoint IDs (`/api/runs/:id`) are validated against `/^[a-zA-Z0-9_-]{1,64}$/` — any other shape returns 400 before reaching disk.
 - The `/api/sessions/:id/*` endpoints validate `:id` against the same regex.
 
@@ -52,13 +54,13 @@ These don't appear in the STRIDE table because they're "doors stay closed" rathe
 
 ## Add-on-specific implications
 
-Installing Audio Transcription widens the surface in narrow, documented ways. It is the only module that installs anything, and can be installed, toggled off, or uninstalled at any time from **Settings → Transcription**. The remaining modules ship with the app and add no files to your disk.
+Installing Audio Transcription widens the surface in narrow, documented ways. It is the only module that installs anything, and can be installed, toggled off, or uninstalled at any time from **Settings → Add-ons**. The remaining modules ship with the app and add no files to your disk.
 
 ### Audio Transcription
 
-Adds a Python venv at `<repo>/vendor/python-venv/` (about 1.5–2.5 GB) and runs `faster-whisper` in a separate Python process for transcription. **No audio leaves the host.**
+Adds a Python venv at `<repo>/vendor/python-venv/` (about 1.5–2.5 GB) and runs `faster-whisper` in a separate Python process for transcription. **No audio leaves the host** unless you switch the engine to OpenRouter's cloud transcription, which sends the speech to it over HTTPS.
 
-Additional risk: the venv has Python's normal filesystem capabilities — if the venv is tampered with, a compromised package could read anything your user account can read. Mitigation: install only via Settings → Transcription (which uses the bundled setup scripts at `scripts/whisper/setup.ps1` / `.sh`; PyTorch is installed from a version range, not one exact version); don't `pip install` random packages into `vendor/python-venv/`. The bundled `requirements.txt` is the trust boundary.
+Additional risk: the venv has Python's normal filesystem capabilities — if the venv is tampered with, a compromised package could read anything your user account can read. Mitigation: install only via Settings → Add-ons (which uses the bundled setup scripts at `scripts/whisper/setup.ps1` / `.sh`; PyTorch is installed from a version range, not one exact version); don't `pip install` random packages into `vendor/python-venv/`. The bundled `requirements.txt` is the trust boundary.
 
 ### Local LLMs
 
@@ -74,7 +76,7 @@ Built in; its only state is the `personas.json` user-authored prompt store. No n
 
 ## Supported versions
 
-Tusk's Tomes is a rolling release tracking `main`. The latest commit on `main` is the only supported version. The in-app updater (**Settings → Maintenance**) keeps you current; security fixes ship there first.
+Tusk's Tomes is a rolling release tracking `main`. The latest commit on `main` is the only supported version. The in-app updater (**Settings → Updates and advanced**) keeps you current; security fixes ship there first.
 
 ## Reporting a vulnerability
 

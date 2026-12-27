@@ -1,0 +1,319 @@
+{
+  "outputs": {
+    "grounded": "6ab0e4aad40b",
+    "questions": "f410a06ccfef",
+    "chronicle": "b352ccc2502d",
+    "polished": "b352ccc2502d",
+    "extras": "e5615e36f6fe",
+    "condensed": "198136eabc27",
+    "events": "77d3abdc7a70"
+  },
+  "calls": [
+    {
+      "n": 1,
+      "method": "GET",
+      "url": "/api/provider-keys",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 2,
+      "method": "GET",
+      "url": "/api/settings",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 3,
+      "method": "GET",
+      "url": "/api/profiles",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 4,
+      "method": "GET",
+      "url": "/api/routing",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 5,
+      "method": "PUT",
+      "url": "/api/routing",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 69,
+        "sha256": "93571b1220489e67e87eec1cd10aed77bf790e458260e9d1278211921913df16",
+        "start": "{\"version\":3,\"lastSelectedProvider\":\"openrouter\",\"geminiTier\":\"paid\"}"
+      }
+    },
+    {
+      "n": 6,
+      "method": "GET",
+      "url": "/api/glossary",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 7,
+      "method": "GET",
+      "url": "/api/speakers",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 8,
+      "method": "GET",
+      "url": "/api/openrouter/models",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 9,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 18665,
+        "sha256": "db733865c600fbbf203bde8015fe0d581ecc15d25334500de1967b35bb6a8e80",
+        "start": "{\"model\":\"deepseek/deepseek-v4-flash\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcrip"
+      }
+    },
+    {
+      "n": 10,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 15845,
+        "sha256": "de6ae2c6c5d49b63cf05e89c3ee9e7ad4d66011eac75733a002f8eec850aa96f",
+        "start": "{\"model\":\"deepseek/deepseek-v4-flash\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcrip"
+      }
+    },
+    {
+      "n": 11,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 14370,
+        "sha256": "04dbc422eb07afc50232ef24c1cfa54cdca0f048e5367d8002ebb4905814a4ac",
+        "start": "{\"model\":\"deepseek/deepseek-v4-flash\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcrip"
+      }
+    },
+    {
+      "n": 12,
+      "method": "GET",
+      "url": "/api/sessions",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 13,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 32878,
+        "sha256": "b0c898cbb6238b83165cd60fe105500809fc6fbf3b5fbfc7fb607b90bb272c81",
+        "start": "{\"model\":\"deepseek/deepseek-v4-flash\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcrip"
+      }
+    },
+    {
+      "n": 14,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 27123,
+        "sha256": "430b510d79a762584a597635ac0411504072a2f8dd85aca3ae5a7fd09072599e",
+        "start": "{\"model\":\"deepseek/deepseek-v4-flash\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcrip"
+      }
+    },
+    {
+      "n": 15,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 24000,
+        "sha256": "b5f75e9847dbbafb171216c0af2ac82a382acf6668c4e043d8ab26450182e3c4",
+        "start": "{\"model\":\"deepseek/deepseek-v4-flash\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcrip"
+      }
+    },
+    {
+      "n": 16,
+      "method": "GET",
+      "url": "/api/personas",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 17,
+      "method": "GET",
+      "url": "/api/lore/index",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 18,
+      "method": "GET",
+      "url": "/api/sessions",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 19,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 37356,
+        "sha256": "3989b75d6402404e7087987384e5540af24ed4a857bc706f63c3916b83349d9d",
+        "start": "{\"model\":\"deepseek/deepseek-v4-pro\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcript "
+      }
+    },
+    {
+      "n": 20,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 24099,
+        "sha256": "d2d8e3b5bb052f142bcf2937984439afa06ab8ff9ad8e5101ea808edb4d0b046",
+        "start": "{\"model\":\"deepseek/deepseek-v4-pro\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcript "
+      }
+    },
+    {
+      "n": 21,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 43353,
+        "sha256": "530ee839070cb3b30540d47dbf90b41a36be3cb18960ef681ed1958a6304bf42",
+        "start": "{\"model\":\"x-ai/grok-4.20\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcript from a tab"
+      }
+    },
+    {
+      "n": 22,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 37359,
+        "sha256": "c114b2b959f23476a6a81b09f0398b768e33429c5e0ed9c5abdf0f6130bb359b",
+        "start": "{\"model\":\"x-ai/grok-4.20\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcript from a tab"
+      }
+    },
+    {
+      "n": 23,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 2994,
+        "sha256": "42aa1e9e06bc757ff349d1e632930ba1660af8d1cb2d067542b832026ab0960e",
+        "start": "{\"model\":\"x-ai/grok-4.20\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcript from a tab"
+      }
+    },
+    {
+      "n": 24,
+      "method": "POST",
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer test-openrouter-key",
+        "content-type": "application/json",
+        "x-stainless-lang": "js",
+        "x-stainless-package-version": "7.57.0",
+        "x-stainless-retry-count": "0"
+      },
+      "body": {
+        "bytes": 12385,
+        "sha256": "68aa76510637fe20f5880c5548d9d294bff9ef2294c512cf3359b803f8111a7b",
+        "start": "{\"model\":\"deepseek/deepseek-v4-pro\",\"messages\":[{\"role\":\"system\",\"content\":[{\"type\":\"text\",\"text\":\"This is a transcript "
+      }
+    }
+  ]
+}

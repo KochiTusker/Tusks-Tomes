@@ -1,19 +1,39 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   BILLED_TOKENS_PER_PLANNED_TOKEN,
   estimateRunCost,
   rateFor,
   type PhaseRouting,
-} from './pricing'
-import { MAX_OUTPUT_TOKENS } from './constants'
+} from '@shared/engine/providers/pricing'
+import { MAX_OUTPUT_TOKENS } from '@shared/engine/providers/constants'
 import { DEFAULT_RETRIEVAL_MAX_CHARS } from '@/features/lore'
 
 describe('rateFor — multi-provider pricing lookup', () => {
+  it('prices Condense by the chronicle itself once there is one', () => {
+    const routing = { phase6_condense: { provider: 'gemini' as const, tier: 'paid' as const, model: 'gemini-2.5-pro' } }
+    const chronicle = estimateRunCost({ routing, transcriptChars: 0, chronicleChars: 32_000, kbChars: 0 })
+    expect(chronicle.totalDollars).toBeCloseTo(estimateRunCost({ routing, transcriptChars: 100_000, kbChars: 0 }).totalDollars, 6)
+  })
+
   it('returns Gemini Paid Pro rate', () => {
     expect(rateFor('gemini', 'paid', 'gemini-2.5-pro')).toMatchObject({
       input: 1.25, output: 10.0, cachedInput: 0.125,
       longContext: { aboveInputTokens: 200_000, input: 2.5, output: 15 },
     })
+  })
+
+  it('changes the price of 3.8 Flash on the day Google does', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const models = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-9-flash-unheard-of']
+      const prices = () => models.map((m) => rateFor('gemini', 'paid', m))
+      vi.setSystemTime(new Date('2026-12-31T23:59:59Z'))
+      expect(prices()).toEqual(models.map(() => ({ input: 0.75, output: 3.75, cachedInput: 0.075 })))
+      vi.setSystemTime(new Date('2027-01-01T00:00:00Z'))
+      expect(prices()).toEqual(models.map(() => ({ input: 1.5, output: 7.5, cachedInput: 0.15 })))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('returns Gemini Free rate as zero', () => {
@@ -126,7 +146,8 @@ describe('estimateRunCost — calibration against the documented per-session fig
     // past Pro's 200k step, where Google bills every token of the request at
     // $2.50 / $15 instead of $1.25 / $10. The estimate ignored that step until
     // 2026-12-15, so this bracket was set against a figure that was too low.
-    expect(r.totalDollars).toBeLessThan(10)
+    // Was < 10. The chronicle sends the whole vault too, with every part.
+    expect(r.totalDollars).toBeLessThan(15)
   })
 
   it('prices Phase 1 and Phase 3 as the dominant phases', () => {
@@ -172,19 +193,22 @@ describe('estimateRunCost — calibration against the documented per-session fig
     }
   })
 
-  it('caps the Phase 3 lore at the retrieval budget', () => {
-    // Phase 3 retrieves rather than overflow, so past the budget a bigger
-    // vault costs Phase 3 nothing more. Phase 6 has no such cap here: its
-    // caller passes the retrieved size instead.
-    const atBudget = estimateRunCost({
-      routing: allPro, transcriptChars: THREE_HOUR_SESSION, kbChars: DEFAULT_RETRIEVAL_MAX_CHARS,
-    })
-    const farPast = estimateRunCost({
-      routing: allPro, transcriptChars: THREE_HOUR_SESSION, kbChars: REFERENCE_VAULT,
-    })
-    const tokens = (r: typeof atBudget, phase: string) => r.perPhase.find((p) => p.phase === phase)!.inputTokens
-    expect(tokens(farPast, 'phase3_chronicle')).toBe(tokens(atBudget, 'phase3_chronicle'))
-    expect(tokens(farPast, 'phase6_condense')).toBeGreaterThan(tokens(atBudget, 'phase6_condense'))
+  it('counts the whole vault in Phases 3 and 6 unless it is narrowed, as those phases do', () => {
+    const phases = ['phase3_chronicle', 'phase6_condense']
+    const tokens = (kbChars: number, over: Partial<Parameters<typeof estimateRunCost>[0]> = {}) => {
+      const r = estimateRunCost({ routing: allPro, transcriptChars: THREE_HOUR_SESSION, kbChars, ...over })
+      return phases.map((phase) => r.perPhase.find((p) => p.phase === phase)!.inputTokens)
+    }
+    const narrowed = tokens(DEFAULT_RETRIEVAL_MAX_CHARS)
+    const whole = tokens(REFERENCE_VAULT)
+    expect(whole[0]).toBeGreaterThan(narrowed[0] * 5)
+    expect(whole[1]).toBeGreaterThan(narrowed[1] * 5)
+    // The model has room for it.
+    expect(tokens(REFERENCE_VAULT, { contextTokens: () => 1_000_000 })).toEqual(whole)
+    // It hasn't, or Settings narrows it.
+    expect(tokens(REFERENCE_VAULT, { contextTokens: () => 200_000 })).toEqual(narrowed)
+    expect(tokens(REFERENCE_VAULT, { narrowedLore: phases })).toEqual(narrowed)
+    expect(tokens(REFERENCE_VAULT, { narrowedLore: ['phase3_chronicle'] })).toEqual([narrowed[0], whole[1]])
   })
 
   it('charges Phase 2 for both the raw and the grounded chunk', () => {
@@ -358,6 +382,20 @@ describe('estimateRunCost — reconciled against real billing', () => {
         expect(perCall).toBeLessThanOrEqual(MAX_OUTPUT_TOKENS)
       }
     }
+  })
+
+  it('prices the extras on Gemini 4 as a finished run was billed', () => {
+    const extras = (model: string, transcriptChars: number) =>
+      estimateRunCost({ routing: { phase4_extras: { provider: 'gemini', tier: 'paid', model } }, transcriptChars, kbChars: 600 }).perPhase[0]
+    // Hydrogen, 401,793 characters: billed $2.22 for 245,320 output tokens.
+    const long = extras('gemini-4-hydrogen', 401_793)
+    expect(long.dollars).toBeGreaterThan(2.22 * 0.9)
+    expect(long.dollars).toBeLessThan(2.22 * 1.1)
+    expect(long.outputTokens).toBeGreaterThan(245_320 * 0.9)
+    // A few minutes of play is not priced as an evening.
+    expect(extras('gemini-4-hydrogen', 2_500).dollars).toBeLessThan(0.1)
+    // Only where it was measured.
+    expect(extras('gemini-2.5-pro', 401_793).outputTokens).toBeLessThan(60_000)
   })
 
   it('keeps chunks as the planned count, not the billed one', () => {

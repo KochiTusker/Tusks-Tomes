@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Stub the three phase runners — reforge.ts is pure orchestration over them.
-vi.mock('../../pipeline/lib/pipeline', () => ({
+vi.mock('@shared/engine/pipeline/pipeline', () => ({
   runPhase3: vi.fn(async () => 'REGENERATED_CHRONICLE'),
   runPhase4: vi.fn(async () => ({ jests: ['j'], gore: ['g'], quotes: [] })),
   runPhase6: vi.fn(async () => ({ narrative: 'n', bulletPoints: ['b'] })),
@@ -10,13 +10,16 @@ vi.mock('../../pipeline/lib/pipeline', () => ({
 import {
   combineExtras,
   hasResumableWork,
-  phasesAlreadyDone,
+  reforgePhases,
+  reforgeRouting,
   runReforge,
   validateReforge,
+  withKeptCondensed,
   type ReforgeInput,
   type ReforgeConfig,
-} from './reforge'
-import { runPhase3, runPhase4, runPhase6 } from '../../pipeline/lib/pipeline'
+} from '@shared/engine/pipeline/reforge'
+import { runPhase3, runPhase4, runPhase6 } from '@shared/engine/pipeline/pipeline'
+import { DEFAULT_RUN_SETTINGS, putInForce } from '@shared/engine/platform/settingsInForce'
 
 const baseInput: ReforgeInput = {
   chronicle: 'ORIGINAL_CHRONICLE',
@@ -24,7 +27,7 @@ const baseInput: ReforgeInput = {
   dmQuestions: [{ id: 'q1', question: 'Q?' }],
   dmAnswers: { q1: 'A' },
   kb: [],
-  campaign: 'Ironvale',
+  campaign: 'Campaign-Alpha',
   sessionNumber: 24,
 }
 
@@ -41,6 +44,19 @@ const cb = { onEvent: () => {} }
 
 beforeEach(() => {
   vi.clearAllMocks()
+})
+
+describe('thinking', () => {
+  it('goes by Settings in every step written again', async () => {
+    putInForce({ perPhaseThinking: { phase4: false, phase6: false } })
+    try {
+      await runReforge(baseInput, cfg({ doQuickRecap: true }), cb)
+    } finally {
+      putInForce(DEFAULT_RUN_SETTINGS)
+    }
+    expect(vi.mocked(runPhase4).mock.calls.map(([a]) => a.thinkingOn)).toEqual([false])
+    expect(vi.mocked(runPhase6).mock.calls.map(([a]) => a.thinkingOn)).toEqual([false, false])
+  })
 })
 
 describe('validateReforge', () => {
@@ -208,6 +224,22 @@ describe('runReforge — redoing only some extras', () => {
     const fresh = { jests: ['new'], gore: [], quotes: [] }
     expect(combineExtras(fresh, prior, ['jests'])).toEqual({ jests: ['new'], gore: ['old gore'], quotes: prior.quotes })
   })
+
+  it('takes the lines behind each entry from the side the entry came from', () => {
+    const lines = [{ speaker: 'A', line: 'one' }, { speaker: 'B', line: 'two' }]
+    const before = { ...prior, jests: ['old jest'], exchanges: { 'old jest': lines, 'old gore': lines } }
+    const fresh = { jests: ['new'], gore: [], quotes: [], exchanges: { new: lines } }
+    expect(combineExtras(fresh, before, ['jests']).exchanges).toEqual({ new: lines, 'old gore': lines })
+  })
+
+  it('keeps the declined parts of a carried list, and drops them when every list is redone', () => {
+    const fresh = { jests: ['new'], gore: [], quotes: [] }
+    const before = { ...prior, declined: [{ part: 1, of: 2, opening: 'a' }] }
+    expect(combineExtras(fresh, before, ['jests']).declined).toEqual([
+      { part: 1, of: 2, opening: 'a', lists: ['quotes', 'gore'] },
+    ])
+    expect(combineExtras(fresh, before, ['jests', 'gore', 'quotes']).declined).toBeUndefined()
+  })
 })
 
 describe('runReforge — per-phase model routing', () => {
@@ -276,11 +308,11 @@ describe('runReforge — keeping and resuming a stopped run', () => {
     })
 
   async function stoppedProgress(config = cfg()) {
-    let latest: import('./reforge').ReforgeProgress | null = null
+    let latest: import('@shared/engine/pipeline/reforge').ReforgeProgress | null = null
     await expect(
       runReforge(baseInput, config, cb, { onProgress: (p) => (latest = p) }),
     ).rejects.toThrow(/402/)
-    return latest as unknown as import('./reforge').ReforgeProgress
+    return latest as unknown as import('@shared/engine/pipeline/reforge').ReforgeProgress
   }
 
   it('reports how far a failed phase got', async () => {
@@ -318,9 +350,9 @@ describe('runReforge — keeping and resuming a stopped run', () => {
     vi.mocked(runPhase6).mockImplementationOnce(async () => {
       throw new Error('condense failed')
     })
-    let latest: import('./reforge').ReforgeProgress | null = null
+    let latest: import('@shared/engine/pipeline/reforge').ReforgeProgress | null = null
     await expect(runReforge(baseInput, cfg(), cb, { onProgress: (p) => (latest = p) })).rejects.toThrow(/condense/)
-    const progress = latest as unknown as import('./reforge').ReforgeProgress
+    const progress = latest as unknown as import('@shared/engine/pipeline/reforge').ReforgeProgress
     expect(progress.extras).toEqual({ jests: ['j'], gore: ['g'], quotes: [] })
     vi.clearAllMocks()
 
@@ -332,6 +364,18 @@ describe('runReforge — keeping and resuming a stopped run', () => {
     expect(vi.mocked(runPhase6).mock.calls[0][0]).not.toHaveProperty('startChunkIndex')
   })
 
+  it('keeps a finished condensed version when the quick recap after it stops', async () => {
+    const config = cfg({ doExtras: false, doQuickRecap: true })
+    const condensed = { narrative: 'Written.', bulletPoints: [] }
+    vi.mocked(runPhase6).mockResolvedValueOnce(condensed).mockRejectedValueOnce(new Error('spending limit'))
+    let latest: import('@shared/engine/pipeline/reforge').ReforgeProgress | null = null
+    await expect(runReforge(baseInput, config, cb, { onProgress: (p) => (latest = p) })).rejects.toThrow(/limit/)
+    vi.clearAllMocks()
+    const res = await runReforge(baseInput, config, cb, { resumeFrom: latest! })
+    expect(vi.mocked(runPhase6).mock.calls.map(([asked]) => asked.format)).toEqual(['quickRecap'])
+    expect(res.condensed).toMatchObject(condensed)
+  })
+
   it('resumes a chronicle rewrite part-way, and condenses the finished chronicle', async () => {
     vi.mocked(runPhase3).mockImplementationOnce(async ({ callbacks }) => {
       callbacks.onEvent({ type: 'phase_start', phase: 'phase3_chronicle', totalChunks: 4, startChunkIndex: 0, chunkSizeChars: 40_000 })
@@ -339,7 +383,7 @@ describe('runReforge — keeping and resuming a stopped run', () => {
       callbacks.onEvent({ type: 'chunk_done', phase: 'phase3_chronicle', index: 1, totalChunks: 4, partial: 'Part one.\n\nPart two.' })
       throw new Error('upstream 500')
     })
-    let latest: import('./reforge').ReforgeProgress | null = null
+    let latest: import('@shared/engine/pipeline/reforge').ReforgeProgress | null = null
     const config = cfg({ regenerateChronicle: true, doExtras: false })
     await expect(runReforge(baseInput, config, cb, { onProgress: (p) => (latest = p) })).rejects.toThrow(/500/)
     vi.clearAllMocks()
@@ -361,7 +405,7 @@ describe('runReforge — keeping and resuming a stopped run', () => {
     vi.mocked(runPhase4).mockImplementationOnce(async () => {
       throw new Error('still out of credits')
     })
-    const reports: import('./reforge').ReforgeProgress[] = []
+    const reports: import('@shared/engine/pipeline/reforge').ReforgeProgress[] = []
 
     await expect(
       runReforge(baseInput, cfg(), cb, { resumeFrom: progress, onProgress: (p) => reports.push(p) }),
@@ -389,8 +433,48 @@ describe('runReforge — keeping and resuming a stopped run', () => {
     expect(hasResumableWork({ inFlight: { phase: 'phase4', nextChunk: 3, totalChunks: 6, partial: '{}' } })).toBe(false)
   })
 
-  it('counts the phases a resume skips outright', () => {
-    expect(phasesAlreadyDone(cfg({ regenerateChronicle: true }), { chronicle: 'c', extras: { jests: [], gore: [], quotes: [] } })).toBe(2)
-    expect(phasesAlreadyDone(cfg(), undefined)).toBe(0)
+  it('names its steps, and the model each goes to', () => {
+    const config = cfg({
+      regenerateChronicle: true,
+      doCondense: false,
+      doQuickRecap: true,
+      provider: 'openrouter',
+      model: 'model-a',
+      phaseModels: { phase4: { provider: 'gemini', geminiTier: 'free', model: 'model-b' } },
+    })
+    expect(reforgePhases(config)).toEqual(['phase3_chronicle', 'phase4_extras', 'phase6_condense'])
+    expect(reforgeRouting(config)).toEqual({
+      phase3_chronicle: { provider: 'openrouter', tier: 'paid', model: 'model-a' },
+      phase4_extras: { provider: 'gemini', tier: 'free', model: 'model-b' },
+      phase6_condense: { provider: 'openrouter', tier: 'paid', model: 'model-a' },
+    })
+  })
+})
+
+describe('the quick recap in Reforge', () => {
+  it('runs alone, from the kept chronicle, with no lore and no persona', async () => {
+    const config = cfg({ doExtras: false, doCondense: false, doQuickRecap: true, personaTemplates: { phase6: { cloud: 'P6' } } })
+    expect(validateReforge(baseInput, config)).toBeNull()
+    const { condensed } = await runReforge({ ...baseInput, kb: [{ name: 'Lore.md' }] as never }, config, cb)
+    expect(runPhase6).toHaveBeenCalledTimes(1)
+    const args = vi.mocked(runPhase6).mock.calls[0][0]
+    expect(args).toMatchObject({ format: 'quickRecap', kb: [], chronicle: 'ORIGINAL_CHRONICLE' })
+    expect(args.personaTemplates).toBeUndefined()
+    expect(condensed).toEqual({ narrative: '', bulletPoints: [], quickRecap: { narrative: 'n', bulletPoints: ['b'] } })
+  })
+
+  it('is not written unless asked for', async () => {
+    const { condensed } = await runReforge(baseInput, cfg(), cb)
+    expect(runPhase6).toHaveBeenCalledTimes(1)
+    expect(condensed).not.toHaveProperty('quickRecap')
+  })
+
+  it('whichever of the two was left alone is kept', () => {
+    const recap = { narrative: 'r', bulletPoints: [] }
+    const kept = { narrative: 'old', bulletPoints: [], quickRecap: { narrative: 'old r', bulletPoints: [] } }
+    expect(withKeptCondensed(undefined, kept)).toBe(kept)
+    expect(withKeptCondensed({ narrative: '', bulletPoints: [], quickRecap: recap }, kept)).toEqual({ ...kept, quickRecap: recap })
+    expect(withKeptCondensed({ narrative: 'new', bulletPoints: [] }, kept)).toEqual({ ...kept, narrative: 'new' })
+    expect(withKeptCondensed({ narrative: 'new', bulletPoints: [] }, null)).toEqual({ narrative: 'new', bulletPoints: [] })
   })
 })

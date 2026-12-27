@@ -19,6 +19,8 @@ export const CLAUDE_CODE_ALIASES = ['sonnet', 'opus', 'haiku'] as const
 
 /** What the picker offers before any catalogue has been fetched. */
 export const CLAUDE_CODE_BASELINE = [
+  'claude-opus-5-6',
+  'claude-sonnet-5-6',
   'claude-opus-5-5',
   'claude-opus-5',
   'claude-sonnet-5',

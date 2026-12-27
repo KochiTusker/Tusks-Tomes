@@ -238,18 +238,19 @@ describe('runPiecesOnCloudGpu', () => {
   it('gives up only after a long stretch with no piece answered, however long the whole job takes', async () => {
     const job = fakeJob([
       { state: 'running', done: 1 },
-      ...Array(8).fill({ state: 'retrying', done: 1 }),
+      ...Array(14).fill({ state: 'retrying', done: 1 }),
       { state: 'running', done: 2 },
-      ...Array(8).fill({ state: 'retrying', done: 2 }),
+      ...Array(14).fill({ state: 'retrying', done: 2 }),
       { state: 'done', done: 3 },
     ])
-    // Pieces arrive ~90 ms apart over ~190 ms in all: past the limit in
-    // total, never past it between pieces.
+    // Pieces arrive ~600 ms apart over ~1.2 s in all: past the limit in
+    // total, never past it between pieces. The 400 ms of slack keeps a busy
+    // machine from stretching one gap past the limit.
     const answers = await runPiecesOnCloudGpu(pieces, () => undefined, {
       store: job.store,
       ...opts,
-      pollMs: { first: 10, max: 10 },
-      maxWaitMs: 150,
+      pollMs: { first: 40, max: 40 },
+      maxWaitMs: 1_000,
     })
     expect(answers).toHaveLength(3)
   })
@@ -316,7 +317,14 @@ describe('runPiecesOnCloudGpu', () => {
       jobKey: 'job-2',
       pollMs: { first: 50, max: 50 },
     })
-    setTimeout(() => ctl.abort(), 120)
+    // Cancel once the job has been started, not after a fixed delay: on a busy
+    // machine a fixed delay can land before the start signal is written, and a
+    // job that never started has nothing to stop.
+    const root = `gpu/${cloudGpuJobId('job-2', pieces)}`
+    void (async () => {
+      while (!job.writes.includes(`${root}/request.json`)) await new Promise((r) => setTimeout(r, 5))
+      ctl.abort()
+    })()
     await expect(run).rejects.toThrow('Aborted')
     expect(job.writes).toContain(`gpu/${cloudGpuJobId('job-2', pieces)}/cancel.json`)
   })

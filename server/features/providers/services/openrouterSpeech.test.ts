@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { normaliseSpeechModels, normaliseSpeechRates } from './openrouterSpeech.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { normaliseSpeechRates, speechModels, usableSpeechModels } from './openrouterSpeech.js'
 
 describe('normaliseSpeechRates', () => {
   it('reads per-second prices as hourly, cheapest first, with Groq minimum', () => {
@@ -30,16 +30,67 @@ describe('normaliseSpeechRates', () => {
   })
 })
 
-describe('normaliseSpeechModels', () => {
-  it('keeps transcription models and drops free variants', () => {
-    expect(
-      normaliseSpeechModels({
-        data: [
-          { id: 'openai/whisper-large-v3', name: 'Whisper', architecture: { output_modalities: ['transcription'] } },
-          { id: 'fish-audio/transcribe-2-pro:free', name: 'Free', architecture: { output_modalities: ['transcription'] } },
-          { id: 'openai/gpt-audio', name: 'Chat', architecture: { output_modalities: ['text', 'audio'] } },
-        ],
-      }),
-    ).toEqual([{ id: 'openai/whisper-large-v3', name: 'Whisper' }])
+const listed = (id: string, ...endpoints: Array<[string, boolean]>) => ({
+  id,
+  name: id,
+  endpoints: endpoints.map(([provider_name, words]) => ({
+    provider_name,
+    output_modalities: [
+      { type: 'transcription', supported_parameters: words ? { timestamp_granularities: { items: { values: ['word', 'segment'] } } } : {} },
+    ],
+  })),
+})
+const kept = (model_id: string, provider_name: string, prompt: string) => ({ model_id, provider_name, pricing: { prompt, completion: '0' } })
+
+describe('usableSpeechModels', () => {
+  const usable = usableSpeechModels(
+    {
+      data: [
+        listed('v/words', ['Prime Intellect', true]),
+        listed('v/no-words', ['P', false]),
+        listed('v/keeps-audio', ['P', true]),
+        listed('v/mixed', ['Keeps', true], ['Private', true]),
+        listed('v/cheap-one-is-wordless', ['Morph', false], ['DeepInfra', true]),
+      ],
+    },
+    {
+      data: [
+        kept('v/words', 'PrimeIntellect', '0.0000075'),
+        kept('v/no-words', 'P', '0.0000075'),
+        kept('v/mixed', 'Private', '0.000025'),
+        kept('v/cheap-one-is-wordless', 'Morph', '0.000001'),
+        kept('v/cheap-one-is-wordless', 'DeepInfra', '0.000002'),
+      ],
+    },
+  )
+
+  it('keeps only models that time words on a provider that keeps no data', () => {
+    expect(usable.map((m) => m.id)).toEqual(['v/words', 'v/mixed'])
+  })
+
+  it('prices a model by the providers it can be sent to', () => {
+    expect(usable[1].rates).toEqual([{ provider: 'Private', usdPerHour: 0.09, minBilledSeconds: 0 }])
+  })
+})
+
+describe('asking again', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps the last good list when OpenRouter cannot be reached', async () => {
+    const answers: Record<string, unknown> = {
+      transcriptions: { data: [listed('a/timed', ['One', true])] },
+      zdr: { data: [{ model_id: 'a/timed', provider_name: 'One', pricing: { prompt: '0.000005', completion: '0' } }] },
+    }
+    vi.stubGlobal('fetch', async (url: string) =>
+      new Response(JSON.stringify(answers[url.includes('zdr') ? 'zdr' : 'transcriptions'])),
+    )
+    const first = await speechModels(true)
+    expect(first.models.map((m) => m.id)).toEqual(['a/timed'])
+
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('offline')
+    })
+    expect(await speechModels(true)).toEqual(first)
+    expect(await speechModels()).toEqual(first)
   })
 })

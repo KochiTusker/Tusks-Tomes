@@ -3,11 +3,8 @@
 // previews for review. The call is one-shot; failure surfaces as a thrown
 // Error which the calling component renders as a toast.
 
-import {
-  ensureProvidersInitialized,
-  getActiveProvider,
-  getModelForTier,
-} from '@/features/providers'
+import { chosenAi } from '@shared/engine/pipeline/chosenAi'
+import { withoutNeverShown } from '@shared/lib/neverShown'
 import { expandTemplate, TEMPLATE_PLACEHOLDER_VOICE } from './templates'
 import type { PersonaPrompts } from './types'
 
@@ -59,9 +56,7 @@ function safeJson<T = unknown>(text: string): T | null {
  *  draft including all five expanded prompts. Throws on provider error
  *  or unparseable response. */
 export async function generatePersonaDraft(description: string, signal?: AbortSignal): Promise<AIGeneratedPersona> {
-  await ensureProvidersInitialized()
-  const provider = getActiveProvider()
-  const model = getModelForTier('pro')
+  const { provider, model } = await chosenAi()
 
   const userPrompt = `Design a narrator persona for the following request:
 
@@ -87,8 +82,8 @@ Remember: JSON only. The "voice" field describes how the narrator speaks — dic
     throw new Error('Could not parse persona JSON from the model response. Try a more specific description, or paste a persona manually.')
   }
   const name = (parsed.name ?? '').toString().trim().slice(0, 60) || 'Untitled persona'
-  const desc = (parsed.description ?? '').toString().trim().slice(0, 240)
-  const voice = (parsed.voice ?? '').toString().trim() || TEMPLATE_PLACEHOLDER_VOICE
+  const desc = withoutNeverShown((parsed.description ?? '').toString().trim()).slice(0, 240)
+  const voice = withoutNeverShown((parsed.voice ?? '').toString().trim()) || TEMPLATE_PLACEHOLDER_VOICE
   return {
     name,
     description: desc,

@@ -27,7 +27,7 @@
 // makes it pass.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GlossaryDocument } from '../../corrections/lib/glossary'
+import type { GlossaryDocument } from '@shared/engine/corrections/glossary'
 
 // MockProvider + glossary need to live behind module mocks because
 // runPhase1 reaches getCloudProvider/getActiveProvider for dispatch and
@@ -43,8 +43,8 @@ let glossaryDoc: GlossaryDocument = {
   contextualHints: [],
 }
 
-vi.mock('../../providers/lib/providers', async () => {
-  const actual = await vi.importActual<typeof import('../../providers/lib/providers')>('../../providers/lib/providers')
+vi.mock('@shared/engine/providers/providers/index', async () => {
+  const actual = await vi.importActual<typeof import('@shared/engine/providers/providers/index')>('@shared/engine/providers/providers/index')
   return {
     ...actual,
     ensureProvidersInitialized: vi.fn(async () => undefined),
@@ -59,8 +59,8 @@ vi.mock('../../providers/lib/providers', async () => {
   }
 })
 
-vi.mock('../../providers/lib/providers/settings', async () => {
-  const actual = await vi.importActual<typeof import('../../providers/lib/providers/settings')>('../../providers/lib/providers/settings')
+vi.mock('@shared/engine/providers/providers/settings', async () => {
+  const actual = await vi.importActual<typeof import('@shared/engine/providers/providers/settings')>('@shared/engine/providers/providers/settings')
   return {
     ...actual,
     isLocalProvider: vi.fn(() => false),
@@ -72,26 +72,26 @@ vi.mock('../../providers/lib/providers/settings', async () => {
   }
 })
 
-vi.mock('../../corrections/lib/glossary', () => ({
+vi.mock('@shared/engine/corrections/glossary', () => ({
   getGlossary: vi.fn(async () => glossaryDoc),
   subscribeGlossary: vi.fn(() => () => {}),
   putGlossary: vi.fn(),
 }))
 
-vi.mock('../../lore/lib/aliasIndexClient', () => ({
+vi.mock('@shared/engine/lore/aliasIndexClient', () => ({
   getAliasIndex: vi.fn(async () => null),
   getRetrievalProfile: vi.fn(async () => null),
 }))
 
 // Imports below this line run after vi.mock factories register.
-import { runPhase1, type PipelineEvent } from './pipeline'
+import { runPhase1, type PipelineEvent } from '@shared/engine/pipeline/pipeline'
 import { MockProvider, mockResponse } from '../../providers/lib/providers/mockProvider'
 import {
   GLOSSARY_AT_PAUSE,
   GLOSSARY_AT_RESUME,
   TRANSCRIPT_FOR_DRIFT_TEST,
 } from '../../../../test/fixtures/glossary-edit-scenarios'
-import type { Phase1InputSnapshot } from './runCheckpoint'
+import type { Phase1InputSnapshot } from '@shared/engine/pipeline/runCheckpoint'
 
 // Force-small chunk size so the transcript splits into multiple chunks
 // regardless of the per-provider chunkSizeFor() table. The fixture is
@@ -104,7 +104,7 @@ function makeMockProvider(): MockProvider {
   // Handler mode: return a deterministic response per call so we don't
   // have to enqueue N responses up-front (chunk count varies by glossary).
   p.setHandler((req, callIndex) =>
-    mockResponse(`grounded-output-for-call-${callIndex}-len-${req.userPrompt.length}`),
+    mockResponse(`grounded-output-for-call-${callIndex}-len-${req.userPrompt.length}\n${req.userPrompt}`),
   )
   return p
 }

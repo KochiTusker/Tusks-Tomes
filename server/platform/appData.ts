@@ -45,30 +45,46 @@ export async function readJson<T>(absPath: string, defaultValue: T): Promise<T> 
 }
 
 /**
- * Write JSON atomically: write to a sibling temp file, then rename. Rename is
- * atomic on the same filesystem on Windows and POSIX, so a crash mid-write
- * leaves either the old file intact or the new file fully present — never a
- * truncated half-write.
+ * Write a file atomically: create its folder, write a sibling temp file, then
+ * rename it over the target. Rename is atomic on the same filesystem on
+ * Windows and POSIX, so a crash mid-write leaves either the old file intact or
+ * the new file fully present — never a truncated half-write. Every async
+ * write-then-rename in the server calls it; the synchronous browser-copy
+ * writer is on the work board.
+ *
+ * A string is written as UTF-8 unless `encoding` says otherwise; a Buffer is
+ * written as its bytes. `mode` sets the permission bits of a new file.
  *
  * On Windows a rename that briefly collides with another handle on the
  * target is retried a few times first (see `renameOver`).
  *
  * Best-effort cleanup: on any failure (writeFile or rename), unlink the temp
  * file so a permission glitch / cross-device move / disk-full doesn't leave
- * orphan `.tmp` siblings accumulating in the config dir. The original error
+ * orphan `.tmp` siblings accumulating beside the target. The original error
  * is re-thrown after cleanup; unlink failures are swallowed.
  */
-export async function writeJson(absPath: string, value: unknown): Promise<void> {
+export async function writeFileAtomic(
+  absPath: string,
+  data: string | Buffer,
+  opts: { mode?: number; encoding?: BufferEncoding } = {},
+): Promise<void> {
   await ensureDir(path.dirname(absPath))
   const tmp = `${absPath}.${randomBytes(6).toString('hex')}.tmp`
-  const body = JSON.stringify(value, null, 2)
   try {
-    await fs.writeFile(tmp, body, 'utf8')
+    await fs.writeFile(tmp, data, {
+      ...(typeof data === 'string' ? { encoding: opts.encoding ?? 'utf8' } : {}),
+      ...(opts.mode === undefined ? {} : { mode: opts.mode }),
+    })
     await renameOver(tmp, absPath)
   } catch (err) {
     await fs.unlink(tmp).catch(() => undefined)
     throw err
   }
+}
+
+/** Write JSON (two-space indent) through `writeFileAtomic`. */
+export async function writeJson(absPath: string, value: unknown): Promise<void> {
+  await writeFileAtomic(absPath, JSON.stringify(value, null, 2))
 }
 
 // Windows will not rename onto a file that another handle is replacing or
@@ -211,9 +227,43 @@ export function capabilityFile(): string {
 }
 
 /** Per-run checkpoints for the pause/resume feature. Each {runId}.json is
- *  a full RunCheckpoint payload (see src/features/pipeline/lib/runCheckpoint.ts). */
+ *  a full RunCheckpoint payload (see shared/engine/pipeline/runCheckpoint.ts). */
 export function runsDir(): string {
   return path.join(configDir(), 'runs')
+}
+
+/** Runs the server does by itself, one folder each
+ *  (server/features/server-runs/services/savedRun.ts). */
+export function runJobsDir(): string {
+  return path.join(configDir(), 'run-jobs')
+}
+
+/** Saved chunk replies (see shared/contracts/chunkReplies.ts): one file per
+ *  request key. A cache, so it lives in the cache directory: losing it only
+ *  means the next run asks the model again. */
+export function chunkRepliesDir(): string {
+  return path.join(cacheDir(), 'chunk-replies')
+}
+
+/** Saved session ledgers ("Carry the ledger to the next session", see
+ *  shared/contracts/savedLedgers.ts): one folder per campaign, one file per
+ *  session. User content Tomes keeps for itself, so it lives under dataDir
+ *  (the Docker image's home volume), never in the lore folder. */
+export function sessionLedgersDir(): string {
+  return path.join(dataDir(), 'session-ledgers')
+}
+
+/** Foundry dice read for a session (shared/contracts/sessionRolls.ts): one
+ *  file per evening, and each campaign's name choices under names/. */
+export function sessionRollsDir(): string {
+  return path.join(dataDir(), 'session-rolls')
+}
+
+/** Campaign Wrapped (shared/contracts/campaignTally.ts): what the user
+ *  corrected about a session, one file per chronicle, and each campaign's
+ *  list of what is tracked under lists/. */
+export function sessionFactsDir(): string {
+  return path.join(dataDir(), 'session-facts')
 }
 
 /** Saved Chronicles library. Each {id}.json is a finished run's output

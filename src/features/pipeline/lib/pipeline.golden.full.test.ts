@@ -26,6 +26,7 @@ import {
 
 vi.mock('@google/genai', async () => (await import('./__golden__/harness')).genaiMockFactory())
 vi.mock('openai', async () => (await import('./__golden__/harness')).openaiMockFactory())
+vi.mock('@shared/engine/pipeline/exampleNames', async () => (await import('./__golden__/harness')).exampleNamesMockFactory())
 
 const TRANSCRIPT = buildGoldenTranscript()
 

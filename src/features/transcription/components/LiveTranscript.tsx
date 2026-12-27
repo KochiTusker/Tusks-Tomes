@@ -10,9 +10,11 @@
 //   finalising    — every track done; the merged SBV is being written.
 //   ready         — manifest.processing.sbvPath is set. The progress bar
 //                   gives way to a "Transcription finished" line, and the
-//                   big green "Use this transcript for refinement" button
+//                   big green "Use this transcript" button
 //                   hands off to the same pipeline any uploaded .sbv would
-//                   feed.
+//                   feed. When a track failed, the panel says whose is
+//                   missing and leads with doing that track again; going on
+//                   without it is a second, named button.
 //   failed        — the run stopped on an error (message shown once).
 //   interrupted   — the server restarted mid-run; the manifest snapshot
 //                   is all that remains, and the user must re-Process.
@@ -28,11 +30,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { sbvForChronicle } from '@/features/transcription/lib/sessionsClient'
+import { sbvForChronicle, startTranscribe } from '@/features/transcription/lib/sessionsClient'
 import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
+  Play,
   RefreshCw,
   SendToBack,
   User as UserIcon,
@@ -42,6 +45,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/pla
 import { Input } from '@/platform/ui/input'
 import { Label } from '@/platform/ui/label'
 import { Progress } from '@/platform/ui/progress'
+import { useAskBeforeLeaving } from '@/platform/lib/leaveGuard'
+import { whileTranscriptComes } from '@/platform/lib/transcriptComing'
+import { StillListening } from './StillListening'
+import { isStatus } from '@shared/engine/platform/apiClient'
+import { formatDollars } from '@/features/providers'
 import { useServerClock } from '@/features/transcription/hooks/useServerClock'
 import {
   getLiveSession,
@@ -68,7 +76,9 @@ import {
   formatRealtime,
   formatTrackLength,
   isInProgress,
+  missingTracks,
   observedPerTrackMs,
+  peopleWithFailedTracks,
   stallLevel,
   trackCounts,
   wholeMinutes,
@@ -86,7 +96,12 @@ const ANNOUNCE_GAP_MS = 30_000
 export type LiveTranscriptProps = {
   sessionId: string
   /** Called when the user clicks Use this transcript. */
-  onSendToRefinement?: (sbv: string) => void
+  onSendToRefinement?: (sbv: string) => void | Promise<void>
+  /** Called whenever the derived display phase changes after the first poll lands.
+   *  `incomplete` is a finished run with somebody's track missing. */
+  onPhaseChange?: (phase: DisplayPhase, incomplete: boolean) => void
+  /** The recording was deleted, here or in another window. */
+  onGone?: () => void
 }
 
 type ParticipantDraft = {
@@ -111,6 +126,18 @@ function speakerLabel(participant: LiveParticipant, draft: ParticipantDraft | un
   return participant.discordDisplayName ?? participant.discordUserId
 }
 
+function redoLabel(failedTracks: number): string {
+  return failedTracks === 1 ? 'Try the missing track again' : 'Try the missing tracks again'
+}
+
+/** An error line names its track by folder ids; say whose track it was. */
+function bySpeaker(line: string, participants: LiveParticipant[]): string {
+  return line.replace(/^([^/\s:]+)\/[^:\s]+:/, (whole, id) => {
+    const who = participants.find((p) => p.discordUserId === id)
+    return who ? `${who.discordDisplayName ?? id}'s track:` : whole
+  })
+}
+
 const PHASE_TITLE: Record<DisplayPhase, string> = {
   recording: 'Waiting for the first track…',
   loading_model: 'Loading the Whisper model…',
@@ -124,19 +151,19 @@ const PHASE_TITLE: Record<DisplayPhase, string> = {
 function phaseDescription(phase: DisplayPhase): string {
   switch (phase) {
     case 'recording':
-      return 'The upload is being unpacked. Whisper starts on the first speaker track as soon as it lands. Map speakers below so cues end up with the right character and player names.'
+      return 'The upload is being unpacked. Transcription starts on the first speaker track as soon as it lands. Name the speakers below, so the transcript says who is who.'
     case 'loading_model':
       return 'Loading the Whisper model… the first run downloads about 3 GB, so it can be a few minutes before the first track starts.'
     case 'transcribing':
-      return 'Each speaker track is transcribed in turn — a long track can take several minutes with nothing new on screen. Map speakers below so cues end up with the right character and player names.'
+      return 'Each speaker track is transcribed in turn — a long track can take several minutes with nothing new on screen. Name the speakers below, so the transcript says who is who.'
     case 'finalising':
-      return 'Every track is transcribed. Whisper is merging them into one chronological transcript.'
+      return 'Every track is done. They are being put together into one transcript.'
     case 'ready':
-      return 'Transcription is final. Click the green button to drop this transcript into the refinement pipeline — it runs the same deterministic glossary clean-up and four-phase grounding as an uploaded .sbv.'
+      return 'The recording is now text. Check the names below, then press Use this transcript to write the chronicle from it.'
     case 'failed':
-      return 'The run stopped on an error. Fix the cause it names, then reopen the session from the list and press Process to try again.'
+      return 'The run stopped on an error. Fix the cause it names, then press Try again.'
     case 'interrupted':
-      return 'Transcription was interrupted by a server restart — reopen the session from the list and press Process to resume.'
+      return 'Transcription was interrupted by a server restart. Press Resume to carry on.'
   }
 }
 
@@ -158,7 +185,7 @@ function quietCopy(phase: DisplayPhase): string {
     case 'loading_model':
       return 'The model is still loading — the first run downloads about 3 GB and can take several minutes.'
     case 'transcribing':
-      return 'Whisper is still working on this track — long tracks can take several minutes.'
+      return 'Still working on this track — long tracks can take several minutes.'
     default:
       return 'Still working — this can take a moment.'
   }
@@ -182,7 +209,7 @@ function EnginePills({ engine }: { engine: LiveEngine }) {
         title={
           engine.fallback
             ? 'The GPU path failed, so Whisper is running on the CPU. It will finish, several times slower.'
-            : 'The device Whisper is running on.'
+            : 'Where the transcription is running.'
         }
       >
         {device}
@@ -222,9 +249,9 @@ function milestoneText(
       return 'All tracks transcribed. Writing the final transcript.'
     case 'ready': {
       const errors = splitErrorLines(live.errors).errors.length
-      return `Transcript ready: ${counts.done} tracks, ${live.cueCount ?? 0} cues${
-        errors > 0 ? `, ${errors} errors` : ''
-      }.`
+      return errors > 0
+        ? `The transcript is not complete: ${errors} of ${counts.total} tracks could not be turned into text.`
+        : `Transcript ready: ${counts.done} tracks, ${live.cueCount ?? 0} cues.`
     }
     case 'failed':
       return 'Transcription failed.'
@@ -233,17 +260,33 @@ function milestoneText(
   }
 }
 
-export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscriptProps) {
+export function LiveTranscript({ sessionId, onSendToRefinement, onPhaseChange, onGone }: LiveTranscriptProps) {
   const [sample, setSample] = useState<Sample | null>(null)
   const [drafts, setDrafts] = useState<Record<string, ParticipantDraft>>({})
   const [savingSpeaker, setSavingSpeaker] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The request never arrived: Tomes, or Docker, is not running.
+  const [unreachable, setUnreachable] = useState(false)
   // Avoid clobbering an in-flight user edit when the poll snapshot lands.
   const editingRef = useRef(false)
+  /** Whose names were typed and not saved. */
+  const [typed, setTyped] = useState<readonly string[]>([])
+  useAskBeforeLeaving(typed.length > 0)
 
   const live = sample?.live ?? null
+  const hasLive = live !== null
   const phase = deriveDisplayPhase(live)
+  const incomplete = phase === 'ready' && splitErrorLines(live?.errors).errors.length > 0
+  const onPhaseChangeRef = useRef(onPhaseChange)
+  onPhaseChangeRef.current = onPhaseChange
+  const onGoneRef = useRef(onGone)
+  onGoneRef.current = onGone
+  useEffect(() => {
+    if (hasLive) onPhaseChangeRef.current?.(phase, incomplete)
+  }, [hasLive, phase, incomplete])
   const inProgress = isInProgress(phase)
+  // What was last heard says a run is under way, which may no longer be so.
+  const lost = unreachable && inProgress
   const clock = useServerClock(
     sample ? { serverNow: sample.live.serverNow, receivedAt: sample.receivedAt } : null,
     inProgress,
@@ -295,8 +338,13 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
         takeSample(state)
         seedDraftsFromSpeakers(state.participants, speakers)
         setError(null)
+        setUnreachable(false)
       } catch (err) {
-        if (!cancelled && mine === generation) setError((err as Error).message)
+        if (!cancelled && mine === generation) {
+          if (isStatus(err, 404)) onGoneRef.current?.()
+          setError((err as Error).message)
+          setUnreachable(err instanceof TypeError)
+        }
       } finally {
         if (!cancelled && mine === generation) {
           const delay = typeof document !== 'undefined' && document.hidden ? HIDDEN_POLL_MS : POLL_MS
@@ -324,6 +372,7 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
 
   function patchDraft(userId: string, patch: Partial<ParticipantDraft>) {
     editingRef.current = true
+    if (!patch.persisted) setTyped((ids) => (ids.includes(userId) ? ids : [...ids, userId]))
     setDrafts((prev) => ({
       ...prev,
       [userId]: {
@@ -365,11 +414,20 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
         ],
       }
       await putSpeakers(next)
-      await refreshLiveLabels(sessionId)
+      // The names are saved at this point. A transcript that cannot follow
+      // them is a warning on a successful save, not a failed save.
+      const relabelled = await refreshLiveLabels(sessionId).then(
+        () => true,
+        () => false,
+      )
       editingRef.current = false
       patchDraft(participant.discordUserId, { persisted: true })
+      setTyped((ids) => ids.filter((id) => id !== participant.discordUserId))
       takeSample(await getLiveSession(sessionId))
       toast.success(`Saved ${draft.characterName || draft.playerName || participant.discordUserId}.`)
+      if (!relabelled) {
+        toast.warning('The transcript was not updated with the new name. Press Update the names once the transcript is ready.')
+      }
     } catch (err) {
       toast.error(`Save failed: ${(err as Error).message}`)
     } finally {
@@ -415,10 +473,27 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
   const { errors: errorLines, notes: noteLines } = splitErrorLines(live?.errors)
   const errorCount = errorLines.length
   const errorsId = `live-errors-${sessionId}`
+  const missingPeople = peopleWithFailedTracks(errorLines, participants).map((p) =>
+    speakerLabel(p, drafts[p.discordUserId]),
+  )
+  const missing = missingTracks(missingPeople, errorCount)
   const showErrorList = errorCount > 0 || stall === 'stalled'
 
   // ---- Live region: milestones only, at most one change per 30 s -----
   const [announcement, setAnnouncement] = useState('')
+  const [preparing, setPreparing] = useState(false)
+  const [restarting, setRestarting] = useState(false)
+  async function runAgain() {
+    setRestarting(true)
+    try {
+      await startTranscribe(sessionId)
+      takeSample(await getLiveSession(sessionId))
+    } catch (err) {
+      toast.error(`Could not start: ${(err as Error).message}`)
+    } finally {
+      setRestarting(false)
+    }
+  }
   const announceRef = useRef<{
     lastAt: number
     pending: string | null
@@ -467,17 +542,23 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
     <Card>
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
-          {inProgress ? (
+          {inProgress && !lost ? (
             <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-primary" />
-          ) : phase === 'ready' ? (
+          ) : phase === 'ready' && !incomplete ? (
             <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-green-500" />
           ) : (
             <AlertTriangle aria-hidden="true" className="h-4 w-4 text-destructive" />
           )}
-          {PHASE_TITLE[phase]}
-          {engine && <EnginePills engine={engine} />}
+          {lost ? 'Tusk\'s Tomes is not answering' : incomplete ? 'Transcript not complete' : PHASE_TITLE[phase]}
+          {engine && !lost && <EnginePills engine={engine} />}
         </CardTitle>
-        <CardDescription>{phaseDescription(phase)}</CardDescription>
+        <CardDescription>
+          {lost
+            ? 'Start it again, or start Docker if you run it there. Finished tracks are kept. This page reconnects by itself.'
+            : incomplete
+            ? 'The rest of the recording is now text and is kept. Get the missing words back before you write the chronicle.'
+            : phaseDescription(phase)}
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
@@ -490,11 +571,11 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
             className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
           >
             <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{live?.failure || 'Transcription failed. The error list below has what Whisper reported.'}</span>
+            <span>{live?.failure || 'Transcription failed. The error list below has what was reported.'}</span>
           </div>
         )}
 
-        {live && inProgress && (
+        {live && inProgress && !lost && (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span>
@@ -562,26 +643,47 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
                 <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
               )}
               {errorCount > 0
-                ? `Transcription finished with ${errorCount} error${errorCount === 1 ? '' : 's'}`
+                ? `${missing} missing from this transcript`
                 : 'Transcription finished'}
             </p>
             <p className="text-xs text-muted-foreground">
-              {counts.done} of {counts.total} tracks transcribed
+              {Math.max(0, counts.done - errorCount)} of {counts.total} tracks transcribed
               {throughput !== null ? ` · ${formatRealtime(throughput)}` : ''}
             </p>
-            {sbv && (
+            {!!live.costUsd && (
               <p className="text-xs text-muted-foreground">
-                Next: press <strong>Use this transcript for refinement</strong> at the foot of this
-                panel.
+                Cloud transcription cost {formatDollars(live.costUsd)}.
+              </p>
+            )}
+            {errorCount > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Nothing said on {errorCount === 1 ? 'that track' : 'those tracks'} would be in the chronicle. Next:
+                press <strong>{redoLabel(errorCount)}</strong> at the foot of this panel. It does only what is
+                missing.
+              </p>
+            )}
+            {sbv && errorCount === 0 && (
+              <p className="text-xs text-muted-foreground">
+                Next: press <strong>Use this transcript</strong> at the foot of this panel.
               </p>
             )}
           </div>
         )}
 
-        {inProgress && sinceActivity !== null && stall === 'fresh' && (
+        {inProgress && !lost && errorCount > 0 && (
+          <div role="alert" className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              {missing} missing: Tomes could not turn {errorCount === 1 ? 'it' : 'them'} into text. The other tracks
+              carry on, and you can try again when they are done.
+            </span>
+          </div>
+        )}
+
+        {inProgress && !lost && sinceActivity !== null && stall === 'fresh' && (
           <p className="text-xs text-muted-foreground">last update {formatClock(sinceActivity)} ago</p>
         )}
-        {inProgress && sinceActivity !== null && stall === 'quiet' && (
+        {inProgress && !lost && sinceActivity !== null && stall === 'quiet' && (
           <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
             <Loader2 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin" />
             <span>
@@ -589,7 +691,7 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
             </span>
           </div>
         )}
-        {inProgress && sinceActivity !== null && stall === 'stalled' && (
+        {inProgress && !lost && sinceActivity !== null && stall === 'stalled' && (
           <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
             <AlertTriangle aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
@@ -608,12 +710,12 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
             <div className="rounded-md border border-border p-2 text-center">
               <div className="text-xs text-muted-foreground">Tracks transcribed</div>
               <div className="text-xl font-medium">
-                {counts.done}
+                {Math.max(0, counts.done - errorCount)}
                 {counts.total > 0 ? <span className="text-muted-foreground"> / {counts.total}</span> : null}
               </div>
             </div>
             <div className="rounded-md border border-border p-2 text-center">
-              <div className="text-xs text-muted-foreground">Cues transcribed</div>
+              <div className="text-xs text-muted-foreground">Lines</div>
               <div className="text-xl font-medium">{live.cueCount ?? 0}</div>
             </div>
             <div className="rounded-md border border-border p-2 text-center">
@@ -625,7 +727,9 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
           </div>
         )}
 
-        {error && (
+        {lost && <p role="alert" className="sr-only">Tusk&apos;s Tomes is not answering.</p>}
+
+        {error && !lost && (
           <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">
             <AlertTriangle aria-hidden="true" className="h-4 w-4" />
             {error}
@@ -661,7 +765,7 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
                         <span className="font-medium">{label}</span>
                         {!persisted && (
                           <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-700 dark:text-amber-300">
-                            Unmapped
+                            No name yet
                           </span>
                         )}
                       </div>
@@ -675,7 +779,7 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
                           ? 'Saving…'
                           : persisted
                           ? 'Update'
-                          : 'Save mapping'}
+                          : 'Save names'}
                       </Button>
                     </div>
                     <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -685,7 +789,7 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
                         </Label>
                         <Input
                           id={`live-player-${participant.discordUserId}`}
-                          placeholder="e.g. Wyldfyre"
+                          placeholder="e.g. Tidelament"
                           value={draft?.playerName ?? ''}
                           onChange={(e) =>
                             patchDraft(participant.discordUserId, { playerName: e.target.value })
@@ -698,7 +802,7 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
                         </Label>
                         <Input
                           id={`live-character-${participant.discordUserId}`}
-                          placeholder="e.g. Oskar"
+                          placeholder="e.g. Kacper"
                           value={draft?.characterName ?? ''}
                           onChange={(e) =>
                             patchDraft(participant.discordUserId, {
@@ -721,7 +825,7 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
               Transcript so far
             </h4>
             <span className="text-xs text-muted-foreground">
-              {sbv ? `${sbv.split('\n').length} lines` : 'no cues yet'}
+              {sbv ? `${sbv.split('\n').length} lines` : 'nothing yet'}
             </span>
           </div>
           <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/30 p-3 font-mono text-xs leading-relaxed">
@@ -736,11 +840,11 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
             </summary>
             {errorCount === 0 ? (
               <p className="mt-2 text-muted-foreground">
-                Whisper has reported nothing. If this stays stuck, the server console is the place to look.
+                Nothing has been reported. If this stays stuck, the server console is the place to look.
               </p>
             ) : (
               <ul className="ml-4 mt-2 list-disc space-y-1">
-                {errorLines.map((e, i) => (
+                {errorLines.map((e) => bySpeaker(e, live?.participants ?? [])).map((e, i) => (
                   <li key={i}>
                     <code className="text-xs">{e}</code>
                   </li>
@@ -761,26 +865,48 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
         )}
 
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+          {phase === 'ready' && onSendToRefinement && <StillListening sessionId={sessionId} keepAsking />}
+          {(phase === 'failed' || phase === 'interrupted' || incomplete) && (
+            <Button size={incomplete ? 'lg' : 'sm'} disabled={restarting || preparing} onClick={() => void runAgain()}>
+              <Play aria-hidden="true" className="mr-2 h-4 w-4" />
+              {phase === 'failed' ? 'Try again' : phase === 'interrupted' ? 'Resume' : redoLabel(errorCount)}
+            </Button>
+          )}
           {phase === 'ready' ? (
             <Button
-              size="lg"
-              className="bg-green-600 text-white hover:bg-green-500 focus-visible:ring-green-600"
-              disabled={!sbv}
+              size={incomplete ? 'sm' : 'lg'}
+              variant={incomplete ? 'outline' : 'default'}
+              className={incomplete ? '' : 'bg-green-600 text-white hover:bg-green-500 focus-visible:ring-green-600'}
+              disabled={!sbv || preparing || restarting}
               onClick={() => {
-                if (!sbv) return
+                if (!sbv || preparing) return
                 // The tagged copy (loudness hints for the extras step); the
                 // live SBV is the fallback, so measuring can never block it.
-                sbvForChronicle(sessionId).then(
-                  (tagged) => onSendToRefinement?.(tagged),
-                  () => onSendToRefinement?.(sbv),
-                )
+                // The first hand-off of a long session can take a minute
+                // while its audio is measured, so the button says so and
+                // takes no second press meanwhile.
+                setPreparing(true)
+                void whileTranscriptComes(() =>
+                  sbvForChronicle(sessionId).then(
+                    (tagged) => onSendToRefinement?.(tagged),
+                    () => onSendToRefinement?.(sbv),
+                  ),
+                ).finally(() => setPreparing(false))
               }}
             >
-              <SendToBack className="mr-2 h-5 w-5" />
-              Use this transcript for refinement
+              {preparing ? (
+                <Loader2 aria-hidden="true" className="mr-2 h-5 w-5 animate-spin" />
+              ) : (
+                <SendToBack className="mr-2 h-5 w-5" />
+              )}
+              {preparing
+                ? 'Preparing the transcript…'
+                : incomplete
+                ? `Go on without ${missingPeople.length > 0 ? `${missingPeople.join(' and ')}'s` : 'the'} missing track${errorCount === 1 ? '' : 's'}`
+                : 'Use this transcript'}
             </Button>
           ) : inProgress ? (
-            <Button variant="secondary" size="sm" disabled title="Wait for transcription to finish — the green button will appear here automatically.">
+            <Button variant="secondary" size="sm" disabled title="Wait for transcription to finish — Use this transcript will appear here.">
               <Loader2 aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" />
               {waitingButtonLabel(phase)}
             </Button>
@@ -792,14 +918,14 @@ export function LiveTranscript({ sessionId, onSendToRefinement }: LiveTranscript
               try {
                 await refreshLiveLabels(sessionId)
                 takeSample(await getLiveSession(sessionId))
-                toast.success('Transcript re-rendered with the latest speaker mapping.')
+                toast.success('The transcript now has the latest names.')
               } catch (err) {
                 toast.error(`Refresh failed: ${(err as Error).message}`)
               }
             }}
           >
             <RefreshCw className="mr-2 h-4 w-4" />
-            Re-render labels
+            Update the names
           </Button>
         </div>
       </CardContent>

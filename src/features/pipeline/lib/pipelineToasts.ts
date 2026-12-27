@@ -2,7 +2,7 @@
 // RefinementTool and CaptionRepair (identical messages for cleanup and
 // pre-grounding phases).
 import { toast } from 'sonner'
-import type { CleanupReport } from './transcriptCleanup'
+import type { CleanupReport } from '@shared/engine/pipeline/transcriptCleanup'
 import type { PreGroundReport } from '@/features/corrections'
 
 export function showCleanupToast(r: CleanupReport): void {

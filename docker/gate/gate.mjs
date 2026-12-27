@@ -14,6 +14,9 @@
 // - DNS rebinding: the Host header must name this machine on the public port.
 // - Cross-site requests: the cookie is SameSite=Strict, and a state-changing
 //   request must carry this origin or none.
+// - The dice recorder's page in Foundry is another website and has no cookie.
+//   Two exact addresses pass without one (FOUNDRY_DOORS); Tomes itself asks
+//   them for a link code or a link's key.
 // - It does not separate local processes from one another. A cookie is scoped
 //   to a host, not a port, so the browser also sends this one to other
 //   localhost services. That is no wider than native Tomes, which trusts every
@@ -26,7 +29,7 @@
 
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
 import os from 'node:os'
@@ -41,14 +44,39 @@ export function cookieName(publicPort) {
   return `${COOKIE_PREFIX}_${publicPort}`
 }
 export const TOKEN_PARAM = 'tomes_token'
-/** Tomes' "Browse…" button for an Obsidian vault, and where the vault the
- *  user chose is mounted (compose.yaml, TOMES_OBSIDIAN_VAULT). */
-export const PICK_FOLDER_PATH = '/api/obsidian/pick-folder'
+/** Tomes' "Change…" button for the Input folder, and where a folder the owner
+ *  chose to have read in place is mounted (compose.yaml, TOMES_OBSIDIAN_VAULT,
+ *  set by the Choose-Obsidian-Vault launcher). */
+export const PICK_FOLDER_PATH = '/api/input-folder/pick'
 export const VAULT_DIR = '/tomes/obsidian-vault'
-/** Where Tomes keeps a vault the browser read for it, for one run
+/** How to run the start and Input folder scripts, by their full path, and
+ *  where to paste that. `kitDir` is the launchers' own folder on the owner's
+ *  computer, which they hand over (compose.yaml, TUSKS_KIT_DIR_LABEL), display
+ *  only. Null when no launcher has handed it over. */
+export function scriptPaths(kitDir = '') {
+  const dir = kitDir.replace(/\p{Cc}/gu, '').trim().replace(/[\\/]+$/, '')
+  if (!dir) return null
+  if (/^([A-Za-z]:|\\\\)/.test(dir)) {
+    return { start: `${dir}\\Start-Tomes.bat`, chooseInput: `${dir}\\Choose-Obsidian-Vault.bat`, pasteInto: "File Explorer's address bar" }
+  }
+  return { start: `bash "${dir}/tomes.sh" start`, chooseInput: `bash "${dir}/tomes.sh" choose-vault`, pasteInto: 'a terminal' }
+}
+/** Where Tomes was started by the pasted line, its page writes the line again
+ *  with a folder in it (src/platform/components/StartLine.tsx). */
+const NOTES_LINE = 'open "Read my notes where they are" under Campaign in Tomes, which gives you a line to paste'
+function chooseInputLauncher(kitDir, byLine = false) {
+  if (byLine) return NOTES_LINE
+  return `run ${launcherForInput(kitDir)}`
+}
+function launcherForInput(kitDir) {
+  return scriptPaths(kitDir)?.chooseInput ??
+    'Choose-Obsidian-Vault.bat on Windows, Choose Obsidian Vault.command on a Mac, or ./tomes.sh choose-vault on Linux, in the docker folder of your Tomes download'
+}
+/** Where Tomes keeps a folder the browser read for it, in its own data
+ *  directory, which is the volume that outlives the container
  *  (server/features/lore/services/browserCopy.ts). Inside the container, so
- *  the vault setting may name it as well as the mounted vault. */
-export const BROWSER_COPY_DIR = '/tmp/tusks-tomes-browser-copy'
+ *  the Input folder setting may name it as well as the mounted folder. */
+export const BROWSER_COPY_DIR = path.posix.join('/tomes', 'home', '.local', 'share', 'tusks-tomes', 'input-copies', 'folders')
 /** Tomes' in-app updater (Settings → Maintenance → Updates) pulls a git
  *  checkout, which the Docker version is not; the gate answers it instead. */
 export const UPDATER_APPLY_PATH = '/api/updater/apply'
@@ -57,7 +85,12 @@ export const UPDATER_APPLY_PATH = '/api/updater/apply'
 export const DOCKER_UPDATE_GUIDE = 'https://kochitusker.github.io/Tusks-Tomes/docs/getting-started/docker/#updating'
 export const DOCKER_UPDATE_HINT =
   'This is the Docker version of Tusk\'s Tomes, so it updates outside the app. ' +
-  'Check shows whether a newer version is out; How to update has the steps.'
+  'Check for updates shows whether a newer version is out; How to update the Docker version has the steps.'
+/** The same where Tomes was started by one pasted line (TUSKS_START_LINE), with
+ *  no launcher on the computer: that line also fetches the newest version. */
+export const LINE_UPDATE_HINT =
+  'This is the Docker version of Tusk\'s Tomes, so it updates outside the app. ' +
+  'Check for updates shows whether a newer version is out. To update, paste the line you started Tomes with again: your work and settings are kept.'
 /** Where Check reads the newest released version: package.json on the public
  *  repository's main branch, which moves only when a release is published. */
 const LATEST_PACKAGE_URL = 'https://raw.githubusercontent.com/KochiTusker/Tusks-Tomes/main/package.json'
@@ -76,11 +109,25 @@ export async function latestReleasedVersion(fetchImpl = fetch) {
   }
 }
 
-/** True when `a` is a newer x.y.z version than `b`. */
+/** Strip an optional leading `v` and return `x.y.z`, or null if not a release version. */
+function parseVersion(v) {
+  const raw = String(v ?? '').trim().replace(/^v/i, '')
+  return VERSION.test(raw) ? raw : null
+}
+
+/** One display format (`v2.10.0`) for both `head.shortSha` and `updateGuide.latestVersion`. */
+function formatVersion(v) {
+  return `v${String(v).trim().replace(/^v/i, '')}`
+}
+
+/** True when `a` is a newer x.y.z version than `b`, false when same/older, or null if either is unknown. */
 function newerVersion(a, b) {
-  const pa = a.split('.').map(Number)
-  const pb = String(b ?? '0.0.0').split('.').map(Number)
-  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0)
+  const va = parseVersion(a)
+  const vb = parseVersion(b)
+  if (!va || !vb) return null
+  const pa = va.split('.').map(Number)
+  const pb = vb.split('.').map(Number)
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] > pb[i]
   return false
 }
 /** The app's route for starting Ollama, LM Studio or Unsloth Studio. No
@@ -94,19 +141,12 @@ export const LOCAL_LAUNCH_HINT =
   'Tomes finds it at its usual address.'
 /** whisper.cpp is a program built for the computer; it cannot run in here.
  *  Transcription falls back to faster-whisper without it. */
+export const WHISPER_CPP_STATUS_PATH = '/api/whisper-cpp/status'
 export const WHISPER_CPP_CONFIG_PATH = '/api/whisper-cpp/config'
 export const WHISPER_CPP_HINT =
   'whisper.cpp is not available in the Docker version: a program built for your computer ' +
   'cannot run inside it. Transcription uses faster-whisper instead, on an NVIDIA card or the ' +
   'processor, with nothing to set up.'
-/** Graphify is not in the image, so the app keeps its "Build graphify map"
- *  button disabled, as on any install without it. A direct call would be
- *  told to `pip install` it, which nothing in here can do. */
-export const GRAPHIFY_BUILD_PATH = '/api/obsidian/graphify-build'
-export const GRAPHIFY_HINT =
-  'Graphify is not part of the Docker version of Tusk\'s Tomes, and nothing can be installed into it. ' +
-  'Chronicles do not need a Graphify map: Tomes grounds names from your vault with its own index. ' +
-  'To build a map anyway, run Graphify on your computer, on the same vault folder.'
 /** Whisper is part of the image, which the container cannot change: the
  *  app's uninstall would fail on a read-only folder and say only that. */
 const WHISPER_UNINSTALL_PATHS = ['/api/addons/audio-addon', '/api/whisper']
@@ -117,50 +157,139 @@ export const WHISPER_BUILT_IN_HINT =
  *  Updates card never shows it here; a direct call gets the same answer. */
 const RELEASE_CHANNEL_PATHS = ['/api/settings/dev-auth', '/api/settings/dev-auth/lock']
 export const RELEASE_CHANNEL_HINT =
-  'The Docker version of Tusk\'s Tomes has one release channel. It updates with its Update launcher.'
-/** Settings → Obsidian vault. Tomes can read only the vault mounted at
- *  VAULT_DIR, so a path typed as it is on the computer is answered here. */
-export const OBSIDIAN_CONFIG_PATH = '/api/obsidian/config'
+  'The Docker version of Tusk\'s Tomes has one release channel. It updates outside the app.'
+/** Send to Vault pushes into a Tusk's Vault source checkout, which has no
+ *  place in the container. Docker Vault reads whichever folder holds the finished chronicles, so
+ *  the status route says "not paired" and lists this sentence in the notes the
+ *  pairing card already shows (`by-folder`: there is no link to switch), and the export route refuses with it. */
+export const VAULT_PAIR_PATH = '/api/vault/pair'
+export const VAULT_EXPORT_PATH = '/api/vault/export-chronicle'
+export const VAULT_SHARED_FOLDER_HINT =
+  'In Docker, Tomes and Vault share lore through a folder, not pairing: choose as Docker Vault\'s Input folder wherever you keep finished chronicles, such as your Obsidian vault or Tomes\' Output folder. Nothing needs to be sent.'
+/** The Input folder setting. Tomes can read in place only the folder mounted
+ *  at VAULT_DIR (or its own copy of a folder the browser read), so a path
+ *  typed as it is on the computer is answered here. */
+export const INPUT_FOLDER_PATH = '/api/input-folder'
 export const SETTINGS_BODY_LIMIT = 64 * 1024
-export function obsidianPathHint(vaultDir) {
-  return `In the Docker version Tomes sees your Obsidian vault at ${vaultDir}, not at its address on ` +
-    'your computer. Choose the vault with the Choose Obsidian Vault launcher ' +
-    '(Choose-Obsidian-Vault.bat, Choose Obsidian Vault.command or ./tomes.sh choose-vault), ' +
-    'then press Browse… here.'
+export function inputFolderPathHint(vaultDir, kitDir, byLine) {
+  return `In the Docker version Tomes cannot open a folder by its address on your computer (it reads only ${vaultDir} and its own copies). ` +
+    `To have it read your folder where it is, ${chooseInputLauncher(kitDir, byLine)}. ` +
+    'Or press Change… and pick your Input folder in your browser: Tomes keeps a copy in its own storage, ' +
+    'and Refresh sends only the files that changed.'
 }
-/** Settings → Tusk's Lore. Tomes can write only the lore folder mounted at
- *  LORE_DIR (compose.yaml, TOMES_LORE_DIR), so the folder is chosen in
- *  `.env`; Browse… and a path typed as it is on the computer are answered
- *  here. Forgetting a chosen folder still goes to the app, which then falls
- *  back to the mounted one. */
+/** The Output folder. Tomes can write only the folder mounted at LORE_DIR
+ *  (compose.yaml, TOMES_LORE_DIR), which is a folder on the owner's computer,
+ *  so the folder is chosen in `.env`; Change… and a path typed as it is on the
+ *  computer, or any folder that is only inside the container, are answered
+ *  here. `label` is the folder's place on the owner's computer, which the
+ *  launchers hand over (TUSKS_LORE_DIR_LABEL); display only. */
 export const LORE_DIR = '/tomes/Tusks-Lore'
+/** Why a campaign can't be kept in another folder of the computer. */
+export const CAMPAIGN_FOLDER_HINT =
+  'In Docker, Tomes can only save inside your Output folder. Choose "its own folder inside my Output folder" instead.'
 export const LORE_PICK_PATH = '/api/lore/location/pick'
 export const LORE_PREVIEW_PATH = '/api/lore/location/preview'
 export const LORE_LOCATION_PATH = '/api/lore/location'
-export const LORE_LOCATION_HINT =
-  `In the Docker version Tomes keeps Tusk's Lore in the folder mounted at ${LORE_DIR}. ` +
-  'To use another folder on your computer, set TOMES_LORE_DIR in the .env file beside the launchers ' +
-  'to that folder, then start Tomes again with its start launcher.'
+/** The same where everything is kept in Docker's own storage. */
+export const INSIDE_HINT =
+  'Tomes keeps everything in its own storage in Docker. For a copy in a folder on your computer, open Settings, Storage and backup.'
+export function loreLocationHint(label = '', inside = false, byLine = false) {
+  if (inside) return INSIDE_HINT
+  const where = label ? label : `the folder mounted at ${LORE_DIR}`
+  if (byLine) return `In Docker, Tomes saves to ${where}. Settings, Storage and backup gives you a line to paste for another folder.`
+  return `In Docker, Tomes saves to ${where}. To use another folder, run Choose-Output-Folder.bat on Windows, ` +
+    'Choose Output Folder.command on a Mac, or ./tomes.sh choose-output on Linux ' +
+    '(which sets TOMES_LORE_DIR in .env and restarts Tomes). ' +
+    'Tomes can only save into that folder, so a folder inside Docker alone is refused.'
+}
 const START_LAUNCHERS = [['Start-Tomes.bat', 'on Windows'], ['Start Tomes.command', 'on a Mac'], ['./tomes.sh start', 'on Linux']]
-/** How to sign in. `name` marks up each launcher's name: bold on a page,
- *  nothing in a JSON answer, which the app prints as it is. */
-export function signInHint(name = (launcher) => launcher) {
-  const launchers = START_LAUNCHERS.map(([launcher, where]) => `${name(launcher)} ${where}`).join(', ')
+const SIGN_IN_LINK_LABEL = 'First time in this browser?'
+const launchersNamed = (name) => START_LAUNCHERS.map(([launcher, where]) => `${name(launcher)} ${where}`).join(', ')
+/** How to sign in, for a JSON answer, which the app prints as it is. */
+export function signInHint(byLine = false) {
   return (
-    `Open Tusk's Tomes with its start launcher: ${launchers}. It signs this browser in. ` +
-    "Started it from Docker Desktop? Open the sign-in link in this container's Logs once instead."
+    `This browser needs to sign in to Tusk's Tomes once. In Docker Desktop, open this container's Logs and click the link under "${SIGN_IN_LINK_LABEL}" ` +
+    `(near the end). Or ${byLine ? 'paste the line you started Tomes with again: it ends with that link' : `run the start launcher: ${launchersNamed((launcher) => launcher)}`}.`
+  )
+}
+/** The same as steps on a page. Someone who pressed Start in Docker Desktop
+ *  meets this page first, so their way in comes first. */
+export function signInSteps(byLine = false) {
+  const b = (text) => `<b>${text}</b>`
+  return (
+    "Tusk's Tomes is running. This browser needs to sign in once; after that, Start in Docker Desktop is all you need.</p>" +
+    '<h2>If you use Docker Desktop</h2><ol>' +
+    `<li>Open ${b('Containers')} and click the entry for Tomes, usually ${b('tusks-tomes-docker')}, then the container inside it.</li>` +
+    `<li>Open its ${b('Logs')}.</li>` +
+    `<li>Click the link under ${b(SIGN_IN_LINK_LABEL)}, near the end. It is your key, so don't share it.</li></ol>` +
+    (byLine
+      ? '<h2>Or use your terminal</h2><p>Paste the line you started Tomes with again. It ends with that link.'
+      : `<h2>Or use the start launcher</h2><p>${launchersNamed(b)}. It opens Tomes already signed in. The ${b('Logs')} give its full path, ready to copy.`)
   )
 }
 
-/** The container-log line that signs a browser in, for a Tomes started from
- *  Docker Desktop rather than a launcher. Reading a container's log takes
- *  the same access to Docker as reading the key off its volume, so the log
- *  is shown the key only where it is asked for (GATE_LOG_SIGNIN_LINK=1, set
- *  by the compose file on the user's own computer, never by the image).
+/** What the container log says once Tomes can be opened: the last thing
+ *  printed at every start, with each address on its own line so a log window
+ *  makes it clickable. `first` is a Tomes started for the first time, which
+ *  leads with the sign-in; later starts lead with the plain address. `colour`
+ *  marks headings only: a code beside an address could end up inside the link,
+ *  and the words read the same without it.
+ *
+ *  `token` is given only where the log may show the key. Reading a
+ *  container's log takes the same access to Docker as reading the key off its
+ *  volume, so it is shown only where that is asked for (GATE_LOG_SIGNIN_LINK=1,
+ *  set by the compose file on the user's own computer, never by the image).
  *  The Support launcher removes `tomes_token=` values from what it collects. */
-export function signInLinkLine(publicPort, token) {
-  return `[gate] Sign in once from Docker Desktop: open http://localhost:${publicPort}/?tomes_token=${token}`
+export function readyBlock(publicPort, { token = null, first = false, colour = false, kitDir = '', byLine = false, asking = null } = {}) {
+  const address = `http://localhost:${publicPort}`
+  const paint = (code, text) => (colour ? `\x1b[1;${code}m${text}\x1b[0m` : text)
+  const [accent, signIn] = first ? [33, 33] : [32, 36]
+  const rule = paint(accent, '='.repeat(60))
+  const title = first ? "WELCOME TO TUSK'S TOMES. One step left:" : "Tusk's Tomes is ready. Open:"
+  const signInSteps = [
+    `  ${paint(signIn, `${SIGN_IN_LINK_LABEL} ${token ? 'Click this link:' : 'Run the start launcher.'}`)}`, '',
+    ...(token ? [`  ${address}/?tomes_token=${token}`, '', "  It is your key, so don't share it.", ''] : []),
+  ]
+  const scripts = scriptPaths(kitDir)
+  const help = [
+    ...(first ? ["  Next time, press Start in Docker Desktop. You won't need a script."] : []),
+    ...(byLine
+      ? ['  Everything else is on its pages: your notes folder is under Campaign.',
+          '  Docker may say that this is "stored in" C:\\ or /. Nothing of Tomes is put there.']
+      : scripts
+      ? [`  To choose your notes folder, paste this into ${scripts.pasteInto}:`, `  ${scripts.chooseInput}`,
+          '  To run the start script, paste this:', `  ${scripts.start}`]
+      : ['  To choose your notes folder, run Choose-Obsidian-Vault. It is with', '  Start-Tomes, in the docker folder of your Tomes download.']),
+    '',
+  ]
+  const steps = first
+    ? [...signInSteps, '  From then on, just open:', '', `  ${address}`, '']
+    : [`  ${address}`, '', ...signInSteps]
+  if (asking) {
+    // Tomes has not started: it asks the owner something first.
+    const ruled = paint(33, '='.repeat(60))
+    return ['', ruled, '', `  ${paint(33, `${asking.title}.`)}`, '', `  ${asking.text}`, '', `  ${asking.goOn}`, '', '  To see this in your browser:', '', ...signInSteps, `  ${address}`, '', ruled, ''].join('\n')
+  }
+  return ['', rule, '', `  ${paint(accent, title)}`, '', ...steps, ...help, rule, ''].join('\n')
 }
+/** Added to the app's "nothing is running" status line, since only the Docker
+ *  version knows how it was started. */
+export const STOP_HINT = 'To stop it, run the Stop launcher or press Stop in Docker Desktop.'
+export const LINE_STOP_HINT = 'To stop it, press Stop in Docker Desktop.'
+
+/** The two addresses the dice recorder in Foundry calls, named in
+ *  shared/contracts/foundryLink.ts. Compared with the address exactly as it was
+ *  sent, before any tidying, so nothing that only resembles them passes. */
+export const FOUNDRY_DOORS = ['/api/foundry/link', '/api/foundry/sessions']
+export function isFoundryDoor(method, rawUrl) {
+  return FOUNDRY_DOORS.includes(rawUrl) && (method === 'POST' || method === 'OPTIONS')
+}
+/** The page Foundry opens to hand sessions over by hand. A browser leaves out a
+ *  Strict cookie when another website opens a page, so the first request gets a
+ *  page that asks again by itself, and the second one brings the cookie. */
+export const FROM_FOUNDRY_PAGE = '/from-foundry'
+const FROM_FOUNDRY_AGAIN = `${FROM_FOUNDRY_PAGE}?again`
+
 const COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
@@ -235,24 +364,36 @@ export function decideAccess({ cookieToken, queryToken, method }, isValid) {
 /**
  * The answer to Tomes' folder-picker request. Tomes asks the server to open a
  * folder window, which cannot exist inside a container, so the gate answers
- * in the shape Tomes expects: the mounted vault when the user has chosen one
- * (anything is in it), otherwise how to choose one. Tomes shows `detail` in
- * its message and keeps the path field for typing.
+ * in the shape Tomes expects: always 'unavailable', never silently
+ * re-selecting the mounted folder. When a folder is mounted for reading in
+ * place (anything is in `vaultDir`), `detail` explains how to switch it with
+ * the launcher; otherwise `detail` explains that the browser opens its own
+ * folder window and keeps a copy in Tomes' own storage.
  */
-export function pickFolderAnswer(vaultDir = VAULT_DIR) {
+export function pickFolderAnswer(vaultDir = VAULT_DIR, inputLabel = '', kitDir = '', byLine = false) {
   let entries = []
   try {
     entries = readdirSync(vaultDir).filter((name) => !name.startsWith('.tomes-write-test'))
   } catch {
     entries = []
   }
-  if (entries.length > 0) return { ok: true, path: vaultDir }
+  if (entries.length > 0) {
+    const where = inputLabel ? inputLabel : `the folder mounted at ${vaultDir}`
+    return {
+      ok: false,
+      reason: 'unavailable',
+      detail:
+        `In Docker, Tomes is reading ${where} in place. To switch to another folder in place, ` +
+        `${chooseInputLauncher(kitDir, byLine)} (or pick a folder in your browser to keep a copy in Tomes).`,
+    }
+  }
   return {
     ok: false,
     reason: 'unavailable',
     detail:
-      'Tomes in Docker has no folder window of its own, so your browser opens its own instead ' +
-      '(or run the Choose Obsidian Vault launcher to keep the vault mounted)',
+      'Your browser opens its folder window, and Tomes keeps a copy of the folder you pick. ' +
+      'To have Tomes read your folder where it is, with no copy, press Cancel and ' +
+      `${chooseInputLauncher(kitDir, byLine)}.`,
   }
 }
 
@@ -267,7 +408,7 @@ export function pickFolderAnswer(vaultDir = VAULT_DIR) {
  * to date" when it cannot know. `build` names the image (readBuildIdentity),
  * so what a user reads off the card is enough to run the same one.
  */
-export function dockerUpdaterStatus(appVersion, { check = false, build = null, latest = null } = {}) {
+export function dockerUpdaterStatus(appVersion, { check = false, build = null, latest = null, byLine = false, start = null } = {}) {
   const status = {
     installedViaGit: true,
     branch: 'Docker version',
@@ -275,20 +416,33 @@ export function dockerUpdaterStatus(appVersion, { check = false, build = null, l
     dirtyFiles: [],
     pendingCommits: [],
     aheadCommits: [],
-    blockedReason: DOCKER_UPDATE_HINT,
+    blockedReason: byLine ? LINE_UPDATE_HINT : DOCKER_UPDATE_HINT,
     nodeModulesStale: false,
     devAuthRequired: false,
   }
-  if (appVersion) {
+  const installed = typeof appVersion === 'string' ? appVersion.trim() : ''
+  if (installed) {
+    const version = formatVersion(installed)
     const subject = build ? `Tusk's Tomes in Docker, build ${build}` : 'Tusk\'s Tomes in Docker'
-    status.head = { sha: `v${appVersion}`, shortSha: `v${appVersion}`, subject, author: '', date: '' }
+    status.head = { sha: version, shortSha: version, subject, author: '', date: '' }
   }
-  status.updateGuide = { url: DOCKER_UPDATE_GUIDE }
+  const guide = { url: DOCKER_UPDATE_GUIDE, ...(start ? { start } : {}) }
+  status.updateGuide = guide
   if (!check) return status
-  if (!latest?.version) {
+  const latestParsed = parseVersion(latest?.version)
+  if (!latestParsed) {
     return { ...status, fetchOk: false, fetchError: `Couldn't check for a newer version: ${latest?.error ?? 'could not reach GitHub'}` }
   }
-  const updateGuide = { url: DOCKER_UPDATE_GUIDE, latestVersion: latest.version, available: newerVersion(latest.version, appVersion) }
+  const latestVersion = formatVersion(latestParsed)
+  const available = newerVersion(latestParsed, installed)
+  if (available === null) {
+    return {
+      ...status,
+      fetchOk: false,
+      fetchError: `Installed version is unknown; latest released version is ${latestVersion}.`,
+    }
+  }
+  const updateGuide = { ...guide, latestVersion, available }
   return { ...status, fetchOk: true, updateGuide }
 }
 
@@ -308,17 +462,23 @@ export const DOCKER_ANSWERS = [
   {
     paths: [PICK_FOLDER_PATH],
     methods: ['POST'],
-    answer: (opts) => ({ status: 200, body: pickFolderAnswer(opts.vaultDir ?? VAULT_DIR) }),
+    answer: (opts) => ({ status: 200, body: pickFolderAnswer(opts.vaultDir ?? VAULT_DIR, opts.inputLabel, opts.kitDir, opts.byLine) }),
+  },
+  {
+    // A campaign's own folder is inside the Output folder there, or nowhere.
+    paths: ['/api/campaigns/pick'],
+    methods: ['POST'],
+    answer: () => ({ status: 200, body: { ok: false, reason: 'unavailable', detail: CAMPAIGN_FOLDER_HINT } }),
   },
   {
     paths: [LORE_PICK_PATH],
     methods: ['POST'],
-    answer: () => ({ status: 200, body: { ok: false, reason: 'error', detail: LORE_LOCATION_HINT } }),
+    answer: (opts) => ({ status: 200, body: { ok: false, reason: 'unavailable', detail: loreLocationHint(opts.loreLabel, opts.inside, opts.byLine) } }),
   },
   {
     paths: ['/api/updater/status'],
     methods: ['GET', 'POST'],
-    answer: (opts) => ({ status: 200, body: dockerUpdaterStatus(opts.appVersion, { build: opts.build }) }),
+    answer: (opts) => ({ status: 200, body: dockerUpdaterStatus(opts.appVersion, { build: opts.build, byLine: opts.byLine, start: opts.start }) }),
   },
   {
     paths: ['/api/updater/check'],
@@ -326,6 +486,8 @@ export const DOCKER_ANSWERS = [
     answer: async (opts) => ({
       status: 200,
       body: dockerUpdaterStatus(opts.appVersion, {
+        byLine: opts.byLine,
+        start: opts.start,
         check: true,
         build: opts.build,
         latest: await latestReleasedVersion(opts.fetchImpl),
@@ -335,7 +497,7 @@ export const DOCKER_ANSWERS = [
   {
     paths: [UPDATER_APPLY_PATH],
     methods: ['POST'],
-    answer: () => ({ status: 412, body: { ok: false, error: DOCKER_UPDATE_HINT } }),
+    answer: (opts) => ({ status: 412, body: { ok: false, error: opts.byLine ? LINE_UPDATE_HINT : DOCKER_UPDATE_HINT } }),
   },
   {
     paths: [LOCAL_LAUNCH_PATH],
@@ -343,19 +505,43 @@ export const DOCKER_ANSWERS = [
     answer: () => ({ status: 200, body: { ok: false, spawned: false, message: LOCAL_LAUNCH_HINT } }),
   },
   {
+    paths: [WHISPER_CPP_STATUS_PATH],
+    methods: ['GET'],
+    answer: () => ({
+      status: 200,
+      body: {
+        unavailable: true,
+        configured: false,
+        binaryPath: null,
+        modelPath: null,
+        binaryOk: false,
+        version: null,
+        modelOk: false,
+        modelSizeMb: null,
+        backends: null,
+        summary: WHISPER_CPP_HINT,
+      },
+    }),
+  },
+  {
     paths: [WHISPER_CPP_CONFIG_PATH],
     methods: ['POST'],
     answer: () => ({ status: 400, body: { error: WHISPER_CPP_HINT } }),
   },
   {
-    paths: [GRAPHIFY_BUILD_PATH],
-    methods: ['POST'],
-    answer: () => ({ status: 400, body: { error: GRAPHIFY_HINT } }),
-  },
-  {
     paths: WHISPER_UNINSTALL_PATHS,
     methods: ['DELETE'],
     answer: () => ({ status: 409, body: { error: WHISPER_BUILT_IN_HINT } }),
+  },
+  {
+    paths: [VAULT_PAIR_PATH],
+    methods: ['GET'],
+    answer: () => ({ status: 200, body: { paired: false, source: 'none', link: 'by-folder', notes: [VAULT_SHARED_FOLDER_HINT] } }),
+  },
+  {
+    paths: [VAULT_EXPORT_PATH],
+    methods: ['POST'],
+    answer: () => ({ status: 409, body: { error: VAULT_SHARED_FOLDER_HINT } }),
   },
   {
     paths: RELEASE_CHANNEL_PATHS,
@@ -392,31 +578,39 @@ export function readableBody(headers) {
  *   field          the body's field that holds the path
  *   dir            (opts) => the mounted folder the path must be inside
  *   also           (optional) folders inside the container it may name instead
- *   answer         (dir) => { status, body } in the shape that screen reads
+ *   answer         (dir, opts) => { status, body } in the shape that screen reads
  */
 export const MOUNTED_PATH_SETTINGS = [
   {
-    method: 'POST',
-    route: OBSIDIAN_CONFIG_PATH,
-    field: 'vaultPath',
+    method: 'PUT',
+    route: INPUT_FOLDER_PATH,
+    field: 'path',
     dir: (opts) => opts.vaultDir ?? VAULT_DIR,
-    // A vault read in the browser lives in the container, not on the computer.
+    // A folder read in the browser lives in the container, not on the computer.
     also: [BROWSER_COPY_DIR],
-    answer: (dir) => ({ status: 400, body: { error: obsidianPathHint(dir) } }),
+    answer: (dir, opts) => ({ status: 400, body: { error: inputFolderPathHint(dir, opts.kitDir, opts.byLine) } }),
   },
+  // A campaign's folder may never touch the mounted one: no path here will do.
+  ...[['POST', '/api/campaigns'], ['PUT', '/api/campaigns/folder']].map(([method, route]) => ({
+    method,
+    route,
+    field: 'folder',
+    dir: () => LORE_DIR,
+    answer: () => ({ status: 409, body: { error: CAMPAIGN_FOLDER_HINT } }),
+  })),
   {
     method: 'POST',
     route: LORE_PREVIEW_PATH,
     field: 'path',
     dir: () => LORE_DIR,
-    answer: () => ({ status: 200, body: { ok: false, error: LORE_LOCATION_HINT } }),
+    answer: (_dir, opts) => ({ status: 200, body: { ok: false, error: loreLocationHint(opts.loreLabel, opts.inside, opts.byLine) } }),
   },
   {
     method: 'PUT',
     route: LORE_LOCATION_PATH,
     field: 'path',
     dir: () => LORE_DIR,
-    answer: () => ({ status: 400, body: { error: LORE_LOCATION_HINT } }),
+    answer: (_dir, opts) => ({ status: 400, body: { error: loreLocationHint(opts.loreLabel, opts.inside, opts.byLine) } }),
   },
 ]
 
@@ -449,12 +643,12 @@ export function mountedPathAnswer(route, rawBody, opts = {}) {
   if (typeof typed !== 'string' || typed.trim() === '') return null
   const dir = row.dir(opts)
   if ((row.also ?? []).some((other) => insideDir(typed, other))) return null
-  return insideDir(typed, dir) ? null : row.answer(dir)
+  return insideDir(typed, dir) ? null : row.answer(dir, opts)
 }
 
-/** The Obsidian settings' check, as mountedPathAnswer makes it. */
-export function vaultPathAnswer(rawBody, vaultDir) {
-  return mountedPathAnswer(OBSIDIAN_CONFIG_PATH, rawBody, { vaultDir })
+/** The Input folder setting's check, as mountedPathAnswer makes it. */
+export function inputFolderPathAnswer(rawBody, vaultDir) {
+  return mountedPathAnswer(INPUT_FOLDER_PATH, rawBody, { vaultDir })
 }
 
 /** A path as the app's router compares it: any case, trailing slashes ignored. */
@@ -518,12 +712,18 @@ export function readBuildIdentity(file = BUILD_FILE) {
   }
 }
 
-/** The request URL with the sign-in token removed, as a path plus query. */
+/** The request URL with the sign-in token removed, as a path plus query. It
+ *  starts with one slash: a browser reads `//name` as another website. */
 export function stripToken(rawUrl) {
   const url = new URL(rawUrl, 'http://gate.invalid')
   url.searchParams.delete(TOKEN_PARAM)
   return url.pathname + url.search
 }
+
+/** Where a browser goes once it is signed in. It starts with one slash: a
+ *  browser reads `//name` as another website. Only for that: the path passed on
+ *  to Tomes must be the one the gate's own answers were matched against. */
+export const afterSignIn = (rawUrl) => stripToken(rawUrl).replace(/^\/+/, '/')
 
 /** Headers as Tomes should see them: addressed to its own loopback listener,
  *  with every gate's cookie removed (this one's, and another copy's on
@@ -554,29 +754,178 @@ export function rewriteLocation(location, appPort, publicPort) {
   return location
 }
 
-/** A line of the app's own log, as the container log shows it. The app
- *  prints the address it listens on inside the container, which nobody can
- *  open; the log shows the published address instead, and the ready line
- *  says how this browser gets signed in. */
-export function publicLogLine(line, appPort, publicPort) {
+/** A line of the app's own log, as the container log shows it, or null for
+ *  one it leaves out. The app prints the address it listens on inside the
+ *  container, which nobody can open: the log shows the published address
+ *  instead, says nothing about it while Tomes is still starting, and has
+ *  `ready` (readyBlock) in place of the app's own ready line. */
+export function publicLogLine(line, appPort, publicPort, ready) {
   let out = line
   for (const prefix of [`http://127.0.0.1:${appPort}`, `http://localhost:${appPort}`]) {
     out = out.split(prefix).join(`http://localhost:${publicPort}`)
   }
-  if (out !== line && /\bREADY in\b/.test(out)) out += ' (open it with the start launcher, which signs this browser in)'
-  return out
+  if (out === line) return line
+  if (/\bREADY in\b/.test(out)) return ready
+  return out.endsWith('(starting…)') ? null : out
 }
 
 /** Copies a stream of the app's log to `target` line by line through publicLogLine. */
-function relayLog(source, target, appPort, publicPort) {
+function relayLog(source, target, appPort, publicPort, ready) {
   let rest = ''
+  const relay = (line) => {
+    const shown = publicLogLine(line, appPort, publicPort, ready)
+    if (shown !== null) target.write(shown + '\n')
+  }
   source.setEncoding('utf8')
   source.on('data', (chunk) => {
     const lines = (rest + chunk).split('\n')
     rest = lines.pop() ?? ''
-    for (const line of lines) target.write(publicLogLine(line, appPort, publicPort) + '\n')
+    lines.forEach(relay)
   })
-  source.on('end', () => { if (rest) target.write(publicLogLine(rest, appPort, publicPort) + '\n') })
+  source.on('end', () => { if (rest) relay(rest) })
+}
+
+// ---------------------------------------------------------------------------
+// Where this install keeps its work
+// ---------------------------------------------------------------------------
+
+/** Which of the two ways of keeping work this install was last started in,
+ *  saved beside the token. */
+const KEPT_FILE = 'kept'
+
+/**
+ * Tomes can keep its work in a folder on the computer or in Docker's own
+ * storage (compose.inside.yaml). Started the other way round than last time it
+ * would show an empty Library, and save new work apart from the old. Returns
+ * how it was kept until now when that differs, or null; the first start, and a
+ * start that agrees, are written down. An install from before this was written
+ * down kept its work in a folder.
+ */
+export function keptBefore(dir, inside, first) {
+  const now = inside ? 'inside' : 'folder'
+  const file = path.join(dir, KEPT_FILE)
+  let before = first ? now : 'folder'
+  try {
+    before = readFileSync(file, 'utf8').trim() === 'inside' ? 'inside' : 'folder'
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err
+  }
+  if (before !== now) return before
+  keepFromNowOn(dir, inside)
+  return null
+}
+export function keepFromNowOn(dir, inside) {
+  writeFileSync(path.join(dir, KEPT_FILE), inside ? 'inside\n' : 'folder\n', { mode: 0o600 })
+}
+
+export const KEEP_PATH = '/__gate/keep'
+export const FOLDERS_PATH = '/__gate/folders'
+/** Is this an install that has been used, started by the pasted line with a
+ *  folder that holds none of Tomes' work? Docker makes a folder that isn't
+ *  there, so one letter wrong in its address would show an empty Library. */
+export function folderIsNew(loreDir, { byLine, inside, newInstall }) {
+  return byLine && !inside && !newInstall && !existsSync(path.join(loreDir, 'tusks-lore.json'))
+}
+/** What to say, on the page and in the log, instead of an empty Library. */
+export function keptElsewhere(before, byLine = false) {
+  if (before === 'other folder')
+    return {
+      title: 'Your work isn\'t in this folder',
+      text:
+        'The line that started Tomes names an Output folder that Tomes has never saved into. ' +
+        'Your Library would look empty, so Tomes stopped here. Nothing was moved or changed. ' +
+        'If there was a mistake in the address, Docker made an empty folder there, which you can delete.',
+      goOn: 'To carry on with your work, open Tomes in your browser: it asks where the folder is and gives you the line to paste.',
+      button: 'Use this folder from now on',
+    }
+  return before === 'folder'
+    ? {
+        title: 'Your work is in a folder on your computer',
+        text:
+          'This time Tomes was started in the way that keeps everything inside Docker, where that folder can\'t be seen. ' +
+          'Your Library would look empty, so Tomes stopped here. Nothing was moved or changed.',
+        goOn: byLine
+          ? 'To carry on with your work, open Tomes in your browser: it asks where the folder is and gives you the line to paste.'
+          : `To carry on with your work, start Tomes the way you did before: ${launchersNamed((launcher) => launcher)}.`,
+        button: 'Start with an empty Library inside Docker',
+      }
+    : {
+        title: 'Your work is inside Docker',
+        text:
+          'This time Tomes was started in the way that saves into a folder on your computer, and your work isn\'t in that folder. ' +
+          'Your Library would look empty, so Tomes stopped here. Nothing was moved or changed.',
+        goOn: 'To carry on with your work, start Tomes the way you did before: with the line you pasted, or with the start launcher in the folder you used until now.',
+        button: 'Use the folder from now on',
+      }
+}
+
+const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+/** The folders an install with launchers has, asked for on the page that says
+ *  where its work is: `name` in its form, and what it is called. */
+const ASKED_FOLDERS = [
+  { name: 'data', label: 'The data folder, beside Start-Tomes in the docker folder of your Tomes download', example: 'D:\\Tusks-Tomes\\docker\\data', needed: true },
+  { name: 'output', label: 'Your Output folder, if you chose one yourself (the .env file beside Start-Tomes names it after TOMES_LORE_DIR=). Otherwise leave this empty', example: '' },
+  { name: 'notes', label: 'Your notes folder, if Tomes reads your notes where they are: the one you chose, or the obsidian-vault folder in that data folder if you put them there. Otherwise leave this empty', example: '' },
+]
+/**
+ * The pasted line with the folders typed on that page in it: `{ line }`, or
+ * `{ problem }` in words. `lines` is the app's own shared/lib/startLine, which
+ * writes this line everywhere else too. `windows` is the computer the line is
+ * for: it decides the quoting, so it never comes from what was typed.
+ */
+export function lineWithFolders(typed, { start, publicPort, lines, windows }) {
+  const folders = Object.fromEntries(ASKED_FOLDERS.map(({ name }) => [name, lines.cleanFolder(typed.get(name) ?? '').replace(/([^:])[\\/]+$/, '$1')]))
+  if (!folders.data) return { problem: 'Name the data folder first.' }
+  for (const folder of Object.values(folders)) {
+    const problem = folder && lines.folderProblem(folder, windows)
+    if (problem) return { problem }
+  }
+  const within = (name) => `${folders.data}${windows ? '\\' : '/'}${name}`
+  return {
+    line: lines.startLineWith(
+      start.startLine,
+      { copyFolder: '', notesFolder: folders.notes, outputFolder: folders.output || within('Tusks-Lore'), savedFolder: within('Sessions') },
+      { windows, port: String(publicPort) },
+    ),
+  }
+}
+/** Asks for those folders, and shows the line once they are typed. A plain
+ *  form: this page runs no script. It is posted, so that no link can fill in
+ *  what ends up in a line people paste. */
+function askFolders(typed, opts) {
+  const { line, problem } = typed.has('data') ? lineWithFolders(typed, opts) : {}
+  const field = ({ name, label, example, needed }) =>
+    `<p><label>${label}<br><input name="${name}" value="${escapeHtml(typed.get(name) ?? '')}" placeholder="${escapeHtml(example)}"${needed ? ' required' : ''} ` +
+    'style="font:inherit;width:100%;box-sizing:border-box;padding:.4rem"></label></p>'
+  const form =
+    `<form method="post" action="${FOLDERS_PATH}">` +
+    '<p>On Windows, right-click the folder in File Explorer and choose Copy as path, then paste it here.</p>' +
+    `${ASKED_FOLDERS.map(field).join('')}<button style="font:inherit;padding:.5rem 1rem">Make my line</button></form>`
+  if (!line) return `<h2>Where is your folder?</h2>${problem ? `<p role="alert"><b>${escapeHtml(problem)}</b></p>` : ''}${form}`
+  return (
+    '<p>Copy this line, paste it into the Terminal in Docker Desktop and press Enter. Then <a href="/">open Tomes</a>.</p>' +
+    `<p><code id="line" style="display:block;user-select:all;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid;padding:.6rem">${escapeHtml(line)}</code></p>` +
+    `<p><button type="button" id="copy" style="font:inherit;padding:.5rem 1rem">Copy the line</button></p><script>${COPY_SCRIPT}</script>` +
+    (typed.get('notes')?.trim() ? '' : '<p>It names no notes folder. You can add one later, under Campaign in Tomes.</p>') +
+    `<h2>Is a folder wrong?</h2>${form}`
+  )
+}
+const COPY_SCRIPT =
+  "const b=document.getElementById('copy');b.onclick=()=>navigator.clipboard.writeText(document.getElementById('line').textContent)" +
+  ".then(()=>{b.textContent='Copied'},()=>{b.textContent='Select the line and copy it'})"
+/** That button's few words are the only script this page may run. */
+const KEPT_PAGE_POLICY = `frame-ancestors 'none'; script-src 'sha256-${createHash('sha256').update(COPY_SCRIPT).digest('base64')}'`
+
+/** The page for it. The way back comes first; the button is the exception. */
+function keptElsewherePage(opts, typed, windows) {
+  const { title, text, goOn, button } = keptElsewhere(opts.kept, opts.byLine)
+  const leave =
+    `<form method="post" action="${KEEP_PATH}"><p>Or leave that work where it is:</p>` +
+    `<button style="font:inherit;padding:.5rem 1rem">${button}</button></form>`
+  if (!(opts.byLine && opts.kept !== 'inside' && opts.lines)) return gatePage({ title, body: `${text}</p><p><b>${goOn}</b></p>${leave}<p>` })
+  const asked = askFolders(typed, { ...opts, windows })
+  if (asked.includes('id="line"')) return gatePage({ title: 'Your line is ready', body: `</p>${asked}<p>` })
+  return gatePage({ title, body: `${text}</p>${asked}${leave}<p>` })
 }
 
 // ---------------------------------------------------------------------------
@@ -587,16 +936,24 @@ function wantsHtml(req) {
   return String(req.headers.accept ?? '').includes('text/html')
 }
 
-/** Refuse a request. `message` is plain text; `htmlMessage` is the same with
- *  mark-up, for a page. */
-function refuse(res, status, message, req, htmlMessage = message) {
+/** One HTML shell for every page the gate serves itself (refusals and the
+ *  starting screen), so they share language, viewport and layout. */
+function gatePage({ title, body, head = '' }) {
+  return (
+    `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width,initial-scale=1">${head}` +
+    `<title>${title} — Tusk's Tomes</title></head>` +
+    `<body style="font-family:system-ui;max-width:36rem;margin:4rem auto;padding:0 1rem;line-height:1.5">` +
+    `<h1>${title}</h1><p>${body}</p></body></html>`
+  )
+}
+
+/** Refuse a request. `title` names the situation on the HTML page; `message`
+ *  is plain text; `htmlMessage` is the same with mark-up, for a page. */
+function refuse(res, status, title, message, req, htmlMessage = message) {
   if (wantsHtml(req)) {
     res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
-    res.end(
-      `<!doctype html><meta charset="utf-8"><title>Tusk's Tomes</title>` +
-        `<body style="font-family:system-ui;max-width:36rem;margin:4rem auto;line-height:1.5">` +
-        `<h1>Tusk's Tomes</h1><p>${htmlMessage}</p></body>`,
-    )
+    res.end(gatePage({ title, body: htmlMessage }))
   } else {
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
     res.end(JSON.stringify({ error: message }))
@@ -607,9 +964,11 @@ function starting(res, req) {
   if (wantsHtml(req)) {
     res.writeHead(503, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '2' })
     res.end(
-      `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="2"><title>Tusk's Tomes</title>` +
-        `<body style="font-family:system-ui;max-width:36rem;margin:4rem auto">` +
-        `<h1>Tusk's Tomes is starting…</h1><p>This page refreshes by itself.</p></body>`,
+      gatePage({
+        title: 'Starting up',
+        head: '<meta http-equiv="refresh" content="2">',
+        body: "Tusk's Tomes is starting. This page refreshes by itself.",
+      }),
     )
   } else {
     res.writeHead(503, { 'content-type': 'application/json', 'retry-after': '2' })
@@ -617,13 +976,27 @@ function starting(res, req) {
   }
 }
 
-function appReachable(appHost, appPort) {
+/**
+ * Is Tomes ready to use? Its port opens before start-up has finished (it shows
+ * a "starting" page meanwhile), so this asks the app itself.
+ */
+function appReady(appHost, appPort) {
   return new Promise((resolve) => {
-    const socket = net.connect({ host: appHost, port: appPort })
-    socket.setTimeout(1000)
-    socket.once('connect', () => { socket.destroy(); resolve(true) })
-    socket.once('timeout', () => { socket.destroy(); resolve(false) })
-    socket.once('error', () => resolve(false))
+    const req = http.get({ host: appHost, port: appPort, path: '/api/health', timeout: 2000 }, (res) => {
+      let body = ''
+      res.setEncoding('utf8')
+      res.on('data', (chunk) => { body += chunk })
+      res.on('end', () => {
+        try {
+          resolve(res.statusCode === 200 && JSON.parse(body).ready === true)
+        } catch {
+          resolve(false)
+        }
+      })
+      res.on('error', () => resolve(false))
+    })
+    req.on('timeout', () => req.destroy())
+    req.on('error', () => resolve(false))
   })
 }
 
@@ -636,6 +1009,11 @@ function appReachable(appHost, appPort) {
  *   appPort     Tomes' port inside the container
  *   appVersion  Tomes' version, and
  *   build       which build of the image this is, both for the Updates card
+ *   inside      everything is kept in Docker's own storage
+ *   byLine      Tomes was started by one pasted line, not by a launcher
+ *   kept        how work was kept until now, while the owner has yet to say
+ *               what to do about it (keptBefore); Tomes is not running then
+ *   keep        what the owner's "leave it there" does
  */
 export function createGateServer(opts) {
   const isValid = makeTokenCheck(opts.token)
@@ -646,8 +1024,7 @@ export function createGateServer(opts) {
       // left mid-body) ends that request only, never the gate, which is the
       // container's main process: an uncaught rejection would stop Tomes.
       if (!res.headersSent) {
-        res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
-        res.end('Bad request.')
+        refuse(res, 400, 'Bad request', 'Bad request.', req)
       } else {
         res.destroy()
       }
@@ -660,34 +1037,64 @@ export function createGateServer(opts) {
     // Docker's health check calls this from inside the container, where the
     // Host is not the public address. It answers {ok} and nothing else.
     if (url.pathname === '/__gate/health') {
-      const ok = await appReachable(opts.appHost, opts.appPort)
+      // Waiting for the owner's answer is as ready as it gets.
+      const ok = opts.kept ? true : await appReady(opts.appHost, opts.appPort)
       res.writeHead(ok ? 200 : 503, { 'content-type': 'application/json', 'cache-control': 'no-store' })
       return res.end(JSON.stringify({ ok }))
     }
 
     if (!hostAllowed(req.headers.host, opts.publicPort)) {
-      return refuse(res, 421, 'This address is not one Tusk\'s Tomes answers on. Use http://localhost.', req)
+      return refuse(res, 421, 'Wrong address', `This address is not one Tusk's Tomes answers on. Use http://localhost:${opts.publicPort}.`, req)
     }
 
     const cookieToken = parseCookies(req.headers.cookie).get(cookieName(opts.publicPort)) ?? null
     const queryToken = url.searchParams.get(TOKEN_PARAM)
     const method = (req.method ?? 'GET').toUpperCase()
+    if (isFoundryDoor(method, req.url)) {
+      // The website's own address goes through: Tomes decides by it.
+      const { cookie: _cookie, ...headers } = req.headers
+      return forward(req, res, { method, headers: { ...headers, host: `127.0.0.1:${opts.appPort}` } })
+    }
+
     const decision = decideAccess({ cookieToken, queryToken, method }, isValid)
 
     if (decision === 'exchange') {
+      if (!isValid(cookieToken)) console.log('[status] A browser signed in.')
       res.writeHead(302, {
         'set-cookie': `${cookieName(opts.publicPort)}=${opts.token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE_SECONDS}`,
-        location: stripToken(req.url ?? '/'),
+        location: afterSignIn(req.url ?? '/'),
         'cache-control': 'no-store',
       })
       return res.end()
     }
+    if (decision !== 'allow' && method === 'GET' && req.url === FROM_FOUNDRY_PAGE) {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+      return res.end(gatePage({ title: 'Opening', head: `<meta http-equiv="refresh" content="0;url=${FROM_FOUNDRY_AGAIN}">`, body: 'One moment.' }))
+    }
     if (decision !== 'allow') {
-      return refuse(res, 401, signInHint(), req, signInHint((launcher) => `<b>${launcher}</b>`))
+      return refuse(res, 401, 'Sign in once', signInHint(opts.byLine), req, signInSteps(opts.byLine))
     }
 
     if (!SAFE_METHODS.has(method) && !originAllowed(req.headers.origin, opts.publicPort)) {
-      return refuse(res, 403, 'That request came from another website, so it was refused.', req)
+      return refuse(res, 403, 'Request refused', 'That request came from another website, so it was refused.', req)
+    }
+
+    if (opts.kept) {
+      if (method === 'POST' && url.pathname === KEEP_PATH) {
+        opts.keep()
+        res.writeHead(303, { location: '/', 'cache-control': 'no-store' })
+        return res.end()
+      }
+      let typed = new URLSearchParams()
+      if (method === 'POST' && url.pathname === FOLDERS_PATH) {
+        const read = await readBody(req, SETTINGS_BODY_LIMIT)
+        if (read.body) typed = new URLSearchParams(read.body.toString('utf8'))
+      }
+      const { title, text, goOn } = keptElsewhere(opts.kept, opts.byLine)
+      if (!wantsHtml(req)) return sendJson(res, { status: 503, body: { error: `${title}. ${text} ${goOn}` } })
+      // Its button is pressed on this page only, never inside another one.
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': KEPT_PAGE_POLICY })
+      return res.end(keptElsewherePage(opts, typed, /windows/i.test(req.headers['user-agent'] ?? '')))
     }
 
     // Match the way the app's router does (any case, a trailing slash
@@ -709,12 +1116,17 @@ export function createGateServer(opts) {
       if (pathAnswer) return sendJson(res, pathAnswer)
     }
 
+    forward(req, res, { method, headers: forwardHeaders(req.headers, opts.appPort), body })
+  }
+
+  /** Pass a request on to Tomes, and its answer back. */
+  function forward(req, res, { method, headers, body = null }) {
     const upstream = http.request({
       host: opts.appHost,
       port: opts.appPort,
       method,
       path: stripToken(req.url ?? '/'),
-      headers: forwardHeaders(req.headers, opts.appPort),
+      headers,
     })
 
     upstream.on('response', (upRes) => {
@@ -785,9 +1197,9 @@ export function loadOrCreateToken(file) {
 
 /**
  * Stop the app the gate started, within Docker's stop allowance. Tomes
- * answers a first SIGTERM by flushing its log without exiting, so the gate
- * asks, then asks again (which ends a process whose one-shot handler has
- * run), then kills as a last resort. Returns the timers.
+ * answers a first SIGTERM by putting its work away and exiting. If that takes
+ * too long the gate asks again (which ends it at once, its handler being
+ * one-shot), then kills as a last resort. Returns the timers.
  */
 export function requestStop(child, { insistAfterMs = 1_000, killAfterMs = 5_000 } = {}) {
   child.kill('SIGTERM')
@@ -799,17 +1211,22 @@ export function requestStop(child, { insistAfterMs = 1_000, killAfterMs = 5_000 
 }
 
 /** Every folder Tomes writes to: the volumes and the folders mounted from
- *  the computer. Everything else in the container is read-only. */
-export const WRITABLE_DIRS = [
-  '/tomes/Tusks-Tomes/Sessions',
-  '/tomes/Tusks-Tomes/.diagnose',
-  LORE_DIR,
-  '/tomes/tusks-vault',
-  '/tomes/obsidian-vault',
-  '/tomes/home',
-  '/models',
-  '/tmp',
-]
+ *  the computer. Everything else in the container is read-only, including the
+ *  Input folder (/tomes/obsidian-vault), which compose mounts read-only. The
+ *  folder for the second copy is there only when the owner named one. */
+export function writableDirs(env) {
+  const inside = env.GATE_KEPT_INSIDE === '1'
+  return [
+    '/tomes/Tusks-Tomes/Sessions',
+    '/tomes/Tusks-Tomes/.diagnose',
+    LORE_DIR,
+    ...(inside ? [] : ['/tomes/tusks-vault']),
+    ...(env.TUSKS_BACKUP_DIR ? [env.TUSKS_BACKUP_DIR] : []),
+    '/tomes/home',
+    '/models',
+    '/tmp',
+  ]
+}
 
 /** The folders in `dirs` this process cannot create a file in. A mounted
  *  folder owned by another user ID, rootless Docker or SELinux each make a
@@ -829,9 +1246,9 @@ export function unwritableDirs(dirs) {
 }
 
 /** Remove everything inside a folder and keep the folder. Tomes unpacks each
- *  uploaded recording into its temporary folder and removes the copy only
- *  when an import fails; that folder is a volume here, so without this the
- *  copies would stay for good, unseen. Called before Tomes starts, when no
+ *  uploaded recording into its temporary folder, and one stopped part way
+ *  leaves the copy there; that folder is a volume here, so without this it
+ *  would stay for good, unseen. Called before Tomes starts, when no
  *  upload can be under way. A folder that is not there is left alone. */
 export function emptyFolder(dir) {
   let names
@@ -853,7 +1270,44 @@ function tokenFilePath(env) {
   return env.GATE_TOKEN_FILE ?? path.join(env.HOME ?? process.cwd(), '.tomes-gate', 'token')
 }
 
-function main() {
+/** The line that starts and updates the published Tomes
+ *  (kit/publish-package.sh writes the same one into its package). */
+export const startLine = (tag = '') =>
+  `docker compose --project-directory / -p tusks-tomes-docker -f oci://ghcr.io/kochitusker/tusks-tomes-start${tag} up -d --wait --pull always -y; docker logs --tail 40 tusks-tomes-docker-tomes-1`
+
+/**
+ * What the page needs to write that line for this install, its folders
+ * included, or null where the line would not do. A launcher's install gets one
+ * too: it is the same Tomes, so pasting it is all it takes to need no script.
+ * Without the launchers' full addresses there is nothing to name; and on Linux
+ * without Docker Desktop (compose.linux-engine.yaml) saved keys are sealed to
+ * this computer's own network, which the line does not use.
+ */
+export function startFrom(env, { vaultDir = VAULT_DIR, hasCard = existsSync('/dev/nvidiactl') || existsSync('/dev/dxg') } = {}) {
+  const text = (name) => (env[name] ?? '').trim()
+  const byLine = text('TUSKS_START_LINE')
+  if (!byLine && (!text('TUSKS_KIT_DIR_LABEL') || env.GATE_LISTEN === '127.0.0.1')) return null
+  const inside = env.GATE_KEPT_INSIDE === '1'
+  // Every launcher install names a place for notes, most with nothing in it.
+  const notes = byLine || inside || !unreadableOrEmpty(vaultDir)
+  return {
+    startLine: byLine || startLine(hasCard ? ':gpu' : ''),
+    byLine: Boolean(byLine),
+    copyFolder: text('TUSKS_BACKUP_DIR_LABEL'),
+    notesFolder: notes ? text('TUSKS_INPUT_DIR_LABEL') : '',
+    outputFolder: inside ? '' : text('TUSKS_LORE_DIR_LABEL'),
+    savedFolder: inside ? '' : text('TUSKS_SAVED_DIR_LABEL') || text('TUSKS_DIAGNOSE_DIR_LABEL').replace(/[^\\/]+$/, 'Sessions'),
+  }
+}
+function unreadableOrEmpty(dir) {
+  try {
+    return readdirSync(dir).length === 0
+  } catch {
+    return true
+  }
+}
+
+async function main() {
   const env = process.env
   const listenPort = Number(env.GATE_PORT ?? 5180)
   const publicPort = Number(env.GATE_PUBLIC_PORT ?? listenPort)
@@ -866,16 +1320,40 @@ function main() {
   const forwardPorts = (env.FORWARD_PORTS ?? '11434,1234,8080,8888')
     .split(',').map((p) => Number(p.trim())).filter((p) => Number.isInteger(p) && p > 0)
 
+  const first = !existsSync(tokenFile)
+  const inside = env.GATE_KEPT_INSIDE === '1'
+  const byLine = Boolean(env.TUSKS_START_LINE)
+  // Cancelling a sign-in link removes the token and leaves its folder: a new
+  // token is made, but this is no first start and there may be work.
+  const newInstall = !existsSync(path.dirname(tokenFile))
   const token = loadOrCreateToken(tokenFile)
+  const kept = keptBefore(path.dirname(tokenFile), inside, newInstall) ?? (folderIsNew(LORE_DIR, { byLine, inside, newInstall }) ? 'other folder' : null)
   emptyFolder(path.join(os.tmpdir(), UPLOAD_FOLDER))
 
-  const child = spawn(process.execPath, [appEntry], {
-    cwd: appDir,
-    stdio: ['inherit', 'pipe', 'pipe'],
-    env: { ...env, NODE_ENV: 'production', PORT: String(appPort), TUSKS_HOST: appHost },
-  })
-  relayLog(child.stdout, process.stdout, appPort, publicPort)
-  relayLog(child.stderr, process.stderr, appPort, publicPort)
+  let child = null
+  let stopping = false
+  const kitDir = env.TUSKS_KIT_DIR_LABEL ?? ''
+  const block = (asking) => readyBlock(publicPort, { token: env.GATE_LOG_SIGNIN_LINK === '1' ? token : null, first, colour: !env.NO_COLOR, kitDir, byLine, asking })
+  function startApp() {
+    child = spawn(process.execPath, [appEntry], {
+      cwd: appDir,
+      stdio: ['inherit', 'pipe', 'pipe'],
+      env: { ...env, NODE_ENV: 'production', PORT: String(appPort), TUSKS_HOST: appHost, TUSKS_STOP_HINT: byLine ? LINE_STOP_HINT : STOP_HINT },
+    })
+    const ready = block(null)
+    relayLog(child.stdout, process.stdout, appPort, publicPort, ready)
+    relayLog(child.stderr, process.stderr, appPort, publicPort, ready)
+    // A launcher brings the subscription tools to the tested version after an
+    // update. A pasted line has nobody else to do it; Tomes works meanwhile.
+    if (byLine) spawn('tomes-fetch', ['refresh'], { stdio: 'inherit' }).on('error', () => {})
+    child.on('exit', (code, signal) => {
+      // A stop that was asked for is a clean exit. Anything else is reported
+      // with a failing code, so Docker's restart policy brings Tomes back.
+      if (stopping) process.exit(0)
+      console.log(`[gate] Tusk's Tomes exited (${signal ?? code}); stopping the container`)
+      process.exit(code ?? 1)
+    })
+  }
 
   for (const port of forwardPorts) startForward(port, forwardHost)
 
@@ -883,27 +1361,31 @@ function main() {
   const identity = readBuildIdentity(env.BUILD_FILE ?? BUILD_FILE)
   // In the log, so a support file names the image even when nobody opened Settings.
   console.log(`[gate] Tusk's Tomes ${appVersion ?? '(version unknown)'}, build ${identity?.build ?? 'unknown'}, commit ${identity?.commit ?? 'unknown'}`)
-  const server = createGateServer({ token, publicPort, appHost, appPort, appVersion, build: identity?.build ?? null })
-  server.listen(listenPort, env.GATE_LISTEN ?? '0.0.0.0', () => {
-    console.log(`[gate] Tusk's Tomes will answer on http://localhost:${publicPort} (sign in with the start launcher)`)
-    if (env.GATE_LOG_SIGNIN_LINK === '1') console.log(signInLinkLine(publicPort, token))
-  })
+  const opts = {
+    token, publicPort, appHost, appPort, appVersion, inside, byLine, kept, kitDir,
+    build: identity?.build ?? null,
+    start: startFrom(env),
+    lines: kept && byLine ? await import(pathToFileURL(path.join(appDir, 'dist-server/shared/lib/startLine.js')).href) : null,
+    loreLabel: (env.TUSKS_LORE_DIR_LABEL ?? '').trim(),
+    inputLabel: (env.TUSKS_INPUT_DIR_LABEL ?? '').trim(),
+    keep() {
+      keepFromNowOn(path.dirname(tokenFile), inside)
+      opts.kept = null
+      startApp()
+    },
+  }
+  createGateServer(opts).listen(listenPort, env.GATE_LISTEN ?? '0.0.0.0')
+  if (kept) console.log(block(keptElsewhere(kept, byLine)))
+  else startApp()
 
-  let stopping = false
   const stop = () => {
     if (stopping) return
     stopping = true
-    requestStop(child)
+    if (child) requestStop(child)
+    else process.exit(0)
   }
   process.on('SIGTERM', stop)
   process.on('SIGINT', stop)
-  child.on('exit', (code, signal) => {
-    // A stop that was asked for is a clean exit. Anything else is reported
-    // with a failing code, so Docker's restart policy brings Tomes back.
-    if (stopping) process.exit(0)
-    console.log(`[gate] Tusk's Tomes exited (${signal ?? code}); stopping the container`)
-    process.exit(code ?? 1)
-  })
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -913,7 +1395,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // line, and exits 1 when there is any.
   if (process.argv.includes('--print-token')) console.log(loadOrCreateToken(tokenFilePath(process.env)))
   else if (process.argv.includes('--check-writable')) {
-    const refused = unwritableDirs(WRITABLE_DIRS)
+    const refused = unwritableDirs(writableDirs(process.env))
     for (const dir of refused) console.log(dir)
     process.exit(refused.length ? 1 : 0)
   } else main()

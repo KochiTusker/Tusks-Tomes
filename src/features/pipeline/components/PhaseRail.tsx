@@ -19,9 +19,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { cn } from '@/platform/lib/utils'
 import { autoResolveSession, type ResolvedPhaseConfig, type RunSession } from '@/features/routing'
-import { ACTIVE_PROVIDER_CHANGED_EVENT, emitSwitchTab } from '@/platform/lib/appEvents'
+import { ACTIVE_PROVIDER_CHANGED_EVENT, CONNECTION_STATUS_CHANGED_EVENT, emitSwitchTab } from '@/platform/lib/appEvents'
 import { openPageSection } from '@/platform/components/PageSection'
-import { PROVIDERS_CHANGED_EVENT } from '@/features/providers'
+import { PROVIDERS_CHANGED_EVENT, ensureProvidersInitialized } from '@/features/providers'
 
 export type RailPhaseKey = 'phase1' | 'phase2' | 'phase3' | 'phase4' | 'phase5' | 'phase6'
 
@@ -53,6 +53,16 @@ function providerShort(cfg: ResolvedPhaseConfig): string {
     default:
       return cfg.cloudProvider ?? '—'
   }
+}
+
+/** Everything the next run would write with, the chronicle's own first: a
+ *  phase can be routed away from the connection chosen for the rest. */
+export function writersNow({ phases }: Pick<RunSession, 'phases'>): string {
+  const names = [phases.phase3, phases.phase1, phases.phase2, phases.phase4, phases.phase6].map((cfg) =>
+    cfg.phaseTarget.target === 'local' ? 'local AI' : providerShort(cfg),
+  )
+  const text = [...new Set(names)].join(', ').replace(/, ([^,]+)$/, ' and $1')
+  return text[0].toUpperCase() + text.slice(1)
 }
 
 /** Trim vendor prefixes so the rung stays readable: keep the last path
@@ -188,7 +198,8 @@ export function PhaseRail({
 /**
  * Read-only session resolution for preview surfaces (the idle rail, the
  * Run button's estimate). dryRun always — previewing must never write
- * routing.json. Re-resolves when the effective provider or a key changes.
+ * routing.json. Re-resolves when the effective provider, a key or a sign-in
+ * changes.
  */
 export function useSessionPreview(): { session: RunSession | null; resolved: boolean } {
   const [session, setSession] = useState<RunSession | null>(null)
@@ -196,7 +207,10 @@ export function useSessionPreview(): { session: RunSession | null; resolved: boo
 
   const load = useCallback(() => {
     let cancelled = false
-    autoResolveSession({ dryRun: true })
+    // Not before the keys are here: which one is billed for what another AI
+    // declines is asked of them.
+    ensureProvidersInitialized()
+      .then(() => autoResolveSession({ dryRun: true }))
       .then((s) => {
         if (!cancelled) setSession(s)
       })
@@ -212,27 +226,51 @@ export function useSessionPreview(): { session: RunSession | null; resolved: boo
   }, [])
 
   useEffect(() => {
-    const cancel = load()
-    const onChange = () => void load()
+    let cancel = load()
+    // The one before may answer late, with what it found before the change.
+    const onChange = () => {
+      cancel()
+      cancel = load()
+    }
     window.addEventListener(ACTIVE_PROVIDER_CHANGED_EVENT, onChange)
     window.addEventListener(PROVIDERS_CHANGED_EVENT, onChange)
+    window.addEventListener(CONNECTION_STATUS_CHANGED_EVENT, onChange)
     return () => {
       cancel()
       window.removeEventListener(ACTIVE_PROVIDER_CHANGED_EVENT, onChange)
       window.removeEventListener(PROVIDERS_CHANGED_EVENT, onChange)
+      window.removeEventListener(CONNECTION_STATUS_CHANGED_EVENT, onChange)
     }
   }, [load])
 
   return { session, resolved }
 }
 
+/** How long a part of Settings may take to be there: it reads what is saved first. */
+const PART_WAIT_MS = 5000
+
 /** The idle-preview door: jump to Settings with the routing surface open. */
-export function openRoutingSurface() {
+export const openRoutingSurface = () => openRouting()
+
+/** The same, with the part of it that has this id brought into view. */
+export const openRoutingRow = (id: string) => openRouting(id)
+
+function openRouting(row?: string) {
   emitSwitchTab('settings')
   openPageSection('providers')
   requestAnimationFrame(() => {
     const el = document.getElementById('hybrid-routing')
     if (el instanceof HTMLDetailsElement) el.open = true
+    const show = () => {
+      const part = row && document.getElementById(row)
+      if (part) part.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return !!part
+    }
+    if (show()) return
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (!row) return
+    const watch = new MutationObserver(() => show() && watch.disconnect())
+    watch.observe(document.body, { childList: true, subtree: true })
+    setTimeout(() => watch.disconnect(), PART_WAIT_MS)
   })
 }

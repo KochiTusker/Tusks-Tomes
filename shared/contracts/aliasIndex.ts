@@ -21,6 +21,14 @@ export type EntityRecord = {
   name: string
   type: EntityType
   aliases: string[]
+  /** Other names the lore gives it (`aka:`, an "AKA:" line, "Name (aka X)").
+   *  Recognised wherever lore is matched to a session, and never a reason to
+   *  rewrite what was said: a nickname is often an ordinary word, or said on
+   *  purpose. Absent when there are none. */
+  nicknames?: string[]
+  /** In the index only because it has a nickname: its own name is not a
+   *  sound-alike hint either. */
+  nicknameOnly?: boolean
   affiliations: string[]
   /** Heading anchor inside the source file (typically the H1/H2 text). */
   section: string
@@ -64,6 +72,42 @@ export function coerceEntityType(value: string | undefined): EntityType {
   return KNOWN_ENTITY_TYPES.has(lower as EntityType) ? (lower as EntityType) : 'other'
 }
 
+/** Each name once, whatever its case, and none that is in `taken`. */
+export function withoutRepeats(names: readonly string[], taken: readonly string[]): string[] {
+  const seen = new Set(taken.map((n) => n.toLowerCase()))
+  return names.filter((n) => !seen.has(n.toLowerCase()) && !!seen.add(n.toLowerCase()))
+}
+
+/** A nickname this many entities answer to names none of them. */
+const MAX_ENTITIES_PER_NICKNAME = 3
+
+/** Records with nicknames tidied: none that is already the name or an alias,
+ *  and none that too many share. */
+function tidyNicknames(records: EntityRecord[]): EntityRecord[] {
+  const own = records.map((r) => withoutRepeats(r.nicknames ?? [], [r.name, ...r.aliases]))
+  const shared = new Map<string, number>()
+  for (const name of own.flat()) shared.set(name.toLowerCase(), (shared.get(name.toLowerCase()) ?? 0) + 1)
+  return records.map((r, i) => {
+    const { nicknames: _all, ...rest } = r
+    const kept = own[i].filter((n) => shared.get(n.toLowerCase())! <= MAX_ENTITIES_PER_NICKNAME)
+    return kept.length ? { ...rest, nicknames: kept } : rest
+  })
+}
+
+/** Two notes can share a name. One that only lists nicknames adds them to the
+ *  other rather than taking its place. */
+function foldNicknameNotes(records: EntityRecord[]): EntityRecord[] {
+  const described = new Set(records.filter((r) => !r.nicknameOnly).map((r) => r.name))
+  const folded = records.filter((r) => r.nicknameOnly && described.has(r.name))
+  if (folded.length === 0) return records
+  return records
+    .filter((r) => !folded.includes(r))
+    .map((r) => {
+      const more = folded.filter((f) => f.name === r.name).flatMap((f) => f.nicknames ?? [])
+      return more.length ? { ...r, nicknames: [...(r.nicknames ?? []), ...more] } : r
+    })
+}
+
 /** Assemble a finished AliasIndex from already-built EntityRecords. Pure —
  *  builds the byEntity / aliases / byType maps and sorts them. Shared by the
  *  Tusks-Lore frontmatter parser (buildAliasIndex) and the Obsidian vault
@@ -85,7 +129,7 @@ export function assembleIndex(
     location: [],
     other: [],
   }
-  for (const record of records) {
+  for (const record of tidyNicknames(foldNicknameNotes(records))) {
     if (!record.name) continue
     byEntity[record.name] = record
     byType[record.type].push(record.name)

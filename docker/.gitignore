@@ -1,5 +1,6 @@
-# Per-machine compose settings (TOMES_DATA and friends).
+# Per-machine compose settings (TOMES_DATA and friends) and local backups.
 .env
+.env.*
 # The default data folder: chronicles, lore, vault and diagnosis bundles.
 data/
 # Built launcher kits (kit/make-kit.sh).

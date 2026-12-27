@@ -31,6 +31,8 @@ export type SpawnCall = {
   command: string
   args: readonly string[]
   options: { shell?: boolean | string; cwd?: string; env?: Record<string, string>; detached?: boolean; stdio?: unknown }
+  /** Everything written to the child's stdin, as text. */
+  stdin: string
 }
 
 export type SpawnResult = {
@@ -51,7 +53,7 @@ export type SpawnResult = {
 const calls: SpawnCall[] = []
 const handlers = new Map<string, (call: SpawnCall) => SpawnResult>()
 
-function makeChild(result: SpawnResult): EventEmitter & {
+function makeChild(result: SpawnResult, call: SpawnCall): EventEmitter & {
   stdout: EventEmitter & { destroy: () => void }
   stderr: EventEmitter & { destroy: () => void }
   stdin: EventEmitter & { write: (chunk: unknown) => boolean; end: () => void; destroy: () => void }
@@ -68,7 +70,10 @@ function makeChild(result: SpawnResult): EventEmitter & {
   // listener to catch the async EPIPE that happens when a CLI exits before
   // draining a large prompt. A bare object made that throw in every test.
   const stdin = new EventEmitter() as ReturnType<typeof makeChild>['stdin']
-  stdin.write = () => true
+  stdin.write = (chunk: unknown) => {
+    call.stdin += String(chunk)
+    return true
+  }
   stdin.end = () => undefined
   stdin.destroy = () => undefined
   child.stdin = stdin
@@ -102,13 +107,13 @@ function makeChild(result: SpawnResult): EventEmitter & {
 export function mockSpawn(): { spawn: ReturnType<typeof vi.fn>; spawnSync: ReturnType<typeof vi.fn> } {
   return {
     spawn: vi.fn((command: string, args: readonly string[] = [], options: SpawnCall['options'] = {}) => {
-      const call: SpawnCall = { command, args, options }
+      const call: SpawnCall = { command, args, options, stdin: '' }
       calls.push(call)
       const handler = handlers.get(command) ?? ((): SpawnResult => ({ code: 0 }))
-      return makeChild(handler(call))
+      return makeChild(handler(call), call)
     }),
     spawnSync: vi.fn((command: string, args: readonly string[] = [], options: SpawnCall['options'] = {}) => {
-      const call: SpawnCall = { command, args, options }
+      const call: SpawnCall = { command, args, options, stdin: '' }
       calls.push(call)
       const handler = handlers.get(command) ?? ((): SpawnResult => ({ code: 0 }))
       const result = handler(call)

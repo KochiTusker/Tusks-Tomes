@@ -27,6 +27,7 @@ import {
   RefreshCw,
   Terminal,
 } from 'lucide-react'
+import { CopyLine, lineFor } from '@/platform/components/StartLine'
 import { Button } from '@/platform/ui/button'
 import {
   Card,
@@ -391,12 +392,21 @@ export function UpdaterCard({ devModeUnlocked = false }: UpdaterCardProps = {}) 
             Updates
           </CardTitle>
           <CardDescription>
-            Pull the latest <code>main</code> from GitHub. Runs git pull on
-            your disk and refuses to clobber uncommitted local edits.{' '}
-            <code>npm install</code> only runs when the pulled commits
-            actually touch <code>package.json</code> or{' '}
-            <code>package-lock.json</code> — most updates skip it and
-            complete in a second or two.
+            {status?.updateGuide ? (
+              <>
+                Check whether a newer version is out. The Docker version updates by pulling the new
+                image, outside the app; the guide below has the steps.
+              </>
+            ) : (
+              <>
+                Pull the latest <code>main</code> from GitHub. Runs git pull on
+                your disk and refuses to clobber uncommitted local edits.{' '}
+                <code>npm install</code> only runs when the pulled commits
+                actually touch <code>package.json</code> or{' '}
+                <code>package-lock.json</code> — most updates skip it and
+                complete in a second or two.
+              </>
+            )}
           </CardDescription>
         </div>
         <Button
@@ -645,8 +655,12 @@ export function UpdaterCard({ devModeUnlocked = false }: UpdaterCardProps = {}) 
                   </span>
                 </>
               )}
-              <span className="font-medium text-muted-foreground">Last fetch</span>
-              <span>{formatRelative(status.lastFetchAt)}</span>
+              {!status.updateGuide && (
+                <>
+                  <span className="font-medium text-muted-foreground">Last fetch</span>
+                  <span>{formatRelative(status.lastFetchAt)}</span>
+                </>
+              )}
             </div>
 
             {/* Updated outside the app (the Docker version) */}
@@ -660,7 +674,18 @@ export function UpdaterCard({ devModeUnlocked = false }: UpdaterCardProps = {}) 
                 ) : status.updateGuide.latestVersion ? (
                   <p className="font-medium text-green-700 dark:text-green-300">You're on the latest version.</p>
                 ) : (
-                  <p className="text-muted-foreground">Press Check to see whether a newer version is out.</p>
+                  <p className="text-muted-foreground">Press Check for updates to see whether a newer version is out.</p>
+                )}
+                {status.updateGuide.start && (
+                  <div className="space-y-2 py-1">
+                    <p>
+                      {status.updateGuide.start.byLine
+                        ? 'To update, paste this line into the Terminal in Docker Desktop. It names your folders, so keep to this one. '
+                        : 'To update without any script, paste this line into the Terminal in Docker Desktop, now and every time after. It is this same Tomes with the same folders. '}
+                      Your work, settings and sign-ins are kept.
+                    </p>
+                    <CopyLine line={lineFor(status.updateGuide.start)} />
+                  </div>
                 )}
                 <a
                   href={status.updateGuide.url}

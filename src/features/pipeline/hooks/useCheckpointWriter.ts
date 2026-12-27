@@ -1,10 +1,12 @@
 import { useCallback, useEffect, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { getRouting } from '@/features/routing'
-import { buildCheckpoint } from '@/features/pipeline/lib/buildCheckpoint'
-import { saveRun } from '@/features/pipeline/lib/runStorage'
-import type { CheckpointPhaseId, Phase1InputSnapshot } from '@/features/pipeline/lib/runCheckpoint'
-import type { PhaseId, RefinementState } from '@/features/pipeline/lib/types'
+import { buildCheckpoint } from '@shared/engine/pipeline/buildCheckpoint'
+import { newRunId, type ActiveRun } from '@shared/engine/pipeline/runSequence'
+import { runIdentity } from '@/features/pipeline/lib/refinementRun'
+import { saveRun } from '@shared/engine/pipeline/runStorage'
+import { checkpointPhase } from '@shared/engine/pipeline/runState'
+import type { RefinementState } from '@shared/engine/pipeline/types'
 
 export type WriteCheckpoint = (reason: 'user' | 'quota' | 'error') => Promise<boolean>
 
@@ -15,35 +17,17 @@ export function useCheckpointWriter({
   stateRef,
   campaignRef,
   sessionNumberRef,
-  runFingerprintRef,
-  phase1InputSnapshotRef,
-  safetyMultiplierRef,
-  currentRunIdRef,
+  runRef,
   setResumeBannerKey,
   writeCheckpointRef,
 }: {
   stateRef: RefObject<RefinementState>
   campaignRef: RefObject<string>
   sessionNumberRef: RefObject<number>
-  runFingerprintRef: RefObject<string | null>
-  phase1InputSnapshotRef: RefObject<Phase1InputSnapshot | null>
-  safetyMultiplierRef: RefObject<number>
-  currentRunIdRef: RefObject<string | null>
+  runRef: RefObject<ActiveRun>
   setResumeBannerKey: Dispatch<SetStateAction<number>>
   writeCheckpointRef: RefObject<WriteCheckpoint | null>
 }): WriteCheckpoint {
-  /** Map the internal PhaseId enum to the checkpoint's numeric phase id. */
-  const phaseIdToNumber = (p: PhaseId | null): CheckpointPhaseId | null => {
-    switch (p) {
-      case 'phase1_ground': return 1
-      case 'phase2_audit': return 2
-      case 'phase3_chronicle': return 3
-      case 'phase4_extras': return 4
-      case 'phase6_condense': return 6
-      default: return null
-    }
-  }
-
   /** Build a RunCheckpoint from the live state and persist it. Called by
    *  the rate-limit dialog's Pause option AND the Halt cancel() above.
    *
@@ -65,18 +49,15 @@ export function useCheckpointWriter({
       const snapshotState = stateRef.current
       const snapshotCampaign = campaignRef.current
       const snapshotSessionNumber = sessionNumberRef.current
-      const snapshotFingerprint = runFingerprintRef.current
-      const snapshotInputSnapshot = phase1InputSnapshotRef.current
-      const snapshotSafetyMultiplier = safetyMultiplierRef.current
+      const { fingerprint, inputSnapshot, safetyMultiplier } = runRef.current
 
-      const phaseNumeric = phaseIdToNumber(snapshotState.currentPhase)
+      const phaseNumeric = checkpointPhase(snapshotState.currentPhase)
       if (!phaseNumeric) {
         toast.error('Cannot pause: no active phase to save.')
         return false
       }
-      const runId =
-        currentRunIdRef.current ?? `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-      currentRunIdRef.current = runId
+      const runId = runRef.current.id ?? newRunId()
+      runRef.current.id = runId
       let routing
       try {
         routing = await getRouting()
@@ -87,17 +68,21 @@ export function useCheckpointWriter({
       }
       const checkpoint = buildCheckpoint({
         snapshot: {
-          state: snapshotState,
-          campaign: snapshotCampaign,
-          sessionNumber: snapshotSessionNumber,
+          // Another session's words are no part of this run.
+          state: { ...snapshotState, waitingTranscript: undefined, waitingPlayed: undefined, waitingSkipWrapped: undefined, waitingUntilAsked: undefined },
+          // Pausing a resumed run again keeps what it was first saved with.
+          ...runIdentity(snapshotState, {
+            campaign: snapshotCampaign,
+            sessionNumber: snapshotSessionNumber,
+          }),
         },
         runId,
         routing,
         pausedReason: reason,
         phaseNumeric,
-        safetyMultiplier: snapshotSafetyMultiplier,
-        runFingerprint: snapshotFingerprint,
-        inputSnapshot: snapshotInputSnapshot,
+        safetyMultiplier,
+        runFingerprint: fingerprint,
+        inputSnapshot,
       })
       const result = await saveRun(checkpoint)
       if (!result.ok) {

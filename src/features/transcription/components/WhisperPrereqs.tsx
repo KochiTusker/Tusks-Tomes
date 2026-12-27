@@ -7,6 +7,8 @@
 //
 //   - NVIDIA card found      → proceed, and NAME the card so the user can
 //                              see the check happened.
+//   - card, driver too old   → say so and what to update; no acknowledgement,
+//                              since updating the driver is all it takes.
 //   - no NVIDIA card         → recommend against (CPU transcription takes
 //                              hours), require an explicit acknowledgement,
 //                              never forbid.
@@ -21,6 +23,7 @@
 
 import { useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Cpu } from 'lucide-react'
+import { placeName } from '@/platform/lib/look'
 import { getSystemInfo, type SystemInfo } from '@/features/maintenance'
 
 /** Fetches system info once on mount. `null` while loading or on error —
@@ -62,6 +65,29 @@ export function GpuFoundLine({ name, vramGb }: { name?: string; vramGb?: number 
   )
 }
 
+/** A card Whisper cannot use yet. The install picks its CUDA build from the
+ *  card being there, so updating the driver is enough afterwards. */
+export function OldDriverWarning({ driver }: { driver?: string }) {
+  return (
+    <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+      <p className="font-medium">
+        Your NVIDIA driver{driver ? ` (${driver})` : ''} is too old for transcription to use the graphics card
+      </p>
+      <p className="text-muted-foreground">
+        Update it to version 525 or newer, with the NVIDIA app or from nvidia.com, then restart your
+        computer. Until then transcription uses your processor, and a three-hour recording can take{' '}
+        <strong>several hours</strong> to transcribe, rather than 20–30 minutes.
+      </p>
+      <p className="text-muted-foreground">
+        If you cannot update it, there is a paid cloud option through OpenRouter: usually minutes, and
+        well under a dollar a session. The speech in your recording leaves this computer. It is off
+        unless you choose it: install transcription first, then pick it under{' '}
+        <strong>{placeName('transcription')}</strong>.
+      </p>
+    </div>
+  )
+}
+
 /**
  * The no-dedicated-GPU warning. Copy moved verbatim from the setup wizard's
  * whisper step — it was the best-written text in the app and the wording is
@@ -78,7 +104,7 @@ export function CpuWhisperWarning({
     <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
       <p className="font-medium">No dedicated graphics card was found on this computer</p>
       <p className="text-muted-foreground">
-        Whisper will still work, but it will use your processor instead of a graphics card. In
+        Transcription will still work, but it will use your processor instead of a graphics card. In
         practice that means a three-hour recording can take <strong>several hours</strong> to
         transcribe, rather than 20–30 minutes.
       </p>
@@ -86,6 +112,12 @@ export function CpuWhisperWarning({
         Most people in this position are better off skipping this and using the YouTube route
         instead: upload the recording as an unlisted video, let YouTube transcribe it, and import
         the captions. It costs nothing and takes minutes.
+      </p>
+      <p className="text-muted-foreground">
+        To transcribe your own recordings quickly instead, there is a paid cloud option through
+        OpenRouter: usually minutes, and well under a dollar a session. The speech in your
+        recording leaves this computer. It is off unless you choose it: install transcription first,
+        then pick it under <strong>{placeName('transcription')}</strong>.
       </p>
       <label className="flex cursor-pointer items-start gap-2">
         <input
@@ -95,8 +127,8 @@ export function CpuWhisperWarning({
           onChange={(e) => onAcceptedChange(e.target.checked)}
         />
         <span>
-          I understand transcription will take hours on this computer, and I still want to
-          install Whisper.
+          I understand transcribing on this computer takes hours, and I still want to install
+          it.
         </span>
       </label>
     </div>
@@ -116,19 +148,19 @@ export function PythonBlockedNotice({
       <p className="flex items-center gap-2 font-medium text-destructive">
         <AlertTriangle className="h-4 w-4 shrink-0" />
         {found
-          ? `Python ${version} can't run Whisper`
+          ? `Python ${version} can't run transcription`
           : 'Python was not found on this computer'}
       </p>
       <p className="text-muted-foreground">
         {found ? (
           <>
-            Whisper needs Python <strong>3.10, 3.11 or 3.12</strong> — its speech components
+            Transcription needs Python <strong>3.10, 3.11 or 3.12</strong> — its speech components
             aren't published for {version} yet, so the install would download ~1.5&nbsp;GB and
             then fail.
           </>
         ) : (
           <>
-            Whisper is written in Python, so Python has to be installed first — the install
+            Transcription needs Python, so Python has to be installed first — the install
             would fail before it starts.
           </>
         )}
@@ -146,7 +178,7 @@ export function PythonBlockedNotice({
         {found
           ? '(it can sit alongside your current version, but it must be the one `python` runs)'
           : "and tick 'Add Python to PATH' in its installer"}
-        , then come back and install Whisper.
+        , then come back and install transcription.
       </p>
     </div>
   )
@@ -192,7 +224,13 @@ export function WhisperInstallPrecheck({
 
       {pythonBad && <PythonBlockedNotice found={info.python.found} version={info.python.version} />}
 
-      {!pythonBad && gpuFound && <GpuFoundLine name={info?.gpu.name} vramGb={info?.gpu.vramGb} />}
+      {!pythonBad &&
+        gpuFound &&
+        (info?.gpu.driverOk === false ? (
+          <OldDriverWarning driver={info.gpu.driver} />
+        ) : (
+          <GpuFoundLine name={info?.gpu.name} vramGb={info?.gpu.vramGb} />
+        ))}
 
       {!pythonBad && info !== null && !gpuFound && (
         <CpuWhisperWarning accepted={accepted} onAcceptedChange={setAccepted} />

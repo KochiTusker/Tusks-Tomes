@@ -9,7 +9,6 @@ dist-server
 .vite
 .claude/
 /sessions/
-/Sessions/
 vendor/
 *-err.txt
 *-out.json
@@ -32,6 +31,74 @@ secrets.json
 service-account*.json
 gcp-key*.json
 aws-credentials
+
+# Your own recordings, transcripts, documents and lore. They belong in the
+# folders you choose in the app, so git and the container image skip any that
+# end up inside this checkout. Tusk's Tomes and Tusk's Vault carry the same
+# list; scripts/personal-files.test.mjs keeps it whole.
+*.aac
+*.aif
+*.aiff
+*.amr
+*.flac
+*.m4a
+*.mka
+*.mkv
+*.mov
+*.mp3
+*.mp4
+*.oga
+*.ogg
+*.opus
+*.wav
+*.webm
+*.wma
+*.doc
+*.docm
+*.docx
+*.odt
+*.pdf
+*.rtf
+*.sbv
+*.srt
+*.vtt
+*.7z
+*.rar
+*.zip
+/Chronicles/
+/Recordings/
+/Sessions/
+/Transcripts/
+/Tusks-Lore/
+/Lore/*
+
+# Your saved work, settings and notes from the table, wherever a backup, an
+# export or a loose copy lands.
+*.enc
+*.aup
+*.aup3
+.tusks-*
+tomes-support-*.txt
+/*.txt
+/Backup*/
+/Campaign Wrapped/
+/Data/
+/data/
+/Notes/
+/Obsidian notes/
+/Records/
+/Settings/
+/session-rolls/
+/speakers.json
+/glossary.json
+/settings.json
+/foundry-links.json
+/providers.json
+.env.*
+!.env.example
+.obsidian/
+Thumbs.db
+desktop.ini
 
 # Editor / IDE workspace state.
 .vscode/

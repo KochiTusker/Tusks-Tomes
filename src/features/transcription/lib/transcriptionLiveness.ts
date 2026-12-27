@@ -80,6 +80,9 @@ export function deriveDisplayPhase(live: LiveSessionResponse | null | undefined)
     const enqueued = (live.enqueued ?? 0) + (live.pending ?? 0) + (live.processed ?? 0)
     return enqueued > 0 ? 'transcribing' : 'recording'
   }
+  // Every track can be queued before the first one has been started, and
+  // that is not the end of the run.
+  if ((live.pending ?? 0) > 0) return 'transcribing'
   return 'finalising'
 }
 
@@ -195,6 +198,23 @@ export function etaMs(t: AudioTotals & { throughput?: number | null }): number |
   if (typeof total !== 'number' || !(total > 0)) return null
   const remaining = Math.max(0, total - Math.max(0, t.processedAudioMs ?? 0))
   return remaining / rate
+}
+
+/** Whose tracks the error lines are about, each person once, in the order they failed. */
+export function peopleWithFailedTracks<P extends { discordUserId: string }>(
+  errorLines: readonly string[],
+  participants: readonly P[],
+): P[] {
+  const failed = new Set(errorLines.map((line) => /^([^/\s:]+)\/[^:\s]+:/.exec(line)?.[1]))
+  return [...failed].flatMap((id) => participants.find((p) => p.discordUserId === id) ?? [])
+}
+
+/** "Halewyn's track is", "Halewyn's and Brindlecap's tracks are", or "2 tracks are" when a name is not known. */
+export function missingTracks(names: readonly string[], failedTracks: number): string {
+  if (names.length === 0) return failedTracks === 1 ? 'One track is' : `${failedTracks} tracks are`
+  const owners = names.map((n) => `${n}'s`)
+  const list = owners.length === 1 ? owners[0] : `${owners.slice(0, -1).join(', ')} and ${owners[owners.length - 1]}`
+  return names.length === 1 && failedTracks === 1 ? `${list} track is` : `${list} tracks are`
 }
 
 /** Tracks done / total, preferring the true utterance counts over the older cue-shaped ones. */

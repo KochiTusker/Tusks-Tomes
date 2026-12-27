@@ -1,0 +1,123 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`hand-written fights, with the answers a small model really gave > 'automatic-damage' 1`] = `
+"Names:
+- PC-Alpha (played by PC-Alpha (Player-One))
+- PC-Beta (played by PC-Beta (Player-Two))
+- Monster-Three (played by the DM)
+- PC-Gamma (played by PC-Gamma (Player-Three))
+
+Lines:
+1. DM: PC-Alpha, go.
+2. PC-Alpha (Player-One): Two attacks on Monster-Three. Twenty and eleven.
+3. DM: Twenty hits, eleven misses.
+4. PC-Alpha (Player-One): So ignore the second damage. Thirteen.
+5. PC-Beta (Player-Two): My turn? Three attacks. Fourteen, nineteen, twenty four.
+6. DM: Two hit.
+7. PC-Beta (Player-Two): Okay, take those off for me.
+8. DM: Monster-Three has a go at PC-Beta. That is a ten.
+9. PC-Beta (Player-Two): Ha, no.
+10. PC-Gamma (Player-Three): I shoot. Seventeen.
+11. DM: Hits.
+12. PC-Gamma (Player-Three): Eight damage.
+13. PC-Alpha (Player-One): Again, twice. Twelve and nine.
+14. DM: Both miss."
+`;
+
+exports[`hand-written fights, with the answers a small model really gave > 'messy-fight' 1`] = `
+"Names:
+- Ser PC-Beta (played by PC-Beta (Player-Two))
+- PC-Alpha (played by PC-Alpha (Player-One))
+- Monster-One (played by the DM)
+- PC-Gamma (played by PC-Gamma (Player-Three))
+- Creature-Kappa (played by PC-Gamma (Player-Three))
+
+Lines:
+1. PC-Gamma (Player-Three): Has anyone seen my dice tray? Oh wait, it is all on the computer.
+2. DM: Okay so top of the round. PC-Beta.
+3. PC-Beta (Player-Two): Yep, so, uh, I am going to go for it, four attacks. Action surge, baby.
+4. PC-Alpha (Player-One): Oh here we go.
+5. PC-Beta (Player-Two): Twenty five, thirteen, sixteen, and, hang on, that one rolled twice. Ignore the last one.
+6. DM: Um, so that is two hits. No, sorry, it is on lower ground, three of them hit.
+7. PC-Gamma (Player-Three): I love you, lower ground.
+8. PC-Beta (Player-Two): So that is, um, six, ten and four. Twenty.
+9. DM: Twenty. Okay, it is still up.
+10. PC-Alpha (Player-One): Can I hit the other one while it is distracted? Two attacks. Seventeen to hit and a natural one.
+11. DM: Seventeen just gets it. And the natural one, well.
+12. PC-Gamma (Player-Three): He hits himself.
+13. PC-Alpha (Player-One): Oh no I rolled damage twice there. Take the first, it is nine.
+14. DM: Nine it is.
+15. DM: So now Monster-One goes. It is going to claw, claw, at PC-Alpha.
+16. DM: Does fourteen hit your armour?
+17. PC-Alpha (Player-One): No, no it does not.
+18. DM: And a twenty three.
+19. PC-Alpha (Player-One): Yes, obviously.
+20. DM: Thirteen points of damage to you.
+21. PC-Alpha (Player-One): Ow. Can I halve that? I use my reaction.
+22. DM: You can, so you take six.
+23. PC-Gamma (Player-Three): I am casting the fire thing. Everyone in the circle makes a save.
+24. PC-Gamma (Player-Three): Twenty eight fire damage, or half if they made it.
+25. DM: One of them saves, one of them does not.
+26. PC-Gamma (Player-Three): And my creature bites the big one. Fifteen?
+27. DM: Yeah go on then.
+28. PC-Gamma (Player-Three): Five."
+`;
+
+exports[`hand-written fights, with the answers a small model really gave > 'reactions-and-saves' 1`] = `
+"Names:
+- Monster-One (played by the DM)
+- PC-Beta (played by PC-Beta (Player-Two))
+- Monster-Two (played by the DM)
+- Monster-Three (played by the DM)
+- Monster-Four (played by the DM)
+
+Lines:
+1. DM: Monster-One comes at PC-Alpha, one attack. That is an eighteen, does that hit?
+2. PC-Alpha (Player-One): It would, but I cast Shield, so plus five.
+3. DM: Then no, that misses.
+4. PC-Beta (Player-Two): Right, I drop a fireball on the three of them. Dex saves please.
+5. PC-Beta (Player-Two): Twenty eight fire damage, so fourteen if they save.
+6. DM: Two of them fail, one of them makes it.
+7. DM: Monster-Two swings at PC-Gamma, one attack, twenty two.
+8. PC-Gamma (Player-Three): That hits.
+9. DM: Sixteen slashing.
+10. PC-Gamma (Player-Three): Uncanny Dodge, I halve it.
+11. DM: Okay, eight.
+12. DM: Monster-Three goes for PC-Beta. One attack, nineteen.
+13. PC-Beta (Player-Two): I use my parry on that.
+14. PC-Gamma (Player-Three): Can someone pass the crisps?
+15. DM: And now Monster-Four breathes on everyone, dex saves.
+16. DM: That is thirty fire damage, half if you save.
+17. PC-Alpha (Player-One): I saved, so fifteen.
+18. PC-Gamma (Player-Three): I saved as well and I have Evasion, so nothing."
+`;
+
+exports[`hand-written fights, with the answers a small model really gave > 'tidy-fight' 1`] = `
+"Names:
+- PC-Alpha (played by PC-Alpha (Player-One))
+- PC-Beta (played by PC-Beta (Player-Two))
+- Monster-Two (played by the DM)
+- PC-Gamma (played by PC-Gamma (Player-Three))
+
+Lines:
+1. DM: Right, PC-Alpha, you are up first. What are you doing?
+2. PC-Alpha (Player-One): I am going to run at Monster-One and attack twice.
+3. PC-Alpha (Player-One): So that is a nineteen and a twelve.
+4. DM: The nineteen hits, the twelve does not.
+5. PC-Alpha (Player-One): Nice. That is eleven slashing damage.
+6. DM: Eleven, okay. It staggers back.
+7. DM: PC-Beta, your go.
+8. PC-Beta (Player-Two): Three attacks on the same one please.
+9. PC-Beta (Player-Two): Twenty two, eighteen and a nine.
+10. DM: First two hit.
+11. PC-Beta (Player-Two): Eight and seven, so fifteen altogether.
+12. DM: Great, it is looking really rough now.
+13. DM: Monster-Two swings at PC-Gamma, just the one attack. Does a sixteen hit?
+14. PC-Gamma (Player-Three): Yeah that hits me.
+15. DM: You take nine piercing.
+16. PC-Gamma (Player-Three): Rude. Okay, I shoot it back, one shot. Twenty one?
+17. DM: That hits.
+18. PC-Gamma (Player-Three): Fourteen.
+19. PC-Alpha (Player-One): I swing at Monster-Two twice. Eight and ten.
+20. DM: Both miss, I am afraid."
+`;

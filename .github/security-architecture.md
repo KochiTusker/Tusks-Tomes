@@ -58,7 +58,7 @@ flowchart LR
 | **B2** | LAN → Express | Reads always; writes only on opt-in; credentials never | [`loopbackOnly()`](../server/platform/loopbackGate.ts), [`lanWriteGate()`](../server/platform/lanWriteGate.ts) |
 | **B3** | Express → disk | Campaign names, run IDs, session IDs, doc slugs | [server/platform/validators.ts](../server/platform/validators.ts) |
 | **B4** | Express → local runner | A user-supplied base URL | [`validateLocalBaseUrl()`](../server/platform/validators.ts) |
-| **B5** | Browser → cloud LLM | Transcript text, prompts and lore — **never audio** | Provider layer in the browser, over HTTPS, with keys from the loopback-only `/api/provider-keys`; audio is transcribed by a local Python process |
+| **B5** | Browser → cloud LLM | Transcript text, prompts and lore — **never audio** | Provider layer in the browser, over HTTPS, with keys from the loopback-only `/api/provider-keys`; audio is transcribed by a local Python process, unless you choose cloud transcription, when the server sends the speech to OpenRouter over HTTPS |
 
 The one boundary that is *not* a security control is B5. Sending your transcript to a
 provider is the thing you configured the provider to do. Tomes keeps your key from other
@@ -265,16 +265,16 @@ whatever it contained into live nodes. The pipeline would look correct and sanit
 nothing. The constraint is recorded in a comment at the call site because it is invisible
 in the code itself.
 
-### ADR-08 — The Obsidian module is gated at the mount, not at the route
+### ADR-08 — The Input folder module is gated at the mount, not at the route
 
 **Context.** The Obsidian vault module reads a user-nominated vault as a lore-grounding
 source. It ships enabled rather than requiring installation.
 
-**Threat.** `POST /api/obsidian/config` accepts an arbitrary absolute path. Mounted
+**Threat.** `PUT /api/input-folder` accepts an arbitrary absolute path. Mounted
 ungated under `TUSKS_HOST=0.0.0.0`, that is arbitrary file read for anyone on the network.
 
 **Decision.** The entire router is mounted behind `loopbackOnly()` —
-[server/features/lore/routes/obsidian.ts](../server/features/lore/routes/obsidian.ts) — not
+[server/features/lore/routes/inputFolder.ts](../server/features/lore/routes/inputFolder.ts) — not
 just the route that takes a path. Every route on it reads or mutates host state, so the
 boundary belongs at the mount, where a newly-added route cannot miss it.
 

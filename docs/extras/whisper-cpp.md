@@ -1,4 +1,6 @@
-# whisper.cpp bridge
+# Transcribe on an AMD, Intel or Apple graphics card (whisper.cpp)
+
+<sub>Last edited 25 December 2026. Last checked for Tomes 3.0.0</sub>
 
 This is the route for **AMD, Intel and Apple GPUs**. It's more involved than
 the other add-ons, and I want to be straight about why rather than dress it up.
@@ -33,13 +35,15 @@ the integration.
 
 The first question is answered yes only when the bridge is set up: both paths are saved, the whisper.cpp program runs and the model file is a real model, 20 MB or more.
 
+The Docker version does not offer this bridge; use a normal install for it.
+
 ---
 
 ## What you'll need
 
 1. A **whisper.cpp build compiled with a GPU backend** for your card.
 2. A **model file** in GGML format.
-3. The **Audio Transcription** module installed, because uploads and the **Sessions** tab come with it and the bridge only runs inside that pipeline.
+3. The **Audio Transcription** module installed, because uploading comes with it and the bridge only runs inside that pipeline.
 
 The build and the model live wherever you like. Tusk's Tomes only stores the paths.
 
@@ -134,7 +138,7 @@ invariably a Git-LFS pointer rather than real weights.
 
 ## Setting it up in Tusk's Tomes
 
-1. **Settings → Transcription**, then the **whisper.cpp bridge (your own
+1. **Settings → Add-ons**, open **Where it runs and how fast**, then the **whisper.cpp bridge (your own
    build)** row. There is no install step and no restart — the bridge is
    always mounted and simply waits for a path.
 2. Set two paths:

@@ -5,14 +5,17 @@
 // transcribed. Nothing is sent anywhere. The answer prices the session for
 // every OpenRouter speech model before the user chooses one, and it is
 // cached beside the manifest, keyed by each track's size and time, so asking
-// twice does not decode a session twice.
+// twice does not decode a session twice. Tracks are measured a few at a time,
+// and what is known so far can be read while the rest is still being decoded.
 
 import { promises as fs } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { readJson, writeJson } from '../../../../platform/appData.js'
-import type { SpeechMeasure } from '../../../../../shared/contracts/transcriptionEngine.js'
-import { planTrack } from '../whisper/pieces.js'
-import { audioDir, readManifest, sessionDir } from './sessionManifest.js'
+import type { SpeechEstimate, SpeechMeasure } from '../../../../../shared/contracts/transcriptionEngine.js'
+import { mapLimited, planTrack } from '../whisper/pieces.js'
+import { audioDir, readManifest, sessionDir, type SessionManifest } from './sessionManifest.js'
+import { sharedJobs } from '../../../../platform/sharedJob.js'
 
 const CACHE_FILE = 'speech-measure.json'
 const CACHE_VERSION = 2
@@ -38,20 +41,48 @@ export function addTrack(m: SpeechMeasure, trackMs: number, pieces: Array<{ star
 
 export const EMPTY_MEASURE: SpeechMeasure = { tracks: 0, trackMs: 0, sentMs: 0, pieces: 0, billedMsAtMinimum: {} }
 
-/** The session's measure, or null when it has no audio left to measure. */
-// One measurement per session at a time: a second ask while the first is
-// decoding (another tab, a reload) waits for it instead of decoding again.
-const inFlight = new Map<string, Promise<SpeechMeasure | null>>()
+/** Decoding is what takes the time, about one processor core per track. */
+const TRACKS_AT_ONCE = Math.max(1, Math.min(4, os.availableParallelism()))
 
-export function measureSessionSpeech(sessionId: string): Promise<SpeechMeasure | null> {
-  const running = inFlight.get(sessionId)
-  if (running) return running
-  const job = measureUncached(sessionId).finally(() => inFlight.delete(sessionId))
-  inFlight.set(sessionId, job)
-  return job
+/** How long a "what is known so far" ask waits, so that a short or already
+ *  measured session is answered whole the first time. */
+const FIRST_ANSWER_MS = 1500
+
+// One measurement per session and set of tracks at a time: a second ask while
+// the first is decoding (another tab, a reload) waits for it instead of
+// decoding again.
+const measuring = sharedJobs<SpeechMeasure>()
+/** What a running measurement knows so far, by job. */
+const soFar = new Map<string, SpeechMeasure>()
+/** A measurement that failed after its asker had been answered. */
+const failed = new Map<string, Error>()
+type Running = { stop: AbortController; ended: Promise<unknown> }
+/** The measurements running for a session. */
+const running = new Map<string, Set<Running>>()
+/** Sessions whose audio is being deleted: nothing new is measured there. */
+const deleting = new Set<string>()
+
+/**
+ * Delete some of a session's audio with its measuring stopped. A decoder still
+ * reading a file keeps Windows from removing it, and a measurement finishing
+ * late would put the deleted session's folder back.
+ */
+export async function withMeasuringStopped<T>(sessionId: string, remove: () => Promise<T>): Promise<T> {
+  deleting.add(sessionId)
+  try {
+    const jobs = [...(running.get(sessionId) ?? [])]
+    for (const j of jobs) j.stop.abort()
+    await Promise.allSettled(jobs.map((j) => j.ended))
+    return await remove()
+  } finally {
+    deleting.delete(sessionId)
+  }
 }
 
-async function measureUncached(sessionId: string): Promise<SpeechMeasure | null> {
+type Tracks = { manifest: SessionManifest; files: string[]; key: string }
+
+/** The session's tracks, or null when it has no audio left to measure. */
+async function tracksOf(sessionId: string): Promise<Tracks | null> {
   const manifest = await readManifest(sessionId)
   if (!manifest) return null
   const files: string[] = []
@@ -68,16 +99,93 @@ async function measureUncached(sessionId: string): Promise<SpeechMeasure | null>
     }
   }
   if (files.length === 0) return null
-  const key = stamps.join('|')
-  const cachePath = path.join(sessionDir(sessionId), CACHE_FILE)
-  const cached = await readJson<{ version: number; key: string; measure: SpeechMeasure } | null>(cachePath, null)
-  if (cached?.version === CACHE_VERSION && cached.key === key) return cached.measure
+  return { manifest, files, key: stamps.join('|') }
+}
 
-  let measure = EMPTY_MEASURE
-  for (const f of files) {
-    const plan = await planTrack(f)
-    measure = addTrack(measure, plan.trackMs, plan.pieces)
+async function cachedMeasure(sessionId: string, key: string): Promise<SpeechMeasure | null> {
+  const cached = await readJson<{ version: number; key: string; measure: SpeechMeasure } | null>(
+    path.join(sessionDir(sessionId), CACHE_FILE),
+    null,
+  )
+  return cached?.version === CACHE_VERSION && cached.key === key ? cached.measure : null
+}
+
+function measure(sessionId: string, { files, key }: Tracks, job: string): Promise<SpeechMeasure> {
+  const stop = new AbortController()
+  const run = async () => {
+    soFar.set(job, EMPTY_MEASURE)
+    try {
+      await mapLimited(
+        files,
+        TRACKS_AT_ONCE,
+        async (file, _i, signal) => {
+          if (signal.aborted) throw new Error('Aborted')
+          const plan = await planTrack(file, undefined, signal)
+          soFar.set(job, addTrack(soFar.get(job)!, plan.trackMs, plan.pieces))
+        },
+        stop.signal,
+      )
+      const done = soFar.get(job)!
+      // A stop leaves the list part-way through, and a part is not the answer.
+      if (stop.signal.aborted) throw new Error('Aborted')
+      await writeJson(path.join(sessionDir(sessionId), CACHE_FILE), { version: CACHE_VERSION, key, measure: done })
+      return done
+    } finally {
+      soFar.delete(job)
+    }
   }
-  await writeJson(cachePath, { version: CACHE_VERSION, key, measure })
-  return measure
+  const mine = running.get(sessionId) ?? new Set<Running>()
+  running.set(sessionId, mine)
+  const entry: Running = { stop, ended: Promise.resolve() }
+  mine.add(entry)
+  const ended = run().finally(() => {
+    mine.delete(entry)
+    if (mine.size === 0) running.delete(sessionId)
+  })
+  entry.ended = ended
+  return ended
+}
+
+/** The recording's and the tracks' lengths, as the upload measured them. Pure. */
+export function sessionLengths(manifest: SessionManifest): { recordingMs: number; allTrackMs: number; players: number } {
+  const all = manifest.participants.flatMap((p) => p.utterances)
+  return {
+    recordingMs: all.reduce((end, u) => Math.max(end, u.startedAtMs + u.durationMs), 0),
+    allTrackMs: all.reduce((sum, u) => sum + u.durationMs, 0),
+    players: manifest.participants.filter((p) => p.utterances.length > 0).length,
+  }
+}
+
+/**
+ * The session's measure, or null when it has no audio left to measure. With
+ * `wait` false the answer may cover only the tracks measured so far
+ * (`tracks` below `totalTracks`), and the measuring carries on.
+ */
+export async function estimateSessionSpeech(
+  sessionId: string,
+  wait: boolean,
+): Promise<Omit<SpeechEstimate, 'pace'> | null> {
+  const tracks = await tracksOf(sessionId)
+  if (!tracks) return null
+  const answer = (m: SpeechMeasure) => ({ ...m, totalTracks: tracks.files.length, ...sessionLengths(tracks.manifest) })
+  const cached = await cachedMeasure(sessionId, tracks.key)
+  if (cached) return answer(cached)
+  const job = `${sessionId}|${tracks.key}`
+  const fault = failed.get(job)
+  if (fault) {
+    failed.delete(job)
+    throw fault
+  }
+  if (deleting.has(sessionId)) return null
+  const whole = measuring(job, () => measure(sessionId, tracks, job))
+  if (wait) return answer(await whole)
+  let timer: NodeJS.Timeout | undefined
+  const first = await Promise.race([
+    whole,
+    new Promise<null>((resolve) => (timer = setTimeout(resolve, FIRST_ANSWER_MS, null))),
+  ]).finally(() => clearTimeout(timer))
+  if (first) return answer(first)
+  // Nobody is left waiting on this run: keep its fault for the next ask.
+  whole.catch((err: Error) => failed.set(job, err))
+  return answer(soFar.get(job) ?? EMPTY_MEASURE)
 }

@@ -3,30 +3,30 @@ import { promoteHeadings } from './headingPromotion.js'
 
 describe('promoteHeadings', () => {
   it('returns input unchanged when any # heading already exists', () => {
-    const md = '# Existing\n\nDurgin Ironheart\n\nSome longer body text that should not be promoted.'
+    const md = '# Existing\n\nBrontar Flintmantle\n\nSome longer body text that should not be promoted.'
     expect(promoteHeadings(md)).toBe(md)
   })
 
   it('promotes a Title Case line followed by long prose', () => {
     const md = [
-      'The Badlands',
+      'The Alderwhistle',
       '',
-      'The Badlands refers to two ungoverned regions of Caelovar with long histories of conflict.',
+      'The Alderwhistle are tidal flats that vanish twice a day, crossed only by paid bell-ringers.',
     ].join('\n')
     const out = promoteHeadings(md)
-    expect(out.split('\n')[0]).toBe('# The Badlands')
+    expect(out.split('\n')[0]).toBe('# The Alderwhistle')
   })
 
   it('promotes a Title Case line followed by structural Capital: line', () => {
     const md = [
-      'Thalassa',
+      'Pellmarsh',
       '',
-      'Capital: Porta Fortuna',
+      'Capital: Flintmarrow',
       '',
-      'Location: South East of Caelovar',
+      'Location: On the seaward side of Rimecrown',
     ].join('\n')
     const out = promoteHeadings(md)
-    expect(out.split('\n')[0]).toBe('# Thalassa')
+    expect(out.split('\n')[0]).toBe('# Pellmarsh')
   })
 
   it('does NOT promote a sentence ending in punctuation', () => {
@@ -49,7 +49,7 @@ describe('promoteHeadings', () => {
 
   it('does NOT promote a key:value line', () => {
     const md = [
-      'Capital: Porta Fortuna',
+      'Capital: Flintmarrow',
       '',
       'A long enough paragraph to satisfy the content length check easily.',
     ].join('\n')
@@ -57,8 +57,8 @@ describe('promoteHeadings', () => {
   })
 
   it('handles CRLF line endings', () => {
-    const md = 'The Badlands\r\n\r\nThe Badlands refers to two ungoverned regions of Caelovar.'
+    const md = 'The Alderwhistle\r\n\r\nThe Alderwhistle are tidal flats that vanish twice a day at the bell.'
     const out = promoteHeadings(md)
-    expect(out.startsWith('# The Badlands')).toBe(true)
+    expect(out.startsWith('# The Alderwhistle')).toBe(true)
   })
 })

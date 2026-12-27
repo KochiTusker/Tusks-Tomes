@@ -12,8 +12,8 @@
 // assertions are about what the model actually receives.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GlossaryDocument } from '../../corrections/lib/glossary'
-import type { KBDocument } from '@/features/pipeline'
+import type { GlossaryDocument } from '@shared/engine/corrections/glossary'
+import type { KBDocument } from '@shared/engine/lore/kbDocument'
 
 const mockProviderRef: { current: import('../../providers/lib/providers/mockProvider').MockProvider | null } = {
   current: null,
@@ -24,8 +24,8 @@ const glossaryDoc: GlossaryDocument = {
   contextualHints: [],
 }
 
-vi.mock('../../providers/lib/providers', async () => {
-  const actual = await vi.importActual<typeof import('../../providers/lib/providers')>('../../providers/lib/providers')
+vi.mock('@shared/engine/providers/providers/index', async () => {
+  const actual = await vi.importActual<typeof import('@shared/engine/providers/providers/index')>('@shared/engine/providers/providers/index')
   return {
     ...actual,
     ensureProvidersInitialized: vi.fn(async () => undefined),
@@ -40,8 +40,8 @@ vi.mock('../../providers/lib/providers', async () => {
   }
 })
 
-vi.mock('../../providers/lib/providers/settings', async () => {
-  const actual = await vi.importActual<typeof import('../../providers/lib/providers/settings')>('../../providers/lib/providers/settings')
+vi.mock('@shared/engine/providers/providers/settings', async () => {
+  const actual = await vi.importActual<typeof import('@shared/engine/providers/providers/settings')>('@shared/engine/providers/providers/settings')
   return {
     ...actual,
     isLocalProvider: vi.fn(() => false),
@@ -53,18 +53,18 @@ vi.mock('../../providers/lib/providers/settings', async () => {
   }
 })
 
-vi.mock('../../corrections/lib/glossary', () => ({
+vi.mock('@shared/engine/corrections/glossary', () => ({
   getGlossary: vi.fn(async () => glossaryDoc),
   subscribeGlossary: vi.fn(() => () => {}),
   putGlossary: vi.fn(),
 }))
 
-vi.mock('../../lore/lib/aliasIndexClient', () => ({
+vi.mock('@shared/engine/lore/aliasIndexClient', () => ({
   getAliasIndex: vi.fn(async () => null),
   getRetrievalProfile: vi.fn(async () => null),
 }))
 
-import { runReforge, type ReforgeConfig, type ReforgeInput } from './reforge'
+import { runReforge, type ReforgeConfig, type ReforgeInput } from '@shared/engine/pipeline/reforge'
 import { MockProvider, mockResponse } from '../../providers/lib/providers/mockProvider'
 
 // ─────────────────────────── Fixture vault ───────────────────────────
@@ -104,11 +104,11 @@ const CONDENSE_JSON = JSON.stringify({
 
 const baseInput = (): ReforgeInput => ({
   chronicle: NAMES_ONE_NOTE('The company'),
-  groundedTranscript: `[Kaziel (Name)] ${NAMES_ONE_NOTE('We')}`,
+  groundedTranscript: `[PC-Alpha (Name)] ${NAMES_ONE_NOTE('We')}`,
   dmQuestions: [],
   dmAnswers: {},
   kb: VAULT,
-  campaign: 'Ironvale',
+  campaign: 'Campaign-Alpha',
   sessionNumber: 24,
 })
 
@@ -144,7 +144,8 @@ describe('Reforge knowledge-base retrieval', () => {
             'The company rode out from ' +
             REFERENCED +
             ' under a grey sky, and the road behind them ' +
-            'emptied of everything but dust. Nobody spoke for the first mile.',
+            'emptied of everything but dust. ' +
+            'Nobody spoke for the first mile. '.repeat(40),
       ),
     )
     mockProviderRef.current = provider

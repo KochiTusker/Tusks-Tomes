@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveDocAsset } from './docAssets'
+import { docFileUrl, resolveDocAsset } from './docAssets'
 
 describe('resolveDocAsset', () => {
   it('resolves a diagram path relative to the doc that embeds it', () => {
@@ -13,12 +13,6 @@ describe('resolveDocAsset', () => {
     expect(resolveDocAsset('docs/README.md', './assets/shot.png')).toBe('/docs/assets/shot.png')
   })
 
-  it('accepts Windows separators in the doc path', () => {
-    expect(resolveDocAsset('docs\\importing\\README.md', '../assets/diagrams/roads.svg')).toBe(
-      '/docs/assets/diagrams/roads.svg',
-    )
-  })
-
   it('leaves anything outside docs/assets exactly as written', () => {
     expect(resolveDocAsset('docs/importing/README.md', '../../public/logo.png')).toBe('../../public/logo.png')
     expect(resolveDocAsset('docs/README.md', '../../../etc/passwd')).toBe('../../../etc/passwd')
@@ -28,5 +22,12 @@ describe('resolveDocAsset', () => {
     for (const src of ['https://img.shields.io/badge/x.svg', 'data:image/png;base64,AAAA', '/favicon.svg', '#top']) {
       expect(resolveDocAsset('docs/README.md', src)).toBe(src)
     }
+  })
+})
+
+describe('docFileUrl', () => {
+  it('sends a file of the project to GitHub, and leaves any other link as written', () => {
+    expect(docFileUrl('docs/extras/codex.md', '../../LICENSE')).toBe('https://github.com/KochiTusker/Tusks-Tomes/blob/main/LICENSE')
+    for (const link of ['https://example.com/x', '#part']) expect(docFileUrl('docs/a.md', link)).toBe(link)
   })
 })

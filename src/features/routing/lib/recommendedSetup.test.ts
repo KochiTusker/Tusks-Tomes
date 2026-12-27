@@ -9,10 +9,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildSetupPlan,
+  defaultKeyProvider,
   detectBestSubscription,
   describeCli,
   planIsNoop,
   recommendedRouting,
+  WHISPER_ADDON,
   type CliDetect,
   type CurrentSetup,
   type SetupAnswers,
@@ -31,6 +33,7 @@ const withClaudeCode: CliDetect = {
 
 const base: CurrentSetup = {
   geminiConfigured: true,
+  openrouterConfigured: false,
   routing: null,
   addonsReady: {},
   cli: noCli,
@@ -38,12 +41,11 @@ const base: CurrentSetup = {
 }
 
 const answers: SetupAnswers = {
-  geminiKey: null,
+  provider: 'gemini',
   installWhisper: false,
   acceptedCpuWhisper: false,
   subscription: 'none',
   vaultPath: null,
-  convertDocs: [],
 }
 
 const step = (plan: ReturnType<typeof buildSetupPlan>, id: string) =>
@@ -85,8 +87,48 @@ describe('describeCli', () => {
       authenticated: false,
       loaded: false,
     })
-    expect(text).toMatch(/couldn't be confirmed/i)
+    expect(text).toMatch(/no sign-in found/i)
     expect(text).not.toMatch(/logged out|not signed in/i)
+  })
+})
+
+describe('the plan reads what the rest of the app reads', () => {
+  it('says a check that could not run was not checked, rather than not found', () => {
+    const text = describeCli('codex', {
+      installed: false,
+      version: null,
+      authenticated: false,
+      loaded: false,
+      probeFailed: 'spawn codex EACCES',
+    })
+    expect(text).toMatch(/couldn't check/i)
+    expect(text).not.toMatch(/not set up/i)
+    expect(describeCli('codex', noCli.codex)).toMatch(/not set up yet/i)
+  })
+
+  it('does not tell someone with Whisper installed to skip it', () => {
+    const plan = buildSetupPlan(
+      { ...base, gpu: { detected: false }, addonsReady: { [WHISPER_ADDON]: true } },
+      answers,
+    )
+    expect(plan.warnings.join(' ')).not.toMatch(/skipping it is fine/)
+    // And without it installed the advice stays.
+    expect(buildSetupPlan({ ...base, gpu: { detected: false } }, answers).warnings.join(' ')).toMatch(/skipping it is fine/)
+  })
+
+  it('names the Input folder already in use, and skips setting it to the same folder', () => {
+    const same = buildSetupPlan({ ...base, inputFolder: '/notes/Vault-Alpha' }, { ...answers, vaultPath: '/notes/Vault-Alpha' })
+    expect(step(same, 'vault-path')).toMatchObject({ before: '/notes/Vault-Alpha', skipped: true })
+    const other = buildSetupPlan({ ...base, inputFolder: '/notes/Vault-Alpha' }, { ...answers, vaultPath: '/notes/Vault-Beta' })
+    expect(step(other, 'vault-path')).toMatchObject({ before: '/notes/Vault-Alpha', after: '/notes/Vault-Beta', skipped: false })
+    const none = buildSetupPlan({ ...base, inputFolder: '' }, { ...answers, vaultPath: '/notes/Vault-Beta' })
+    expect(step(none, 'vault-path')?.before).toBe('no Input folder chosen')
+  })
+
+  it('names a mounted Input folder by its name on the computer, and still compares the path', () => {
+    const mounted = { ...base, inputFolder: '/tomes/obsidian-vault', inputFolderLabel: 'D:\\Notes\\Vault-Alpha' }
+    const plan = buildSetupPlan(mounted, { ...answers, vaultPath: '/tomes/obsidian-vault' })
+    expect(step(plan, 'vault-path')).toMatchObject({ before: 'D:\\Notes\\Vault-Alpha', skipped: true })
   })
 })
 
@@ -96,21 +138,18 @@ describe('blockers', () => {
     expect(plan.blockers.join(' ')).toMatch(/Gemini API key is required/i)
   })
 
-  it('accepts a newly entered key in place of a stored one', () => {
-    const plan = buildSetupPlan(
-      { ...base, geminiConfigured: false },
-      { ...answers, geminiKey: 'a-new-key' },
-    )
+  it('has nothing left to do about a key that is saved', () => {
+    const plan = buildSetupPlan(base, answers)
     expect(plan.blockers).toHaveLength(0)
-    expect(step(plan, 'gemini-key')?.skipped).toBe(false)
+    expect(step(plan, 'api-key')?.skipped).toBe(true)
   })
 
   it('blocks a subscription that is not installed', () => {
     const plan = buildSetupPlan(base, { ...answers, subscription: 'claudeCode' })
-    expect(plan.blockers.join(' ')).toMatch(/isn't on PATH/i)
+    expect(plan.blockers.join(' ')).toMatch(/isn't set up yet.*press Sign in/i)
   })
 
-  it('blocks a subscription that is installed but not signed in, and says which command to run', () => {
+  it('blocks a subscription that is installed but not signed in, and says where to sign in', () => {
     const plan = buildSetupPlan(
       {
         ...base,
@@ -121,14 +160,14 @@ describe('blockers', () => {
       },
       { ...answers, subscription: 'codex' },
     )
-    expect(plan.blockers.join(' ')).toMatch(/codex login/)
+    expect(plan.blockers.join(' ')).toMatch(/isn't signed in yet.*press Sign in/i)
   })
 })
 
 describe('idempotence — re-running must not clobber', () => {
   it('marks an existing Gemini key as skipped rather than overwriting it', () => {
     const plan = buildSetupPlan(base, answers)
-    const s = step(plan, 'gemini-key')
+    const s = step(plan, 'api-key')
     expect(s?.skipped).toBe(true)
     expect(s?.after).toBe('unchanged')
   })
@@ -160,6 +199,58 @@ describe('idempotence — re-running must not clobber', () => {
       { ...answers, installWhisper: true },
     )
     expect(step(plan, 'addon-audio-addon')?.skipped).toBe(true)
+  })
+})
+
+describe('an OpenRouter key on its own', () => {
+  const providersOf = (perPhase: ReturnType<typeof recommendedRouting>['perPhase']) =>
+    Object.values(perPhase).map((p) => (p.target === 'cloud' ? p.cloudProvider : 'local'))
+  const nothing: CurrentSetup = { ...base, geminiConfigured: false }
+  const openrouter: SetupAnswers = { ...answers, provider: 'openrouter' }
+
+  it('is what somebody new is offered, and somebody with only a Gemini key keeps Gemini', () => {
+    expect(defaultKeyProvider(nothing)).toBe('openrouter')
+    expect(defaultKeyProvider({ geminiConfigured: true, openrouterConfigured: true })).toBe('openrouter')
+    expect(defaultKeyProvider({ geminiConfigured: true, openrouterConfigured: false })).toBe('gemini')
+  })
+
+  it('is enough: no Gemini key is asked for and nothing is routed to Gemini', () => {
+    const plan = buildSetupPlan({ ...nothing, openrouterConfigured: true }, openrouter)
+    expect(plan.blockers).toEqual([])
+    expect(JSON.stringify(plan)).not.toMatch(/gemini/i)
+    for (const localTranscription of [true, false]) {
+      const { perPhase } = recommendedRouting('none', { provider: 'openrouter', localTranscription })
+      expect(providersOf(perPhase)).toEqual(Array(5).fill('openrouter'))
+    }
+  })
+
+  it('leaves the mechanical phases to a signed-in subscription', () => {
+    const { perPhase } = recommendedRouting('claudeCode', { provider: 'openrouter' })
+    expect(providersOf(perPhase)).toEqual([
+      'claudeCode', 'claudeCode', 'openrouter', 'openrouter', 'openrouter',
+    ])
+  })
+
+  it('says a key is missing, whatever other key is stored', () => {
+    expect(buildSetupPlan(base, openrouter).blockers.join(' ')).toMatch(/OpenRouter API key is required/)
+  })
+})
+
+describe('a Claude or ChatGPT plan on its own', () => {
+  const nothing: CurrentSetup = { ...base, geminiConfigured: false, cli: withClaudeCode }
+
+  it('is enough: no key is asked for, every step runs on it, and what it does less well is said', () => {
+    const plan = buildSetupPlan(nothing, { ...answers, provider: 'plan', subscription: 'claudeCode' })
+    expect(plan.blockers).toEqual([])
+    expect(step(plan, 'api-key')).toBeUndefined()
+    expect(Object.values(plan.perPhase).map((p) => p.target === 'cloud' && p.cloudProvider)).toEqual(Array(5).fill('claudeCode'))
+    expect(plan.warnings.join(' ')).toMatch(/fewer questions/)
+  })
+
+  it('is not enough when nobody is signed in to one', () => {
+    const cli = noCli
+    expect(buildSetupPlan({ ...nothing, cli }, { ...answers, provider: 'plan' }).blockers).toHaveLength(1)
+    expect(buildSetupPlan({ ...nothing, cli }, { ...answers, provider: 'plan', subscription: 'codex' }).blockers).toHaveLength(1)
   })
 })
 
@@ -201,40 +292,43 @@ describe('Whisper GPU gate', () => {
     expect(plan.warnings.join(' ')).toMatch(/YouTube/i)
     expect(plan.warnings.join(' ')).toMatch(/no speaker labels/i)
   })
+
+  it('tells someone with an OpenRouter key that it can transcribe for them, and nobody else', () => {
+    const said = (provider: 'openrouter' | 'gemini', gpu: boolean) =>
+      buildSetupPlan({ ...base, gpu: { detected: gpu } }, { ...answers, provider }).warnings.join(' ')
+    expect(said('openrouter', false)).toMatch(/OpenRouter key can transcribe/)
+    expect(said('gemini', false)).not.toMatch(/OpenRouter/)
+    expect(said('openrouter', true)).not.toMatch(/can transcribe/)
+  })
 })
 
-describe('Obsidian vault', () => {
+describe('Input folder', () => {
   it('records the chosen folder without an enable step', () => {
-    // The Obsidian lore source is part of the app now — there is no add-on
-    // to enable, only a folder to point at.
+    // The Input folder is part of the app — there is no add-on to enable,
+    // only a folder to point at.
     const plan = buildSetupPlan(base, { ...answers, vaultPath: 'D:/Vault' })
     expect(step(plan, 'addon-obsidian-vault-addon')).toBeUndefined()
     expect(step(plan, 'vault-path')?.after).toBe('D:/Vault')
   })
 
-  it('adds a conversion step only when documents were selected', () => {
-    const without = buildSetupPlan(base, { ...answers, vaultPath: 'D:/Vault' })
-    expect(step(without, 'vault-convert')).toBeUndefined()
+  it('names a folder copied into Tomes by its name, not by where the copy is kept', () => {
+    const plan = buildSetupPlan(base, { ...answers, vaultPath: '/inside/copies/Notes-Alpha', vaultLabel: 'Notes-Alpha' })
+    expect(step(plan, 'vault-path')?.after).toBe('Notes-Alpha')
+    expect(JSON.stringify(step(plan, 'vault-path'))).not.toContain('/inside')
+  })
 
-    const withDocs = buildSetupPlan(base, {
-      ...answers,
-      vaultPath: 'D:/Vault',
-      convertDocs: ['Lore/Gods.docx', 'Notes/Session 1.pdf'],
-    })
-    const s = step(withDocs, 'vault-convert')
-    expect(s?.label).toMatch(/2 documents/)
-    // The promise that makes this safe to offer at all.
-    expect(s?.detail).toMatch(/never modified/i)
-    expect(s?.detail).toMatch(/never overwritten/i)
+  it('never plans a write into the folder: there is no conversion step', () => {
+    const plan = buildSetupPlan(base, { ...answers, vaultPath: 'D:/Vault' })
+    expect(plan.steps.map((s) => s.id)).not.toContain('vault-convert')
   })
 
   it('adds no vault steps when no folder was chosen', () => {
     const plan = buildSetupPlan(base, answers)
-    expect(plan.steps.some((s) => s.kind === 'vault' || s.kind === 'convert')).toBe(false)
+    expect(plan.steps.some((s) => s.kind === 'vault')).toBe(false)
   })
 
   it('does not require a restart to adopt a vault lore source', () => {
-    // The obsidian routes are always mounted; choosing a vault is pure
+    // The Input folder routes are always mounted; choosing a folder is pure
     // configuration.
     const plan = buildSetupPlan(base, { ...answers, vaultPath: 'D:/Vault' })
     expect(plan.restartRequired).toBe(false)
@@ -254,8 +348,8 @@ describe('warnings', () => {
       },
       answers,
     )
-    expect(plan.warnings.join(' ')).toMatch(/replaces it/i)
-    expect(step(plan, 'routing')?.before).toMatch(/custom per-phase routing/)
+    expect(plan.warnings.join(' ')).toMatch(/replaces that/i)
+    expect(step(plan, 'routing')?.before).toMatch(/your own choice of AI for each step/)
   })
 
   it('points out the cheaper subscription path when one is available but declined', () => {
@@ -326,13 +420,13 @@ describe('caption route — no local transcription', () => {
   it('puts Gemini Pro on every judgement phase', () => {
     const { perPhase } = recommendedRouting('none', { localTranscription: false })
     for (const phase of ['phase1', 'phase2', 'phase3', 'phase6'] as const) {
-      expect(perPhase[phase]).toMatchObject({ cloudProvider: 'gemini', modelId: 'gemini-pro-latest' })
+      expect(perPhase[phase]).toMatchObject({ cloudProvider: 'gemini', modelId: 'gemini-3.1-pro-preview' })
     }
   })
 
   it('leaves Flash on extras, which is extraction rather than inference', () => {
     const { perPhase } = recommendedRouting('none', { localTranscription: false })
-    expect(perPhase.phase4).toMatchObject({ modelId: 'gemini-flash-latest' })
+    expect(perPhase.phase4).toMatchObject({ modelId: 'gemini-3.8-flash' })
   })
 
   it('overrides the subscription preset — attribution outranks cost here', () => {
@@ -344,13 +438,13 @@ describe('caption route — no local transcription', () => {
 
   it('does not apply when transcription is local', () => {
     const { perPhase } = recommendedRouting('none', { localTranscription: true })
-    expect(perPhase.phase1).toMatchObject({ modelId: 'gemini-flash-latest' })
+    expect(perPhase.phase1).toMatchObject({ modelId: 'gemini-3.8-flash' })
   })
 
   it('is selected by the planner when Whisper is neither present nor being installed', () => {
     const plan = buildSetupPlan(base, answers)
     const routing = plan.steps.find((s) => s.id === 'routing')
-    expect(routing?.detail).toMatch(/Gemini Pro on grounding/i)
+    expect(routing?.detail).toMatch(/Gemini Pro to check names/i)
   })
 
   it('is NOT selected when Whisper is already installed', () => {
@@ -358,11 +452,27 @@ describe('caption route — no local transcription', () => {
       { ...base, addonsReady: { 'audio-addon': true } },
       answers,
     )
-    expect(plan.steps.find((s) => s.id === 'routing')?.detail).not.toMatch(/Gemini Pro on grounding/i)
+    expect(plan.steps.find((s) => s.id === 'routing')?.detail).not.toMatch(/Gemini Pro to check names/i)
   })
 
   it('is NOT selected when Whisper is being installed in this run', () => {
     const plan = buildSetupPlan(base, { ...answers, installWhisper: true })
-    expect(plan.steps.find((s) => s.id === 'routing')?.detail).not.toMatch(/Gemini Pro on grounding/i)
+    expect(plan.steps.find((s) => s.id === 'routing')?.detail).not.toMatch(/Gemini Pro to check names/i)
+  })
+})
+
+describe('suggestions that change nothing by themselves', () => {
+  const noCard = { ...base, gpu: { detected: false }, addonsReady: { [WHISPER_ADDON]: true } }
+
+  it('suggests a spending limit only when none is set and steps are paid for', () => {
+    const warns = (spendLimitUsd?: number, provider = answers.provider) =>
+      buildSetupPlan({ ...base, spendLimitUsd }, { ...answers, provider }).warnings.some((w) => /spending limit/.test(w))
+    expect([warns(0), warns(5), warns(undefined), warns(0, 'plan')]).toEqual([true, false, false, false])
+  })
+
+  it('offers cloud transcription on a computer with no graphics card', () => {
+    const offered = (current: typeof base) => buildSetupPlan(current, answers).warnings.some((w) => /Cloud transcription/.test(w))
+    expect(offered(noCard)).toBe(true)
+    expect(offered({ ...noCard, gpu: { detected: true } })).toBe(false)
   })
 })

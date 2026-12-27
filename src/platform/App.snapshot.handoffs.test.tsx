@@ -6,7 +6,7 @@
 //
 // Covered:
 //   - `sbts:load-transcript` (text, .sbv text, empty detail) from another tab
-//   - Sessions "Send to Refinement" through the real button
+//   - Sessions "Use this transcript" through the real button
 //   - `sbts:open-doc` from Chronicle and from Help, and picking a doc by hand
 //   - `sbts:switch-tab`, including the retired tab names it still resolves
 //   - Caption Repair: loading a synthetic .sbv shows the parsed cue summary
@@ -106,6 +106,18 @@ describe('sbts:load-transcript', () => {
     assertClean()
   })
 
+  it('keeps when a recording was played, until the text becomes another one', async () => {
+    await boot()
+    await goTo('Settings')
+    const played = { playedOn: '2026-11-13', playedMinutes: 220 }
+    await dispatch('sbts:load-transcript', { text: 'DM: The gates stand open.', played })
+    expect(JSON.parse(storedRefinement()).played).toEqual(played)
+    await app!.user.type(transcriptBox(), ' More.')
+    expect(JSON.parse(storedRefinement()).played).toEqual(played)
+    await app!.user.clear(transcriptBox())
+    expect(JSON.parse(storedRefinement())).not.toHaveProperty('played')
+  })
+
   it('.sbv text is stripped of timestamps on the way in', async () => {
     await boot()
     await goTo('Settings')
@@ -126,12 +138,12 @@ describe('sbts:load-transcript', () => {
     assertClean()
   })
 
-  it('the Sessions "Send to Refinement" button hands the session transcript to Chronicle', async () => {
+  it('the Sessions "Use this transcript" button hands the session transcript to Chronicle', async () => {
     await boot()
     await goTo('Sessions')
     const before = scenario.take()
     expect.soft(before).toMatchSnapshot('requests on opening Sessions')
-    await app!.user.click(screen.getByRole('button', { name: 'Send to Refinement' }))
+    await app!.user.click(screen.getByRole('button', { name: 'Use this transcript' }))
     await settle(scenario)
     expect.soft(scenario.take().join('\n')).toMatchSnapshot('requests made by the button')
     expect.soft(tabStrip()).toMatchSnapshot('tab strip')
@@ -176,7 +188,7 @@ describe('sbts:open-doc', () => {
     assertClean()
   })
 
-  it('choosing a document from the list shows it, then "All docs" returns to the list', async () => {
+  it('choosing a document from the list shows it, then "All guides" returns to the list', async () => {
     await boot()
     await goTo('Help')
     scenario.take()
@@ -184,7 +196,7 @@ describe('sbts:open-doc', () => {
     await settle(scenario)
     expect.soft(snap(visiblePanel())).toMatchSnapshot('document open')
     expect.soft(scenario.take().join('\n')).toMatchSnapshot('requests')
-    await app!.user.click(screen.getByRole('button', { name: 'All docs' }))
+    await app!.user.click(screen.getByRole('button', { name: 'All guides' }))
     await settle(scenario)
     expect.soft(snap(visiblePanel())).toMatchSnapshot('back at the list')
     assertClean()
@@ -237,6 +249,16 @@ describe('Chronicle transcript input', () => {
     await settle(scenario)
     expect.soft(snap(visiblePanel())).toMatchSnapshot('Chronicle panel')
     assertClean()
+  })
+
+  it('compares the Gemini plans only for someone whose chronicles use Gemini', async () => {
+    const phase = { target: 'cloud', cloudProvider: 'openrouter', modelId: 'vendor-a/model-large' }
+    await boot(undefined, (routes) => {
+      const body = { version: 3, lastSelectedProvider: 'openrouter', perPhase: Object.fromEntries(['phase1', 'phase2', 'phase3', 'phase4', 'phase6'].map((p) => [p, phase])) }
+      routes['GET /api/routing'] = { ...routes['GET /api/routing'], body }
+    })
+    expect(transcriptBox()).toBeTruthy()
+    expect(screen.queryByText('Compare plan costs')).toBeNull()
   })
 
   it('a non-text file is refused with a message and leaves the box empty', async () => {

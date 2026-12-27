@@ -2,13 +2,13 @@
 //
 // Designed to:
 //   - Produce deterministic chunk counts across phases (driven by the
-//     existing chunkSizeFor() table — see src/features/pipeline/lib/chunking.ts).
+//     existing chunkSizeFor() table — see shared/engine/providers/chunking.ts).
 //   - Include enough character names + place names + lore terms that
 //     the grounding + chronicle phases have material to work with.
 //   - Hit ~24,000 characters total (close to one Phase 1 chunk on
 //     Gemini Paid; ~3 chunks on the conservative local profile).
 
-const CHARACTERS = ['Eamon', 'Ingrid', 'Maeve', 'Verity', 'Ilias']
+const CHARACTERS = ['Meera', 'Osagie', 'Ragnhild', 'Wiktoria', 'Duarte']
 const ACTIONS = [
   'rolls a perception check',
   'casts shield of faith',
@@ -21,7 +21,7 @@ const ACTIONS = [
   'leaps from the rampart',
   'binds the wound',
 ]
-const PLACES = ['the Crimson Cathedral', 'Waterdeep', 'the Sunless Citadel', 'Phandalin']
+const PLACES = ['the Obsidian Spire', 'Waterdeep', 'the Sunless Citadel', 'Phandalin']
 const ITEMS = ['the Sun Blade', 'the Bag of Holding', 'the Staff of Withering']
 
 function dialogueLine(turn: number): string {

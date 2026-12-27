@@ -1,198 +1,77 @@
-// In-app docs viewer backend.
+// The guides Help shows. docs/guides.json lists them, by what a person is
+// trying to do; the documentation site and docs/README.md follow the same
+// list. Pages for developers are served too, because guides link to them, but
+// belong to no group, so Help neither lists nor searches them. The mirror of
+// this in Tusk's Vault is server/features/help/routes/docs.ts.
 //
-// At startup we enumerate the user-facing markdown files (everything under
-// docs/ plus README.md, CONTRIBUTING.md, ROADMAP.md at the repo root) and
-// build a slug→path map. Repo-root guides for contributors are excluded
-// scoped to Claude Code sessions, not user-facing documentation.
-//
-// Slugs are derived deterministically from the file path:
-//   docs/modules/audio-transcription.md → "docs-modules-audio-transcription"
-//   README.md → "readme"
-// The /api/docs/:slug route ONLY looks up paths through this Map. There is
-// no string concatenation of user input with disk paths — by construction,
-// path traversal is impossible. Slug regex (/^[a-z0-9-]+$/) is a second
-// belt-and-braces guard.
+// A guide is only ever read by a path from that list. Nothing from a request
+// is joined to a path on disk.
 
 import express, { type Router } from 'express'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { repoRoot } from '../../../platform/repoRoot.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
-const REPO_ROOT = repoRoot()
-
-const SLUG_RE = /^[a-z0-9-]+$/
-
-/** Markdown under docs/ that is written for contributors rather than users.
- *  docs/assets/README.md explains the image folder to anyone adding a
- *  screenshot — it is a note about the repository, not documentation of the
- *  application, and listing it in Help just adds a dead end. The site build
- *  skips it for the same reason. */
-const CONTRIBUTOR_ONLY = new Set([
-  'docs/assets/README.md',
-  // Notes about how this repository is maintained rather than documentation
-  // of the application, so the Help tab is the wrong surface for them. A
-  // public clone contains neither file; this is a second guard, not the only
-  // one.
-  'docs/security/public-release-workflow.md',
-  'docs/security/hardening-backlog.md',
-])
-
-/** Files outside `docs/` we want surfaced in the help viewer. */
-// ROADMAP.md moved under docs/about/ in the restructure, so it is picked up
-// by the docs/ walk and no longer needs promoting from the root.
-//
-// README.md is deliberately absent. It is the project's shopfront — badges, a
-// Buy Me a Coffee button, and screenshots of this very application — written
-// for someone who has not installed anything yet. Serving it to someone who is
-// already inside the app shows them pictures of the window they are looking
-// at, and asks them to buy a coffee from within the thing they already run.
-// The site build leaves it out for the same reason.
-const ROOT_LEVEL_DOCS = [
-  'CONTRIBUTING.md',
-  // GitHub requires these two to sit in .github/, which is a repository
-  // convention rather than somewhere a reader would look. The site promotes
-  // them into the docs URL space for the same reason.
-  '.github/SECURITY.md',
-  '.github/CODE_OF_CONDUCT.md',
-]
-
-export type DocEntry = {
-  /** Stable identifier — kebab-cased relative path with `.md` stripped. */
-  slug: string
-  /** Human title, derived from the first `# ` heading or filename fallback. */
-  title: string
-  /** Relative path from repo root, displayed in the UI tree. */
+interface ListedGuide {
   path: string
+  about: string
+  words?: string
 }
 
-type DocRecord = DocEntry & { absPath: string }
-
-let cachedDocs: Map<string, DocRecord> | null = null
-
-function slugFromRelPath(relPath: string): string {
-  const noExt = relPath.replace(/\.md$/i, '')
-  // Replace any path separator (Windows or POSIX) with dashes, then collapse
-  // remaining illegal characters. The result must match SLUG_RE so the
-  // routing-level guard catches anything pathological.
-  const dashed = noExt.replace(/[\\/]/g, '-').toLowerCase()
-  return dashed.replace(/[^a-z0-9-]/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '')
+interface GuideList {
+  groups: Array<{ title: string; about: string; last?: boolean; guides: ListedGuide[] }>
+  developers: ListedGuide[]
 }
 
-async function extractTitle(absPath: string, fallback: string): Promise<string> {
+/** A guide and all of its text, which Help searches in the browser. */
+export interface GuideEntry extends ListedGuide {
+  slug: string
+  title: string
+  /** From the line under its title, which scripts/guides.mjs dates. */
+  edited?: string
+  checked?: string
+  content: string
+}
+
+/** docs/settings/configuration.md is "docs-settings-configuration". */
+const slugOf = (file: string) =>
+  file.replace(/\.md$/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+
+async function readGuide(root: string, listed: ListedGuide): Promise<GuideEntry | null> {
   try {
-    const buf = await fs.readFile(absPath, 'utf8')
-    // Match the first `# Heading` line — markdown's H1 convention.
-    const match = buf.match(/^#\s+(.+?)\s*$/m)
-    if (match?.[1]) return match[1].trim()
+    const content = await fs.readFile(path.join(root, listed.path), 'utf8')
+    const stamp = content.match(/^<sub>Last .*<\/sub>\r?$/m)?.[0] ?? ''
+    return {
+      ...listed,
+      slug: slugOf(listed.path),
+      title: content.match(/^#\s+(.+?)\s*$/m)?.[1] ?? path.basename(listed.path, '.md'),
+      edited: stamp.match(/Last edited ([^.<]+)/)?.[1],
+      checked: stamp.match(/Last checked for (.+?)<\/sub>/)?.[1],
+      content,
+    }
   } catch {
-    // fall through
+    // A release leaves some developer pages out.
+    return null
   }
-  return fallback
 }
 
-async function walkDocsDir(dir: string, relBase: string): Promise<string[]> {
-  let entries: import('node:fs').Dirent[]
-  try {
-    entries = await fs.readdir(dir, { withFileTypes: true })
-  } catch {
-    return []
-  }
-  const out: string[] = []
-  for (const entry of entries) {
-    const abs = path.join(dir, entry.name)
-    const rel = relBase ? `${relBase}/${entry.name}` : entry.name
-    if (entry.isDirectory()) {
-      out.push(...(await walkDocsDir(abs, rel)))
-    } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
-      out.push(`docs/${rel}`)
-    }
-  }
-  return out
-}
-
-/** Build the slug→record map. Public so tests can call it with a fixture
- *  root; production callers use `getDocs()` which caches once. */
-export async function buildDocsMap(repoRoot: string): Promise<Map<string, DocRecord>> {
-  const map = new Map<string, DocRecord>()
-  const docsDir = path.join(repoRoot, 'docs')
-
-  const docsRelPaths = await walkDocsDir(docsDir, '')
-  const rootRelPaths: string[] = []
-  for (const name of ROOT_LEVEL_DOCS) {
-    try {
-      await fs.access(path.join(repoRoot, name))
-      rootRelPaths.push(name)
-    } catch {
-      // skip missing root docs
-    }
-  }
-
-  const allRelPaths = [...rootRelPaths, ...docsRelPaths]
-  for (const relPath of allRelPaths) {
-    // Contributor notes are not application documentation.
-    if (CONTRIBUTOR_ONLY.has(relPath.split(path.sep).join('/'))) continue
-    const slug = slugFromRelPath(relPath)
-    if (!SLUG_RE.test(slug)) {
-      console.warn(`[docs] rejecting slug "${slug}" from "${relPath}" — fails regex`)
-      continue
-    }
-    if (map.has(slug)) {
-      console.warn(`[docs] duplicate slug "${slug}" — keeping first occurrence`)
-      continue
-    }
-    const absPath = path.join(repoRoot, relPath)
-    const fallbackTitle = path.basename(relPath, '.md')
-    const title = await extractTitle(absPath, fallbackTitle)
-    map.set(slug, { slug, title, path: relPath, absPath })
-  }
-  return map
-}
-
-async function getDocs(): Promise<Map<string, DocRecord>> {
-  if (!cachedDocs) cachedDocs = await buildDocsMap(REPO_ROOT)
-  return cachedDocs
+export async function readGuides(root: string = repoRoot()) {
+  const list = JSON.parse(await fs.readFile(path.join(root, 'docs', 'guides.json'), 'utf8')) as GuideList
+  const read = async (guides: ListedGuide[]) =>
+    (await Promise.all(guides.map((guide) => readGuide(root, guide)))).filter((guide) => guide !== null)
+  const groups = await Promise.all(list.groups.map(async (group) => ({ ...group, guides: await read(group.guides) })))
+  return { groups, developers: await read(list.developers) }
 }
 
 export function docsRouter(): Router {
   const router = express.Router()
-
   router.get('/', async (_req, res) => {
     try {
-      const docs = await getDocs()
-      const entries: DocEntry[] = [...docs.values()].map(({ slug, title, path: p }) => ({
-        slug,
-        title,
-        path: p,
-      }))
-      // Stable order: root docs first (README, CONTRIBUTING, ROADMAP), then
-      // docs/ alphabetical. Helps the sidebar look like the GitHub layout.
-      entries.sort((a, b) => {
-        const aRoot = !a.path.includes('/')
-        const bRoot = !b.path.includes('/')
-        if (aRoot !== bRoot) return aRoot ? -1 : 1
-        return a.path.localeCompare(b.path)
-      })
-      res.json({ docs: entries })
+      res.json(await readGuides())
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
-
-  router.get('/:slug', async (req, res) => {
-    const slug = req.params.slug
-    if (!SLUG_RE.test(slug)) {
-      return res.status(400).json({ error: 'invalid slug' })
-    }
-    const docs = await getDocs()
-    const entry = docs.get(slug)
-    if (!entry) return res.status(404).json({ error: 'doc not found' })
-    try {
-      const content = await fs.readFile(entry.absPath, 'utf8')
-      res.json({ slug: entry.slug, title: entry.title, path: entry.path, content })
-    } catch (err) {
-      res.status(500).json({ error: (err as Error).message })
-    }
-  })
-
   return router
 }

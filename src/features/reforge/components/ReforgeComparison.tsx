@@ -10,8 +10,8 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight, GitCompare } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/platform/ui/card'
-import { countWords } from '@/platform/lib/wordCount'
-import { quoteToPlainText } from '@/features/pipeline'
+import { countWords } from '@shared/engine/platform/wordCount'
+import { entryToPlainText, quoteToPlainText } from '@/features/pipeline'
 import type { CondenseOutput, ExtrasOutput } from '@/features/pipeline'
 
 type Side = {
@@ -112,7 +112,9 @@ export function ReforgeComparison({ original, reforged }: Props) {
             </div>
             <StatRow label="Chronicle (words)" before={countWords(original.chronicle)} after={countWords(reforged.chronicle)} />
             <StatRow label="Condensed narrative (words)" before={countWords(oCond?.narrative ?? '')} after={countWords(rCond?.narrative ?? '')} />
-            <StatRow label="Recap bullets" before={oCond?.bulletPoints.length ?? 0} after={rCond?.bulletPoints.length ?? 0} />
+            {(oCond?.bulletPoints.length || rCond?.bulletPoints.length) ? (
+              <StatRow label="Main points" before={oCond?.bulletPoints.length ?? 0} after={rCond?.bulletPoints.length ?? 0} />
+            ) : null}
             <StatRow label="Jests" before={oExtras?.jests.length ?? 0} after={rExtras?.jests.length ?? 0} />
             <StatRow label="Gore" before={oExtras?.gore.length ?? 0} after={rExtras?.gore.length ?? 0} />
             <StatRow label="Quotes" before={oExtras?.quotes.length ?? 0} after={rExtras?.quotes.length ?? 0} />
@@ -121,14 +123,22 @@ export function ReforgeComparison({ original, reforged }: Props) {
           {(oCond?.narrative || rCond?.narrative) && (
             <TextCompare title="Condensed narrative" before={oCond?.narrative ?? ''} after={rCond?.narrative ?? ''} />
           )}
-          {(oCond?.bulletPoints.length || rCond?.bulletPoints.length) && (
-            <ListCompare title="Catch-up recap" before={oCond?.bulletPoints ?? []} after={rCond?.bulletPoints ?? []} />
-          )}
+          {(oCond?.bulletPoints.length || rCond?.bulletPoints.length) ? (
+            <ListCompare title="Main points" before={oCond?.bulletPoints ?? []} after={rCond?.bulletPoints ?? []} />
+          ) : null}
           {(oExtras?.jests.length || rExtras?.jests.length) ? (
-            <ListCompare title="Jests" before={oExtras?.jests ?? []} after={rExtras?.jests ?? []} />
+            <ListCompare
+              title="Jests"
+              before={(oExtras?.jests ?? []).map((j) => entryToPlainText(oExtras, j))}
+              after={(rExtras?.jests ?? []).map((j) => entryToPlainText(rExtras, j))}
+            />
           ) : null}
           {(oExtras?.gore.length || rExtras?.gore.length) ? (
-            <ListCompare title="Gore" before={oExtras?.gore ?? []} after={rExtras?.gore ?? []} />
+            <ListCompare
+              title="Gore"
+              before={(oExtras?.gore ?? []).map((g) => entryToPlainText(oExtras, g))}
+              after={(rExtras?.gore ?? []).map((g) => entryToPlainText(rExtras, g))}
+            />
           ) : null}
           {(oExtras?.quotes.length || rExtras?.quotes.length) ? (
             <ListCompare

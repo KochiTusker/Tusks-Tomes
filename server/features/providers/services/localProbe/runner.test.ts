@@ -35,7 +35,7 @@ describe('Unsloth bearer attachment — host equality gate', () => {
     }))
     // Mock backendForBaseUrl to return 'unsloth' so the bearer attach
     // path runs.
-    vi.doMock('../../routes/localLLM.js', () => ({
+    vi.doMock('./backendForBaseUrl.js', () => ({
       backendForBaseUrl: vi.fn().mockReturnValue('unsloth'),
     }))
     // Mock validators to no-op (private host check would reject our

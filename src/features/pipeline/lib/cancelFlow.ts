@@ -25,7 +25,7 @@
 //      coherent moment, not a closure from N renders ago.
 //
 // This module owns invariant #1. The state-snapshot piece lives in
-// [src/features/pipeline/lib/buildCheckpoint.ts] so writeCheckpoint can compose the two.
+// [shared/engine/pipeline/buildCheckpoint.ts] so writeCheckpoint can compose the two.
 
 export interface CancelFlowDeps {
   /** Reference to the in-flight pipeline run's AbortController. */

@@ -20,13 +20,16 @@ import {
   clearLog,
   dumpRecentEvents,
   recentFromServer,
+} from '@/features/maintenance/lib/verboseLog'
+import {
   useFileLogging,
   usePersistBlockedChunks,
   useTerminalForwarding,
   useVerboseFlag,
-  type LogCategory,
-} from '@/features/maintenance/lib/verboseLog'
+} from '@/features/maintenance/hooks/useDiagnosticsFlags'
+import type { LogCategory } from '@shared/engine/platform/runContext'
 import { listRecentBundles, requestBundle, type RecentBundle } from '@/features/maintenance/lib/diagnose'
+import { joinHostPath } from '@shared/lib/hostPath'
 
 const CATEGORIES: LogCategory[] = [
   'pipeline',
@@ -50,7 +53,7 @@ export function DiagnosticsCard() {
   const [persistBlocked, setPersistBlockedFlag] = usePersistBlockedChunks()
   const [capturedChunks, setCapturedChunks] = useState<Array<{ filename: string; path: string; size: number; modifiedAt: string }>>([])
   const [filterCat, setFilterCat] = useState<LogCategory | 'all'>('all')
-  const [serverConfig, setServerConfig] = useState<{ logFilePath?: string } | null>(null)
+  const [serverConfig, setServerConfig] = useState<{ logFilePath?: string; diagnoseHostLabel?: string; inStorage?: boolean } | null>(null)
   const [showServerRing, setShowServerRing] = useState<ServerEntry[] | null>(null)
   const [building, setBuilding] = useState(false)
   const [recentBundles, setRecentBundles] = useState<RecentBundle[]>([])
@@ -161,6 +164,14 @@ export function DiagnosticsCard() {
     void refreshRecentBundles()
   }, [])
 
+  // Display-only host path for `.diagnose` when Tomes runs behind mounted
+  // folders (passed via TUSKS_DIAGNOSE_DIR_LABEL / TUSKS_LORE_DIR_LABEL).
+  const hostDiagnoseDir = serverConfig?.diagnoseHostLabel ?? ''
+  // In Docker's own storage, with no launcher and no address on the computer.
+  const inStorage = serverConfig?.inStorage === true
+  const hostBlockedChunksDir = hostDiagnoseDir ? joinHostPath(hostDiagnoseDir, 'blocked-chunks') : ''
+  const hostLatestBundlePath = hostDiagnoseDir ? joinHostPath(hostDiagnoseDir, 'latest.md') : ''
+
   async function buildBundleNow() {
     setBuilding(true)
     try {
@@ -172,8 +183,14 @@ export function DiagnosticsCard() {
       const sigSuffix = result.signaturesMatched
         ? ` (${result.signaturesMatched} soft-error${result.signaturesMatched === 1 ? '' : 's'} matched)`
         : ''
+      if (inStorage) {
+        toast.success(`Bundle ready${sigSuffix}. Press Save beside it to keep or send it.`, { duration: 10_000 })
+        void refreshRecentBundles()
+        return
+      }
+      const latestDisplay = hostLatestBundlePath || '.diagnose/latest.md'
       toast.success(
-        `Bundle written to .diagnose/latest.md${sigSuffix}. Paste @.diagnose/latest.md into Claude Code.`,
+        `Bundle written to ${latestDisplay}${sigSuffix}. Paste @${latestDisplay} into Claude Code.`,
         { duration: 10_000 },
       )
       void refreshRecentBundles()
@@ -202,9 +219,12 @@ export function DiagnosticsCard() {
         </CardTitle>
         <CardDescription>
           Opt-in event + error logging for debugging. Three independent output
-          channels: the browser console (F12), the dev-server terminal where
-          <code className="mx-1 rounded bg-muted px-1">npm run dev</code> runs, and
-          a JSON Lines log file on disk. Ring buffer (last 500 entries) fills
+          channels: the browser console (F12), the server&apos;s own output (
+          {inStorage ? "Tomes' Logs in Docker Desktop" : hostDiagnoseDir ? 'shown by the Logs launcher' : 'the terminal Tomes runs in'}), and
+          {hostDiagnoseDir || inStorage
+            ? " a JSON Lines log file inside Tomes' own storage."
+            : ' a JSON Lines log file on disk.'}{' '}
+          Ring buffer (last 500 entries) fills
           regardless of toggles, so you can flip channels on AFTER a bug
           happens and still copy the recent history below.
         </CardDescription>
@@ -239,11 +259,21 @@ export function DiagnosticsCard() {
             className="mt-1 h-4 w-4"
           />
           <label htmlFor="terminal-toggle" className="text-sm">
-            <span className="font-medium">Forward to dev-server terminal</span>
+            <span className="font-medium">Forward to the server&apos;s output</span>
             <span className="block text-xs text-muted-foreground">
-              Streams each event to the Node terminal where
-              <code className="mx-1 rounded bg-muted px-1">npm run dev</code>
-              is running. Pretty-printed with ANSI colors, one line per event.
+              {inStorage ? (
+                "Streams each event to Tomes' Logs in Docker Desktop."
+              ) : hostDiagnoseDir ? (
+                <>
+                  Streams each event to the container&apos;s log (run{' '}
+                  <code className="rounded bg-muted px-1">Logs-Tomes.bat</code>,{' '}
+                  <code className="rounded bg-muted px-1">Logs Tomes.command</code>, or{' '}
+                  <code className="rounded bg-muted px-1">./tomes.sh logs</code> to watch live).
+                </>
+              ) : (
+                'Streams each event to the terminal Tomes runs in.'
+              )}{' '}
+              Pretty-printed with ANSI colors, one line per event.
               Best for live observation while you scroll the terminal back. Sanitized
               before send — fields named <code className="rounded bg-muted px-1">apiKey</code>,
               <code className="mx-1 rounded bg-muted px-1">userPrompt</code>, etc. become
@@ -265,9 +295,11 @@ export function DiagnosticsCard() {
           <label htmlFor="file-toggle" className="text-sm">
             <span className="font-medium">Also write to <code className="rounded bg-muted px-1">diagnostics.log</code></span>
             <span className="block text-xs text-muted-foreground">
-              Appends each event as JSON Lines to a file in your platform config
-              directory (grep / jq friendly for forensics). Survives browser reload.
-              File grows until cleared via the button below.
+              {inStorage
+                ? "Appends each event as JSON Lines inside Tomes' own storage. Survives browser reload. File grows until cleared via the button below."
+                : hostDiagnoseDir
+                ? "Appends each event as JSON Lines inside Tomes' own storage (not on your computer; use the Logs or Support launcher below to watch or share logs). Survives browser reload. File grows until cleared via the button below."
+                : 'Appends each event as JSON Lines to a file in your platform config directory (grep / jq friendly for forensics). Survives browser reload. File grows until cleared via the button below.'}
             </span>
           </label>
         </div>
@@ -283,14 +315,25 @@ export function DiagnosticsCard() {
           />
           <label htmlFor="persist-blocked-chunks-toggle" className="text-sm">
             <span className="font-medium">
-              Persist blocked-chunk text to <code className="rounded bg-muted px-1">.diagnose/blocked-chunks/</code>
+              Persist blocked-chunk text to{' '}
+              <code className="break-all rounded bg-muted px-1">
+                {hostBlockedChunksDir || '.diagnose/blocked-chunks/'}
+              </code>
             </span>
             <span className="block text-xs text-muted-foreground">
-              When Gemini's unconfigurable filter (PROHIBITED_CONTENT / BLOCKLIST / SPII) rejects a Phase 2 or Phase 4 chunk,
+              When Gemini&apos;s unconfigurable filter (PROHIBITED_CONTENT / BLOCKLIST / SPII) rejects a Phase 2 or Phase 4 chunk,
               capture the FULL prompt body (including your transcript text) to disk so you can inspect exactly what
-              content the model classified as forbidden. <strong>Off by default</strong> — opt in only when you're
-              actively investigating, since this writes user transcript content to the repo's gitignored
-              <code className="rounded bg-muted px-1">.diagnose/blocked-chunks/</code> directory.
+              content the model classified as forbidden. <strong>Off by default</strong> — opt in only when you&apos;re
+              actively investigating, since this writes user transcript content to{' '}
+              {hostBlockedChunksDir ? (
+                <>
+                  <code className="break-all rounded bg-muted px-1">{hostBlockedChunksDir}</code>.
+                </>
+              ) : (
+                <>
+                  Tomes&apos; <code className="rounded bg-muted px-1">.diagnose/blocked-chunks/</code> folder.
+                </>
+              )}
             </span>
           </label>
         </div>
@@ -319,27 +362,66 @@ export function DiagnosticsCard() {
           </div>
         )}
 
-        {/* Log file panel — shows path + clear button */}
+        {/* Log file panel — shows path + clear button (or launcher pointers when unmounted) */}
         {serverConfig?.logFilePath && (
           <div className="rounded border bg-muted/30 p-3 text-xs">
             <p className="mb-1 font-medium">Log file</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="break-all rounded bg-background px-2 py-1 font-mono">
-                {serverConfig.logFilePath}
-              </code>
-              <Button size="sm" variant="outline" onClick={copyLogFilePath}>
-                <Copy className="mr-1 h-3 w-3" />
-                Copy path
-              </Button>
-              <Button size="sm" variant="outline" onClick={clearLogFile}>
-                <Eraser className="mr-1 h-3 w-3" />
-                Clear log file
-              </Button>
-            </div>
-            <p className="mt-2 text-muted-foreground">
-              On POSIX: <code className="rounded bg-background px-1">tail -f {serverConfig.logFilePath}</code> to
-              follow live, or <code className="rounded bg-background px-1">{`cat ${serverConfig.logFilePath} | jq 'select(.cat=="gemini")'`}</code> to filter.
-            </p>
+            {inStorage ? (
+              <div className="space-y-2">
+                <p className="text-muted-foreground">
+                  <code className="rounded bg-background px-1">diagnostics.log</code> stays inside Tomes&apos; own
+                  storage. To watch live output, turn on <strong>Forward to the server&apos;s output</strong> above and
+                  open Tomes&apos; Logs in Docker Desktop. To ask for help, press <strong>Build bundle now</strong>{' '}
+                  below, then <strong>Save</strong> beside it, and send that file. Read it first: it may name your
+                  sessions.
+                </p>
+                <Button size="sm" variant="outline" onClick={clearLogFile}>
+                  <Eraser className="mr-1 h-3 w-3" />
+                  Clear log file
+                </Button>
+              </div>
+            ) : hostDiagnoseDir ? (
+              <div className="space-y-2">
+                <p className="text-muted-foreground">
+                  <code className="rounded bg-background px-1">diagnostics.log</code> stays inside
+                  Tomes&apos; own storage, not on your computer. To watch live output, turn on{' '}
+                  <strong>Forward to the server&apos;s output</strong> above and run{' '}
+                  <code className="rounded bg-background px-1">Logs-Tomes.bat</code> (Windows),{' '}
+                  <code className="rounded bg-background px-1">Logs Tomes.command</code> (macOS), or{' '}
+                  <code className="rounded bg-background px-1">./tomes.sh logs</code> (Linux). To
+                  collect the log and latest diagnosis bundle for a bug report, run{' '}
+                  <code className="rounded bg-background px-1">Support-Tomes.bat</code>,{' '}
+                  <code className="rounded bg-background px-1">Support Tomes.command</code>, or{' '}
+                  <code className="rounded bg-background px-1">./tomes.sh support</code>.
+                </p>
+                <div>
+                  <Button size="sm" variant="outline" onClick={clearLogFile}>
+                    <Eraser className="mr-1 h-3 w-3" />
+                    Clear log file
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="break-all rounded bg-background px-2 py-1 font-mono">
+                    {serverConfig.logFilePath}
+                  </code>
+                  <Button size="sm" variant="outline" onClick={copyLogFilePath}>
+                    <Copy className="mr-1 h-3 w-3" />
+                    Copy path
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={clearLogFile}>
+                    <Eraser className="mr-1 h-3 w-3" />
+                    Clear log file
+                  </Button>
+                </div>
+                <p className="mt-2 text-muted-foreground">
+                  On POSIX: <code className="rounded bg-background px-1">tail -f {serverConfig.logFilePath}</code> to
+                  follow live, or <code className="rounded bg-background px-1">{`cat ${serverConfig.logFilePath} | jq 'select(.cat=="gemini")'`}</code> to filter.
+                </p>
+              </>
+            )}
           </div>
         )}
 
@@ -414,11 +496,19 @@ export function DiagnosticsCard() {
           </div>
           <p className="text-xs text-muted-foreground">
             Auto-builds whenever a pipeline error fires. Writes a structured markdown
-            file at <code className="rounded bg-background px-1">.diagnose/latest.md</code>{' '}
-            containing current state, soft-error signatures, last 80 ring events,
-            graphify slice of the throw site, probe cache snapshot, routing.json,
-            and git state. Paste <code className="rounded bg-background px-1">@.diagnose/latest.md</code>{' '}
-            into Claude Code for one-round-trip diagnosis.
+            file{inStorage ? ' in Tomes\u2019 own storage' : ''}{' '}
+            {!inStorage && <>at{' '}
+            <code className="break-all rounded bg-background px-1">
+              {hostLatestBundlePath || '.diagnose/latest.md'}
+            </code>{' '}</>}
+            containing current state, soft-error
+            signatures, last 80 ring events, probe cache snapshot and routing.json, plus
+            a code-map slice of the throw site and git state where this install has
+            them. {inStorage ? 'Press Save below to keep or send one.' : <>Paste{' '}
+            <code className="break-all rounded bg-background px-1">
+              @{hostLatestBundlePath || '.diagnose/latest.md'}
+            </code>{' '}
+            into Claude Code for one-round-trip diagnosis.</>}
           </p>
           {recentBundles.length > 0 && (
             <div className="space-y-1">
@@ -434,6 +524,11 @@ export function DiagnosticsCard() {
                       </code>
                       <span className="text-muted-foreground">{sizeKb} kB</span>
                       <span className="text-muted-foreground">{age}</span>
+                      {inStorage ? (
+                      <a className="font-medium text-primary underline underline-offset-2" href={`/api/diagnose/bundle/${encodeURIComponent(b.filename)}`} download aria-label={`Save ${b.filename}`}>
+                        Save
+                      </a>
+                      ) : (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -444,6 +539,7 @@ export function DiagnosticsCard() {
                       >
                         <Copy className="h-3 w-3" />
                       </Button>
+                      )}
                     </li>
                   )
                 })}
@@ -467,7 +563,7 @@ window.__tusk.setVerbose(true)
 window.__tusk.setVerbose(false)
 window.__tusk.isVerbose()
 
-// Dev-server terminal stream
+// Server output stream
 window.__tusk.setTerminalForwarding(true)
 window.__tusk.isTerminalForwarding()
 

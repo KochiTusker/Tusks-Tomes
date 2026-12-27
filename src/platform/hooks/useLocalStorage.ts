@@ -10,12 +10,20 @@ const LOCAL_STORAGE_SYNC_EVENT = 'sbts:local-storage-sync'
 
 type SyncDetail = { key: string; value: unknown }
 
+/** Write a key from outside React; every copy of it on this page follows. */
+export function putLocalStorage(key: string, value: unknown): void {
+  safeSet(key, value)
+  window.dispatchEvent(new CustomEvent<SyncDetail>(LOCAL_STORAGE_SYNC_EVENT, { detail: { key, value } }))
+}
+
 export function useLocalStorage<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => safeGet<T>(key, initial))
   // Set by a local write, cleared once the write has been announced. The
   // announcement waits for the commit: an updater may run during render, and
   // dispatching from there would set another component's state mid-render.
   const announceRef = useRef(false)
+  // True while this copy's own announcement is going out.
+  const announcingRef = useRef(false)
 
   const setAndPersist = useCallback(
     (updater: T | ((prev: T) => T)) => {
@@ -35,17 +43,24 @@ export function useLocalStorage<T>(key: string, initial: T) {
   useEffect(() => {
     if (!announceRef.current) return
     announceRef.current = false
-    window.dispatchEvent(
-      new CustomEvent<SyncDetail>(LOCAL_STORAGE_SYNC_EVENT, { detail: { key, value } })
-    )
+    announcingRef.current = true
+    try {
+      window.dispatchEvent(
+        new CustomEvent<SyncDetail>(LOCAL_STORAGE_SYNC_EVENT, { detail: { key, value } })
+      )
+    } finally {
+      announcingRef.current = false
+    }
   }, [key, value])
 
   useEffect(() => {
     function onSync(e: Event) {
       const detail = (e as CustomEvent<SyncDetail>).detail
       if (!detail || detail.key !== key) return
-      // The writer's own copy receives this too; the value is the one it
-      // already holds, so React skips the re-render.
+      // Not the writer's own copy: the value announced is the one last drawn,
+      // and a newer write may already be waiting behind it, which taking this
+      // one back would undo.
+      if (announcingRef.current) return
       setValue(detail.value as T)
     }
     window.addEventListener(LOCAL_STORAGE_SYNC_EVENT, onSync)

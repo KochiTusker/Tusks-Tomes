@@ -2,32 +2,31 @@
 //
 // After a vault re-index, refreshVaultMap() asks the server for the vault's
 // structure. When the stored map no longer matches it (folders or note types
-// changed, or there is no map yet), the active AI provider writes a new map
+// changed, or there is no map yet), the AI chosen for chronicles writes a new map
 // from that structure alone, and it is stored back on the server. The phases
-// then find it at the front of the lore documents (see splitVaultMap).
+// then find it at the front of the lore documents (see ./vaultMapDocs.ts).
 //
 // The folder roles in the map become the lore folder's vault layout file when
 // the server stores it (shared/contracts/vaultLayout.ts).
 //
 // The call is one-shot and runs the same way persona generation does
-// (src/features/personas/lib/personas/generate.ts): whichever provider is
-// active, its 'pro' model, strict JSON. The prompt lives here rather than in
+// (src/features/personas/lib/personas/generate.ts): the chronicle's own AI
+// (shared/engine/pipeline/chosenAi.ts), strict JSON. The prompt lives here rather than in
 // pipeline/lib/prompts.ts because it is not a pipeline phase, and the pipeline
 // imports this feature, so reaching back into it would close an import cycle.
 
-import { ensureProvidersInitialized, getActiveProvider, getModelForTier } from '@/features/providers'
-import { apiJson } from '@/platform/apiClient'
-import type { KBDocument } from '@/features/pipeline'
+import { chosenAi } from '@shared/engine/pipeline/chosenAi'
+import { apiJson } from '@shared/engine/platform/apiClient'
 import {
   sanitizeVaultMap,
-  VAULT_MAP_DOC_ID,
   type VaultMap,
   type VaultMapStatus,
   type VaultStructure,
 } from '@shared/contracts/vaultMap'
 import { toast } from 'sonner'
+import { askBeforeLeaving } from '@/platform/lib/leaveGuard'
 import { refreshLoreDocuments } from '../hooks/useLoreDocuments'
-import { forgetAliasIndex } from './aliasIndexClient'
+import { forgetAliasIndex } from '@shared/engine/lore/aliasIndexClient'
 
 const SYSTEM_PROMPT = `You map the structure of a Dungeons & Dragons campaign vault (an Obsidian folder of Markdown notes) for a tool that writes session chronicles from transcripts. You see only folder names, a few note titles per folder, frontmatter keys, note types and common section headings. You never see note text.
 
@@ -39,6 +38,7 @@ Give every folder one role:
 - "reference": out-of-world material worth keeping (rules, craft advice, inspiration, third-party sources).
 - "exclude": not lore at all (templates, scaffolding, indexes, tooling output, the GM's unplayed plans and ideas, superseded drafts). Notes in an excluded folder are never read.
 When unsure between canon and anything else, choose canon: an excluded folder's notes are lost to the chronicle.
+A folder listed "with N smaller folders in it" stands for all of them: give the role most of its notes have.
 
 Return STRICT JSON with this shape and nothing else:
 {
@@ -58,7 +58,7 @@ export function vaultMapUserPrompt(structure: VaultStructure): string {
     'Folders (path, note count, sample titles, common headings):',
   ]
   for (const f of structure.folders) {
-    lines.push(`- ${f.path} (${f.noteCount} notes)`)
+    lines.push(`- ${f.path} (${f.noteCount} notes${f.joined ? `, with ${f.joined} smaller folder${f.joined === 1 ? '' : 's'} in it` : ''})`)
     if (f.sampleTitles.length) lines.push(`  titles: ${f.sampleTitles.join(' | ')}`)
     if (f.headings.length) lines.push(`  headings: ${f.headings.join(' | ')}`)
   }
@@ -88,17 +88,16 @@ function parseJsonObject(text: string): unknown {
   }
 }
 
-/** Ask the active provider to write a map for this structure. Throws on a
+/** Ask the chronicle's AI to write a map for this structure. Throws on a
  *  provider error or an answer with nothing usable in it. */
 export async function generateVaultMap(structure: VaultStructure, signal?: AbortSignal): Promise<VaultMap> {
-  await ensureProvidersInitialized()
-  const provider = getActiveProvider()
+  const { provider, model } = await chosenAi()
   const res = await provider.generate(
     {
       systemPrompt: SYSTEM_PROMPT,
       userPrompt: vaultMapUserPrompt(structure),
-      model: getModelForTier('pro'),
-      maxOutputTokens: 4000,
+      model,
+      maxOutputTokens: 8000,
       temperature: 0.2,
       responseFormat: 'json',
     },
@@ -120,11 +119,13 @@ export type VaultMapRefresh =
  *  the phases read exactly as they did before the map existed. */
 export async function refreshVaultMap(opts: { force?: boolean; signal?: AbortSignal } = {}): Promise<VaultMapRefresh> {
   try {
-    const current = await apiJson<VaultMapStatus>('/api/obsidian/vault-map', { errorMode: 'json' })
+    const current = await apiJson<VaultMapStatus>('/api/input-folder/vault-map', { errorMode: 'json' })
     if (!current.stale && !opts.force) return { status: 'fresh' }
     if (current.structure.noteCount === 0) return { status: 'empty' }
-    const map = await generateVaultMap(current.structure, opts.signal)
-    await apiJson('/api/obsidian/vault-map', {
+    // The page asks the AI, so a map stops with it.
+    const letGo = askBeforeLeaving(() => true)
+    const map = await generateVaultMap(current.structure, opts.signal).finally(letGo)
+    await apiJson('/api/input-folder/vault-map', {
       method: 'PUT',
       body: { fingerprint: current.fingerprint, map },
       errorMode: 'json',
@@ -140,28 +141,18 @@ export async function refreshVaultMap(opts: { force?: boolean; signal?: AbortSig
   }
 }
 
+let running: AbortController | null = null
+
 /** Start the map pass after a re-index without holding up the caller, and
- *  say what happened only when something did. */
+ *  say what happened only when something did. One still at work is stopped: the
+ *  folder has been read again since, or less of it is. */
 export function startVaultMapPass(): void {
-  void refreshVaultMap().then((r) => {
+  running?.abort()
+  const mine = (running = new AbortController())
+  void refreshVaultMap({ signal: mine.signal }).then((r) => {
+    if (running !== mine) return
+    running = null
     if (r.status === 'written') toast.success('Vault map updated.')
     else if (r.status === 'failed') toast.warning(`The vault map was not updated: ${r.error}`)
   })
-}
-
-/** Lift the vault map out of the lore documents. The phases put `mapText`
- *  ahead of the lore and use `docs` for everything else (compaction,
- *  retrieval, sizing), so the map is never trimmed away with the lore. */
-export function splitVaultMap(kb: KBDocument[]): { mapText: string | null; docs: KBDocument[] } {
-  const map = kb.find((d) => d.id === VAULT_MAP_DOC_ID)
-  if (!map) return { mapText: null, docs: kb }
-  return { mapText: map.text.trim() || null, docs: kb.filter((d) => d !== map) }
-}
-
-/** The lore block a phase sends, with the map in front of it when there is
- *  one. Without a map the lore block is returned unchanged, byte for byte. */
-export function withVaultMap(mapText: string | null, kbConcat: string): string {
-  if (!mapText) return kbConcat
-  const header = `### VAULT MAP (read this first)\n${mapText}`
-  return kbConcat ? `${header}\n\n---\n\n${kbConcat}` : header
 }

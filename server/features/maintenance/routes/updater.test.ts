@@ -198,11 +198,25 @@ describe('GET /status — which files block an update', () => {
   })
 
   it('an edited tracked file still blocks it, and only that file is listed', async () => {
-    scriptGitWithStatus(' M package-lock.json', '?? shot-chronicle.png')
+    scriptGitWithStatus(' M package.json', '?? shot-chronicle.png')
     const body = await getStatus()
     expect(body.clean).toBe(false)
     expect(body.blockedReason).toMatch(/1 uncommitted change/)
-    expect(body.dirtyFiles).toEqual(['M package-lock.json'])
+    expect(body.dirtyFiles).toEqual(['M package.json'])
+  })
+
+  it('a package-lock.json that setup alone rewrote does not block it', async () => {
+    scriptGitWithStatus(' M package-lock.json', '')
+    const body = await getStatus()
+    expect(body.clean).toBe(true)
+    expect(body.blockedReason).toBeUndefined()
+  })
+
+  it('a package-lock.json changed along with package.json is somebody\'s work, and blocks it', async () => {
+    scriptGitWithStatus(' M package-lock.json\n M package.json', '')
+    const body = await getStatus()
+    expect(body.clean).toBe(false)
+    expect(body.dirtyFiles).toHaveLength(2)
   })
 })
 

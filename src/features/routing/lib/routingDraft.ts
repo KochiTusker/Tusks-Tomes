@@ -1,4 +1,4 @@
-import type { RoutingDocument } from '@/features/routing/lib/routing'
+import type { RoutingDocument } from '@shared/engine/routing/routing'
 
 /** What the routing editor parks when it unmounts with unsaved edits. */
 export type RoutingDraft = {

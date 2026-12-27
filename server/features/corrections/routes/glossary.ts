@@ -21,46 +21,11 @@ import { asyncRoute } from '../../../platform/asyncRoute.js'
 
 
 
-/**
- * The glossary a fresh install starts with.
- *
- * These entries are ILLUSTRATIVE, not anyone's real campaign. They exist so a
- * new user opening the Tome of Lore sees a worked example of each of the two
- * shapes — a blind find-and-replace, and a context-gated hint — rather than an
- * empty screen with no clue what good input looks like. Users are expected to
- * delete them and add their own.
- *
- * That distinction is load-bearing. A seed is copied into every install on
- * first run, so anything sitting in it is not an example of a campaign — it
- * becomes part of the product. Keep the entries invented.
- *
- * Both shapes must stay phonetically coherent — `from` has to be something a
- * speech-to-text engine would plausibly emit for `to`. An incoherent pair
- * teaches the wrong lesson and is worse than no example at all.
- */
-const SEED: GlossaryDocument = {
-  version: 1,
-  safeReplacements: [
-    { from: 'thorbin', to: 'Thorbyn' },
-    { from: "thorbin's", to: "Thorbyn's" },
-    { from: 'kaylith', to: 'Kaelyth' },
-    { from: 'kalith', to: 'Kaelyth' },
-  ],
-  contextualHints: [
-    {
-      canonical: 'Az',
-      commonMishears: ['as', 'Asz', 'Aza'],
-      notes:
-        'Character nickname (short form). YouTube auto-captions consistently hear "Az" as the English word "as". REPLACE only when the surrounding context clearly indicates a person — for example: a verb of speech ("said", "replied", "shouted", "whispered") that immediately follows or precedes; an action verb attributing the act to a person ("cast", "attacked", "stood", "drew"); a pronoun referring back to it; or an address ("hey, Az"). DO NOT REPLACE when "as" is being used as the conjunction or preposition — examples: "as the dragon roared", "as we approached", "as soon as", "treated as", "served as".',
-    },
-    {
-      canonical: 'Vex',
-      commonMishears: ['vex', 'Vecks', 'Vax'],
-      notes:
-        'Character nickname (short for Vexley). Speech-to-text hears the single syllable "Vex" as the English verb "vex", or splits it into "Vecks". REPLACE when context indicates a person — speech verbs nearby ("Vex said", "Vex laughed", "told Vex"), action verbs ("Vex cast", "Vex swung"), an address ("hey, Vex"), or a possessive ("Vex\'s blade"). DO NOT REPLACE when it is the ordinary verb — "it began to vex her", "vexed by the puzzle". If you encounter the longer form "Vexley", leave it as Vexley.',
-    },
-  ],
-}
+/** What a fresh install starts with: nothing. Every entry is sent to the AI
+ *  and applied to the user's own transcripts, so an example here would correct
+ *  names in a campaign it has nothing to do with. The editor shows what an
+ *  entry looks like instead. */
+const EMPTY: GlossaryDocument = { version: 1, safeReplacements: [], contextualHints: [] }
 
 function sanitize(input: unknown): GlossaryDocument {
   const raw = (input ?? {}) as Partial<GlossaryDocument>
@@ -117,7 +82,8 @@ function countDroppedEntries(raw: unknown, sanitized: GlossaryDocument): {
 // carrying an empty document is guarded separately, in the PUT handler.
 const store = createDocumentStore<GlossaryDocument>({
   file: glossaryFile,
-  seed: () => SEED,
+  savedAs: 'glossary',
+  seed: () => EMPTY,
   sanitize,
   persistSeedOnRead: false,
   write: writeJsonBackedUp,
@@ -144,7 +110,9 @@ export function glossaryRouter(): Router {
     const incomingEmpty =
       sanitized.safeReplacements.length === 0 && sanitized.contextualHints.length === 0
     if (incomingEmpty && req.query.allowEmpty !== '1') {
-      const current = await readJson<GlossaryDocument | null>(glossaryFile(), null)
+      // A file that can't be read has nothing to count; the save below deals
+      // with it (server/platform/savedFile.ts).
+      const current = await readJson<GlossaryDocument | null>(glossaryFile(), null).catch(() => null)
       const currentCount =
         (current?.safeReplacements?.length ?? 0) + (current?.contextualHints?.length ?? 0)
       if (currentCount > 0) {

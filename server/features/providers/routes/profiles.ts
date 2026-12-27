@@ -9,12 +9,14 @@
 // "model not found".
 
 import express, { type Router } from 'express'
+import { isDeepStrictEqual } from 'node:util'
 import { profilesFile } from '../../../platform/appData.js'
 import { createDocumentStore } from '../../../platform/documentStore.js'
 import { slog } from '../../../platform/slog.js'
+import { CODEX_DEFAULT } from '../../../../shared/models/codex.js'
 import { acceptModel, loadAvailabilityCache, warningFor } from '../services/knownModels.js'
 import type { LegacyCloudProvider } from '../services/knownModels.js'
-import type { AvailabilityCache } from './modelProbe.js'
+import type { AvailabilityCache } from '../services/availabilityCache.js'
 import type { ProfilesDocument as SharedProfilesDocument, ProviderProfile } from '../../../../shared/contracts/profiles.js'
 import { GEMINI_FLASH, GEMINI_PRO, OPENROUTER_GPT_OSS_120B } from '../../../../shared/models/catalogue.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
@@ -51,7 +53,7 @@ export type ProfilesDocument = {
 const _assignableToShared = (d: ProfilesDocument): SharedProfilesDocument => d
 void _assignableToShared
 
-const SEED: ProfilesDocument = {
+export const DEFAULT_PROFILES: ProfilesDocument = {
   version: 1,
   profiles: {
     // Seeded to the cheapest catalogue model that clears all three bars the
@@ -86,13 +88,13 @@ const SEED: ProfilesDocument = {
       phase1Model: 'sonnet',
       phase2Model: 'haiku',
       phase3Model: 'sonnet',
-      phase4Model: 'haiku',
+      phase4Model: 'sonnet',
     },
     codex: {
-      phase1Model: 'default',
-      phase2Model: 'gpt-5-mini',
-      phase3Model: 'default',
-      phase4Model: 'gpt-5-mini',
+      phase1Model: CODEX_DEFAULT,
+      phase2Model: CODEX_DEFAULT,
+      phase3Model: CODEX_DEFAULT,
+      phase4Model: CODEX_DEFAULT,
     },
   },
 }
@@ -118,36 +120,48 @@ function sanitize(input: unknown): ProfilesDocument {
     profiles: {
       gemini: sanitizeProfile(
         (raw as Record<string, unknown>).gemini,
-        SEED.profiles.gemini
+        DEFAULT_PROFILES.profiles.gemini
       ),
       claude: sanitizeProfile(
         (raw as Record<string, unknown>).claude,
-        SEED.profiles.claude
+        DEFAULT_PROFILES.profiles.claude
       ),
       openai: sanitizeProfile(
         (raw as Record<string, unknown>).openai,
-        SEED.profiles.openai
+        DEFAULT_PROFILES.profiles.openai
       ),
       claudeCode: sanitizeProfile(
         (raw as Record<string, unknown>).claudeCode,
-        SEED.profiles.claudeCode
+        DEFAULT_PROFILES.profiles.claudeCode
       ),
       codex: sanitizeProfile(
         (raw as Record<string, unknown>).codex,
-        SEED.profiles.codex
+        DEFAULT_PROFILES.profiles.codex
       ),
       openrouter: sanitizeProfile(
         (raw as Record<string, unknown>).openrouter,
-        SEED.profiles.openrouter
+        DEFAULT_PROFILES.profiles.openrouter
       ),
     },
   }
 }
 
+/** The defaults are written to disk the first time they are read, so an older
+ *  install holds the plan's former model for quotes though nobody chose it. What
+ *  a person chooses is in the routing rows; nothing in the app writes here. */
+function quotesBySonnet(existing: ProfilesDocument): { doc: ProfilesDocument; changed: boolean } {
+  const plan = existing.profiles?.claudeCode
+  const asSeeded = isDeepStrictEqual(plan, { ...DEFAULT_PROFILES.profiles.claudeCode, phase4Model: 'haiku' })
+  if (!asSeeded) return { doc: existing, changed: false }
+  return { doc: { ...existing, profiles: { ...existing.profiles, claudeCode: DEFAULT_PROFILES.profiles.claudeCode } }, changed: true }
+}
+
 const store = createDocumentStore<ProfilesDocument>({
   file: profilesFile,
-  seed: () => SEED,
+  savedAs: 'profiles',
+  seed: () => DEFAULT_PROFILES,
   sanitize,
+  migrate: quotesBySonnet,
 })
 
 interface ProfilesValidationError {

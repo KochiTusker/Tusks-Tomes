@@ -2,12 +2,14 @@
 
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { ALL_CLOUD_KEY_OPTIONS, fetchConfiguredCloudKeyOptions } from '@shared/engine/providers/cloudKeys'
+import { CODEX_DEFAULT } from '@shared/models/codex'
 import { ReforgeModelPicker } from './ReforgeModelPicker'
 
 // The dialog's three data sources, stubbed. The point of these tests is the
 // row/filter/grade logic, not the fetches.
-vi.mock('@/features/providers/lib/cloudKeys', async (orig) => ({
-  ...(await orig<typeof import('@/features/providers/lib/cloudKeys')>()),
+vi.mock('@shared/engine/providers/cloudKeys', async (orig) => ({
+  ...(await orig<typeof import('@shared/engine/providers/cloudKeys')>()),
   fetchConfiguredCloudKeyOptions: vi.fn(async () => [
     {
       id: 'openrouter',
@@ -44,8 +46,8 @@ const CATALOGUE = [
   { ...base, id: 'some/never-measured-model', name: 'Unmeasured' },
 ]
 
-vi.mock('@/features/providers/lib/openrouterModelsClient', async (orig) => ({
-  ...(await orig<typeof import('@/features/providers/lib/openrouterModelsClient')>()),
+vi.mock('@shared/engine/providers/openrouterModelsClient', async (orig) => ({
+  ...(await orig<typeof import('@shared/engine/providers/openrouterModelsClient')>()),
   getOpenRouterCatalogue: vi.fn(async () => ({ models: CATALOGUE })),
   isTextPipelineModel: () => true,
 }))
@@ -74,6 +76,18 @@ describe('ReforgeModelPicker', () => {
       expect(document.getElementById('reforge-phase4-model')).not.toBeNull()
     })
     expect(document.getElementById('reforge-phase6-model')).toBeNull()
+  })
+
+  it('starts on the AI in use, not on a paid key that is also there', async () => {
+    vi.mocked(fetchConfiguredCloudKeyOptions).mockResolvedValueOnce(ALL_CLOUD_KEY_OPTIONS)
+    vi.stubGlobal('fetch', async (url: string) =>
+      Response.json(String(url).includes('/api/providers') ? { configured: ['gemini', 'claudeCode'], signedIn: ['claudeCode'] } : { version: 3, lastSelectedProvider: null, perPhase: {} }))
+    try {
+      render(<ReforgeModelPicker open phases={['phase4']} onCancel={noop} onConfirm={noop} />)
+      await waitFor(() => expect((screen.getByLabelText('Provider') as HTMLSelectElement).value).toBe('claude-code'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('collapses to a single unlabelled row when one phase is selected', async () => {
@@ -162,5 +176,18 @@ describe('ReforgeModelPicker', () => {
     await waitFor(() => {
       expect(sel.value).toBe('some/never-measured-model')
     })
+  })
+
+  it.each([
+    ['claudeCode', 'sonnet'],
+    ['codex', CODEX_DEFAULT],
+  ])('offers a subscription on its own, with its usual model: %s', async (provider, model) => {
+    vi.mocked(fetchConfiguredCloudKeyOptions).mockResolvedValueOnce(ALL_CLOUD_KEY_OPTIONS.filter((o) => o.provider === provider))
+    const onConfirm = vi.fn()
+    render(<ReforgeModelPicker open phases={['phase6']} onCancel={noop} onConfirm={onConfirm} />)
+    const reforge = screen.getByRole('button', { name: 'Reforge' }) as HTMLButtonElement
+    await waitFor(() => expect(reforge.disabled).toBe(false))
+    fireEvent.click(reforge)
+    expect(onConfirm.mock.calls[0][0].perPhase.phase6).toMatchObject({ provider, model })
   })
 })

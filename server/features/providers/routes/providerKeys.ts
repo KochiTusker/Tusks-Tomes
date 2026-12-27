@@ -13,6 +13,7 @@
 import express, { type Router } from 'express'
 import { loadKeys } from '../services/crypto/keyStore.js'
 import { slog } from '../../../platform/slog.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
 export function providerKeysRouter(): Router {
   const router = express.Router()
@@ -33,7 +34,7 @@ export function providerKeysRouter(): Router {
     } catch (err) {
       console.error('[api/provider-keys GET] failed:', err)
       slog('server', { event: 'provider_keys_error', error: (err as Error).message })
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 

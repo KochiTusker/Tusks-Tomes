@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { isTextPipelineModel } from './openrouterModelsClient'
-import type { OpenRouterModelInfo } from './openrouterModelsClient'
+import { isTextPipelineModel } from '@shared/engine/providers/openrouterModelsClient'
+import type { OpenRouterModelInfo } from '@shared/engine/providers/openrouterModelsClient'
 
 function m(over: Partial<OpenRouterModelInfo> = {}): OpenRouterModelInfo {
   return {
@@ -74,6 +74,12 @@ describe('isTextPipelineModel', () => {
       'x-ai/grok-4.6',
     ]) {
       expect(isTextPipelineModel(m({ id })), id).toBe(true)
+    }
+  })
+
+  it('rejects safety classifiers and code-search agents', () => {
+    for (const id of ['meta-llama/llama-guard-4-12b', 'openai/gpt-oss-safeguard-20b', 'relace/relace-search']) {
+      expect(isTextPipelineModel(m({ id })), id).toBe(false)
     }
   })
 

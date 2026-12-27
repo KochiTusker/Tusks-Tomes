@@ -4,7 +4,7 @@ import {
   GEMINI_STATIC_LIMITS,
   OPENROUTER_FREE_LIMITS,
   RateLimitRegistry,
-} from './rateLimit'
+} from '@shared/engine/providers/rateLimit'
 
 describe('RateLimitRegistry — per-model buckets', () => {
   beforeEach(() => vi.useFakeTimers())

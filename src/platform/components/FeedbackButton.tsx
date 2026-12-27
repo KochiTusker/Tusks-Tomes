@@ -21,7 +21,7 @@ export function FeedbackButton() {
       rel="noreferrer noopener"
       title="Share your thoughts!"
       aria-label="Share feedback"
-      className="group fixed bottom-20 right-6 z-40 flex items-center gap-2 rounded-full bg-[#4285F4]/90 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/20 backdrop-blur-sm transition-all hover:scale-105 hover:bg-[#4285F4]"
+      className="group sm:fixed sm:bottom-20 sm:right-6 sm:z-40 flex items-center gap-2 rounded-full bg-[#4285F4]/90 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/20 backdrop-blur-sm transition-all hover:scale-105 hover:bg-[#4285F4]"
     >
       <MessageSquare size={18} aria-hidden />
       <span className="hidden max-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 group-hover:inline-block group-hover:max-w-[160px]">

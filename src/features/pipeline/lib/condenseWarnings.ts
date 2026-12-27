@@ -1,37 +1,31 @@
-// The two checks on a Condense (Phase 6) result: far too short to be real, or
-// well over the length the user picked on the slider.
+// The checks on a Condense (Phase 6) result: far too short to be real, well
+// over the length the user picked on the slider, or a quick recap to read over.
 import { toast } from 'sonner'
-import type { CondenseOutput } from '@/features/pipeline/lib/types'
-
-/** Phase 6 condense catastrophic-floor — the condense target is now dynamic
- *  (whichever is SHORTER of 2,000 words OR 25% of the chronicle word count;
- *  see `phase6CondenseParts` in `src/features/pipeline/lib/prompts.ts`), so a fixed floor no
- *  longer makes sense. We keep a low absolute floor only to catch the case
- *  where the model produced almost nothing (≤ 200 wc) — that's a sign of an
- *  outright failure (truncated response, malformed JSON parsed empty), not
- *  the legitimate "short condense for a short chronicle" path. */
-export const CONDENSE_FLOOR_WC = 200
-
-/** v1.1.0 — symmetric overshoot ratio. If the model returns more than this
- *  multiple of the user's slider-picked target, fire a warning. Matched to
- *  the prompt's ±10% tolerance — a 1.5× output is 50% over and clearly off
- *  contract. Lower than 1.5 would false-positive on borderline cases (the
- *  model is trusted to interpret "approximately N words" liberally); much
- *  higher and the warning rarely fires on genuine overshoots. */
-export const CONDENSE_OVERSHOOT_RATIO = 1.5
+import type { CondenseOutput } from '@shared/engine/pipeline/types'
+import { condensedWords, isFarTooShort, isFarTooLong } from '@shared/engine/pipeline/condenseChecks'
 
 /** Surface a toast when Phase 6 condense output is catastrophically short.
  *  Called after every completePhase6() — the four call sites (happy path
  *  + two resume paths + the standalone runCondense button) all run this. */
 export function warnIfCondenseShort(condensed: CondenseOutput | null | undefined): void {
-  const narrative = condensed?.narrative ?? ''
-  if (!narrative.trim()) return
-  const wc = narrative.trim().split(/\s+/).filter(Boolean).length
-  if (wc < CONDENSE_FLOOR_WC) {
+  const wc = condensedWords(condensed)
+  if (isFarTooShort(wc)) {
     toast.warning(
-      `Phase 5 condense produced only ${wc} words. Even a tiny chronicle should yield more than ` +
-        `${CONDENSE_FLOOR_WC} words at any slider position. Likely cause: truncated model response, ` +
-        'malformed JSON, or quota mid-flight. Regenerate Phase 5 from the chronicle card to retry.',
+      `The short version came out at only ${wc} ${wc === 1 ? 'word' : 'words'}, so the AI probably stopped early. ` +
+        'The chronicle itself is safe. To try again, choose Write the short version again under More.',
+      { duration: 12_000 },
+    )
+  }
+}
+
+/** A quick recap that came back empty, or that still uses a name the chronicle
+ *  does not after being asked twice. */
+export function warnAboutQuickRecap({ written, unknownNames }: { written: boolean; unknownNames: string[] }): void {
+  if (!written) {
+    toast.warning('The AI returned no quick recap. The chronicle is safe: press Quick recap to ask again.', { duration: 12_000 })
+  } else if (unknownNames.length > 0) {
+    toast.warning(
+      `The quick recap uses ${unknownNames.map((n) => `"${n}"`).join(', ')}, which the chronicle does not. Check it before you share it.`,
       { duration: 12_000 },
     )
   }
@@ -46,17 +40,12 @@ export function warnIfCondenseOvershoot(
   condensed: CondenseOutput | null | undefined,
   targetWordCount: number,
 ): void {
-  if (targetWordCount <= 0) return
-  const narrative = condensed?.narrative ?? ''
-  if (!narrative.trim()) return
-  const wc = narrative.trim().split(/\s+/).filter(Boolean).length
-  if (wc > targetWordCount * CONDENSE_OVERSHOOT_RATIO) {
+  const wc = condensedWords(condensed)
+  if (isFarTooLong(wc, targetWordCount)) {
     const pct = Math.round((wc / targetWordCount) * 100)
     toast.warning(
-      `Phase 5 condense returned ${wc.toLocaleString()} words — about ${pct}% of your chosen target ` +
-        `(${targetWordCount.toLocaleString()} words). The model overshot the Condense Slider's ` +
-        '±10% contract. You can rerun Phase 5 at a tighter slider position, or edit the output directly. ' +
-        `This warning fires above ${Math.round(CONDENSE_OVERSHOOT_RATIO * 100)}% of the target.`,
+      `The short version came out at ${wc.toLocaleString()} words, about ${pct}% of the ` +
+        `${targetWordCount.toLocaleString()} you asked for. You can edit it, or choose a shorter length and write it again.`,
       { duration: 12_000 },
     )
   }

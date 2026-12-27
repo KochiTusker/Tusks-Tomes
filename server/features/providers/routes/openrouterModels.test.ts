@@ -236,10 +236,10 @@ describe('GET /api/openrouter/models', () => {
       const first = await get(base)
       expect(first.status).toBe(200)
       expect(first.body).toMatchObject({ ok: false, models: [], providerPolicies: [] })
-      const calls = openRouterCalls.length
       await get(base)
       await get(base)
-      expect(openRouterCalls.length).toBe(calls)
+      // One attempt per list, however late the second one is counted.
+      expect(openRouterCalls).toHaveLength(2)
     })
   })
 

@@ -6,18 +6,17 @@ import {
   LORE_MARKER_FILENAME,
   LORE_MARKER_VERSION,
   chooseLoreFolder,
-  clearChosenLoreFolder,
   detectLore,
   previewLoreChoice,
 } from './detection'
-import { loreLocationFile, readChosenLorePath } from '../../../platform/loreRoot'
+import { loreLocationFile, readChosenLorePath, writeChosenLorePath } from '../../../platform/loreRoot'
 
 // The chosen lore location is stored in the config directory. Point that at
 // a temp dir so a test never reads or writes the developer's own choice.
-const cfg = vi.hoisted(() => ({ dir: '' }))
+const cfg = vi.hoisted(() => ({ dir: '', data: '' }))
 vi.mock('../../../platform/appData.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../platform/appData')>()
-  return { ...actual, configDir: () => cfg.dir }
+  return { ...actual, configDir: () => cfg.dir, dataDir: () => cfg.data || actual.dataDir() }
 })
 
 // Tests build a fresh temp parent containing a fake repo root and
@@ -32,7 +31,9 @@ beforeEach(async () => {
   REPO = path.join(WORK, 'Tusks-Tomes')
   await fs.mkdir(REPO, { recursive: true })
   cfg.dir = path.join(WORK, 'config')
+  cfg.data = path.join(WORK, 'data')
   await fs.mkdir(cfg.dir, { recursive: true })
+  await fs.mkdir(cfg.data, { recursive: true })
   // Mute console.warn / console.error during tests since detectLore /
   // createLoreFolder don't log, but be defensive in case future helpers do.
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -113,7 +114,7 @@ describe('detectLore', () => {
 
   it('counts existing .docx files in Sessions/ recursively', async () => {
     const target = path.join(WORK, 'lore-with-sessions')
-    const campaignDir = path.join(target, 'Sessions', 'Krome')
+    const campaignDir = path.join(target, 'Sessions', 'Osierbank')
     await fs.mkdir(campaignDir, { recursive: true })
     await fs.writeFile(
       path.join(target, LORE_MARKER_FILENAME),
@@ -172,7 +173,7 @@ describe('an older install whose lore folder sits beside it', () => {
     expect((await chooseLoreFolder(drive)).ok).toBe(true)
     expect(await detectLore({ repoRoot: REPO })).toMatchObject({ loreRoot: drive, source: 'chosen' })
 
-    await clearChosenLoreFolder()
+    await writeChosenLorePath(null)
     expect(await detectLore({ repoRoot: REPO })).toMatchObject({ found: false, source: 'none' })
   })
 })
@@ -216,6 +217,17 @@ describe('choosing the lore folder', () => {
     }
   })
 
+  it("refuses a folder inside Tomes' own storage, where chronicles would not be on the owner's disk", async () => {
+    const copies = path.join(cfg.data, 'input-copies', 'folders', 'Vault-Alpha')
+    await fs.mkdir(copies, { recursive: true })
+    for (const inside of [cfg.data, copies]) {
+      const preview = await previewLoreChoice(inside)
+      expect(preview.ok).toBe(false)
+      expect((await chooseLoreFolder(inside)).ok).toBe(false)
+    }
+    expect(await readChosenLorePath()).toBeNull()
+  })
+
   it('sets up, remembers and leaves what was already in the folder alone', async () => {
     const drivePath = path.join(WORK, 'Drive')
     await fs.mkdir(path.join(drivePath, 'Notes'), { recursive: true })
@@ -256,5 +268,34 @@ describe('choosing the lore folder', () => {
     const status = await detectLore({ repoRoot: REPO })
     expect(status.found).toBe(false)
     expect(status.notes?.some((n) => n.includes("can't be reached"))).toBe(true)
+  })
+})
+
+describe('choosing a lore folder whose name has unicode or shell-special characters', () => {
+  // Folder names a player really has: accents, a dollar sign (shell variable
+  // syntax), an apostrophe and a hash. The choice is stored, read back and
+  // used as a path, and the name must survive every hop byte for byte.
+  it.each(['Grimoire Ünïcødé $ash', "Café's $1 #2"])('saves, reads back and lists "%s" unchanged', async (name) => {
+    const folder = path.join(WORK, 'Lore', name)
+    await fs.mkdir(path.join(folder, 'Sessions', 'Campaign-Alpha'), { recursive: true })
+    await fs.writeFile(path.join(folder, 'Sessions', 'Campaign-Alpha', 'Session-01.docx'), 'x')
+
+    const chosen = await chooseLoreFolder(folder)
+    expect(chosen).toMatchObject({ ok: true, action: 'create' })
+
+    // What is stored on disk, and what is read back from it, is the same bytes.
+    const stored = await readChosenLorePath()
+    expect(Buffer.from(stored ?? '', 'utf8').equals(Buffer.from(folder, 'utf8'))).toBe(true)
+    expect(await fs.readFile(loreLocationFile(), 'utf8')).toContain(JSON.stringify(folder).slice(1, -1))
+
+    // Detection finds the folder under that exact name, and the file inside it.
+    const status = await detectLore({ repoRoot: REPO })
+    expect(status).toMatchObject({ found: true, source: 'chosen', writable: true, sessionsCount: 1 })
+    expect(Buffer.from(status.loreRoot ?? '', 'utf8').equals(Buffer.from(folder, 'utf8'))).toBe(true)
+    expect(status.sessionsDir).toBe(path.join(folder, 'Sessions'))
+    expect(await fs.readdir(path.join(WORK, 'Lore'))).toEqual([name])
+
+    // Choosing it again uses it as it is.
+    expect(await chooseLoreFolder(folder)).toMatchObject({ ok: true, action: 'use' })
   })
 })

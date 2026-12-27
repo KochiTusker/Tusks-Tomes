@@ -14,7 +14,7 @@ import {
   PROBE_COMPLETED_EVENT,
   subscribeProviders,
   type AvailabilityCache,
-} from '@/features/providers/lib/providerSettings'
+} from '@shared/engine/providers/providerSettings'
 import { ACTIVE_PROVIDER_CHANGED_EVENT } from '@/platform/lib/appEvents'
 
 let fetchMock: ReturnType<typeof vi.fn>

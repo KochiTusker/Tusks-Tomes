@@ -4,4 +4,4 @@
 // they use; an import that would loop back through here stays deep and is
 // listed, with its reason, in engineering/tests/boundaries.allowlist.json.
 export { glossaryRouter } from './routes/glossary.js'
-export { speakersRouter } from './routes/speakers.js'
+export { readSpeakers, speakersRouter } from './routes/speakers.js'

@@ -17,6 +17,8 @@ import {
   isLiveSessionRunning,
   transcribeExistingSession,
 } from './liveQueue.js'
+import { warmSessionLaughter } from '../reactions/laughter.js'
+import { warmSessionLoudness } from '../reactions/loudness.js'
 
 export type SessionProgress = {
   state: 'pending' | 'running' | 'done' | 'error'
@@ -148,21 +150,25 @@ export async function processSession(sessionId: string): Promise<SessionProgress
       // SBV path and the progress snapshot into the manifest before it
       // returns, so the in-memory state can be dropped straight after.
       const state = await transcribeExistingSession(sessionId)
+      const failed = state.runState === 'failed'
       progressBySession.set(sessionId, {
-        state: 'done',
+        state: failed ? 'error' : 'done',
         utterancesTotal: state.utterancesTotal,
         utterancesDone: state.utterancesDone,
-        errors: state.errors,
+        errors: state.failure ? [...state.errors, state.failure] : state.errors,
         startedAt,
         finishedAt: Date.now(),
-        sbvPath: 'session.sbv',
-        runState: 'done',
+        ...(failed ? {} : { sbvPath: 'session.sbv' }),
+        runState: state.runState,
         processedAudioMs: state.processedAudioMs,
         totalAudioMs: state.totalAudioMs,
         lastActivityAt: state.lastActivityAt,
         engine: state.engine,
       })
       forgetLiveSession(sessionId)
+      // Ready before the user presses "Use this transcript".
+      warmSessionLoudness(sessionId)
+      warmSessionLaughter(sessionId)
     } catch (err) {
       const message = (err as Error).message
       progressBySession.set(sessionId, {

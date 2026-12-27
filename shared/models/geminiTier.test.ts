@@ -60,7 +60,7 @@ describe('isSpecialtyGeminiModel', () => {
       'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-2.5-flash-image',
       'gemini-3.1-flash-lite-image', 'nano-banana-pro-preview', 'gemini-nano-banana-3',
       'gemini-4-live', 'gemini-4-live-translate', 'gemini-2.5-flash-native-audio-latest',
-      'gemini-3.5-transcribe', 'gemini-embedding-2', 'lyria-4', 'gemini-robotics-er-2-preview',
+      'gemini-3.5-transcribe', 'gemini-embedding-2', 'lyria-4', 'gemini-omni-1.5-flash', 'gemini-robotics-er-2-preview',
       'gemini-2.5-computer-use-preview-10-2025', 'deep-research-preview-04-2026',
       'antigravity-preview-latest', 'aqa', 'genie-4',
     ]) {
@@ -77,5 +77,15 @@ describe('isSpecialtyGeminiModel', () => {
     ]) {
       expect(isSpecialtyGeminiModel(id), id).toBe(false)
     }
+  })
+})
+
+describe('element names with no number', () => {
+  it('files Gemini Helium under Flash, ahead of Hydrogen', () => {
+    for (const id of ['gemini-helium', 'google/gemini-helium', '~google/gemini-helium-latest']) {
+      expect(classifyGeminiTier(id), id).toBe('flash')
+    }
+    expect(geminiVersionOf('gemini-helium')).toBeGreaterThan(geminiVersionOf('gemini-4-hydrogen'))
+    expect(isSpecialtyGeminiModel('gemini-helium')).toBe(false)
   })
 })

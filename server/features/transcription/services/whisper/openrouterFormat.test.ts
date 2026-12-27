@@ -3,7 +3,7 @@ import { parseOpenRouterTranscript } from './openrouterFormat.js'
 
 describe('parseOpenRouterTranscript', () => {
   it('reads segments and gives each word to the segment holding it, in piece milliseconds', () => {
-    const segs = parseOpenRouterTranscript(
+    const { segments: segs } = parseOpenRouterTranscript(
       {
         segments: [
           { start: 0.5, end: 1.4, text: ' Roll for initiative.' },
@@ -28,7 +28,7 @@ describe('parseOpenRouterTranscript', () => {
   })
 
   it('clamps a word reported past the end of the piece', () => {
-    const [seg] = parseOpenRouterTranscript(
+    const { segments: [seg] } = parseOpenRouterTranscript(
       { segments: [{ start: 0, end: 2.4, text: 'yes' }], words: [{ word: 'yes', start: 1.9, end: 2.4 }] },
       2_000,
     )
@@ -37,7 +37,7 @@ describe('parseOpenRouterTranscript', () => {
   })
 
   it('drops audio-event tags and segments the model calls non-speech, as local Whisper does', () => {
-    const segs = parseOpenRouterTranscript(
+    const { segments: segs } = parseOpenRouterTranscript(
       {
         segments: [
           { start: 0, end: 1, text: 'Thank you.', no_speech_prob: 0.9, avg_logprob: -1.4 },
@@ -57,7 +57,7 @@ describe('parseOpenRouterTranscript', () => {
   })
 
   it('makes one segment from words when the provider sends no segments', () => {
-    const segs = parseOpenRouterTranscript(
+    const { segments: segs } = parseOpenRouterTranscript(
       { text: 'Hello there', words: [{ word: 'Hello', start: 0.2, end: 0.5 }, { word: 'there', start: 0.5, end: 0.9 }] },
       1_000,
     )
@@ -76,6 +76,23 @@ describe('parseOpenRouterTranscript', () => {
   })
 
   it('returns nothing for an empty answer', () => {
-    expect(parseOpenRouterTranscript({ text: '' }, 1_000)).toEqual([])
+    expect(parseOpenRouterTranscript({ text: '' }, 1_000)).toEqual({ segments: [], doubted: [] })
+  })
+
+  it('keeps lines that may be noise, and says how sure the voice check must be of each', () => {
+    const of = (text: string, start: number, no_speech_prob?: number) => ({ start, end: start + 1, text, avg_logprob: -0.6, no_speech_prob })
+    const lines = [of('Bye.', 0, 0.7), of('Yes.', 2, 0.1), of('I search the old chest.', 4, 0.1), of('Bye.', 6, 0), of('Hey, thanks for watching my little channel!', 8)]
+    const { segments, doubted } = parseOpenRouterTranscript(
+      { segments: lines, words: lines.map((l) => ({ word: l.text, start: l.start + 0.1, end: l.start + 0.4 })) },
+      10_000,
+    )
+    expect(segments).toHaveLength(5)
+    // Everywhere the answer placed the line, not only where its words are.
+    expect(doubted.map((d) => [segments.indexOf(d.segment), d.startMs, d.endMs, d.noVoiceBelow])).toEqual([
+      [0, 0, 1_000, 0.3],
+      [1, 2_000, 3_000, 0.1],
+      [3, 6_000, 7_000, 0.3],
+      [4, 8_000, 9_000, 0.3],
+    ])
   })
 })

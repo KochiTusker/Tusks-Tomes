@@ -1,5 +1,7 @@
 # How it's built
 
+<sub>Last edited 26 December 2026</sub>
+
 A local-first D&D session chronicler. The core install handles paste-a-transcript
 chronicling through a cloud LLM — Gemini directly, or around 400 models through a
 single OpenRouter key — a Claude Code or Codex subscription you already pay for,
@@ -13,19 +15,19 @@ unconditionally — see §15 for why that distinction is a type, not a
 convention.
 
 A five-phase pipeline produces a clean grounded transcript, a narrative chronicle,
-a condensed retelling with catch-up bullets, and a curated extras list (jests,
+a condensed retelling, an optional quick recap, and a curated extras list (jests,
 gore, quotes). Pacing between cloud calls is set per provider — Gemini uses
 static limits for its key tier and model, OpenRouter a requests-per-minute
 figure, and the subscription CLIs and local runners are not paced.
 
-Everything except the chosen cloud LLM API runs on the user's machine. API keys
+Everything except the chosen cloud LLM API (and cloud transcription, if switched on) runs on the user's machine. API keys
 are encrypted at rest and are sent only to the provider they belong to, and no
 other device on the network can fetch them. The server binds to `127.0.0.1` by default and a same-origin middleware
 on `/api/*` rejects cross-origin POSTs so a malicious page can't drive-by-trigger
 an add-on install. Finished chronicles are saved back into the repo tree as
 portable Markdown, and (when the optional lore folder you pick is set
-up) also as structured `.docx` files inside a shared archive both Tomes and
-Tusk's Vault read from.
+up) also as structured `.docx` files in the Output folder, which Tusk's Vault
+can be pointed at.
 
 ---
 
@@ -36,7 +38,7 @@ Tusk's Vault read from.
 
 ![A drawing of how the pieces fit. A dashed box for your machine holds the browser app, which runs the pipeline and calls Gemini and OpenRouter itself. It talks to the local server on 127.0.0.1 through the /api routes. The server holds the keystore, which keeps your API keys encrypted on this machine, the Audio Transcription module for uploads and Whisper, and your sessions and saved chronicles. Below the server sit the local runners Ollama, LM Studio and Unsloth, and the claude or codex CLI, which uses your subscription. Beside the machine, a separate dashed box holds the cloud models: Gemini and OpenRouter, reached by the app directly, and Claude and OpenAI, reached through your own CLI.](../assets/diagrams/how-the-pieces-fit.svg)
 
-The server mounts JSON routes for the glossary, speakers, provider keys, routing, runs, sessions, chronicle, chronicle-library, lore and vault, behind three gates on `/api`: a host allowlist, a same-origin check and a LAN-write gate. The built-in modules (local runners, the Claude Code and Codex bridges, whisper.cpp, Personas, Obsidian) mount at start; Audio Transcription is the one module that installs. `RateLimitState` paces each provider. A finished chronicle is saved as Markdown under `Sessions/<campaign>/` and in `chronicle-library/`; **Save full .docx** writes into `<lore folder>/Sessions/<campaign>/`. The Help tab renders these docs from `/api/docs`.
+The server mounts JSON routes for the glossary, speakers, provider keys, routing, runs, sessions, chronicle, chronicle-library, lore and vault, behind three gates on `/api`: a host allowlist, a same-origin check and a LAN-write gate. The built-in modules (local runners, the Claude Code and Codex bridges, whisper.cpp, Personas, Obsidian) mount at start; Audio Transcription is the one module that installs. `RateLimitState` paces each provider. A finished chronicle is saved as Markdown under `Sessions/<campaign>/` and in `chronicle-library/`; **Save full .docx** writes into `<lore folder>/Sessions/<campaign>/`. Help renders these docs from `/api/docs`.
 
 The server is launched as `npm run dev` (Vite middleware in dev) or
 `npm start` (static `dist/` in prod). Both modes serve a single bundle to
@@ -49,20 +51,20 @@ There are three entry points to the refinement pipeline:
 1. **Multi-track upload → Whisper → SBV → refinement.** The user records
    their D&D session in Discord with Craig Bot (or any other multi-track
    recorder), downloads the resulting zip of per-speaker FLAC / WAV
-   tracks, and drops the file(s) onto the **Sessions** tab, where the
+   tracks, and drops the file(s) onto the **Add a session** page, where the
    upload panel is the list's primary action.
    The server extracts the archive, lays out the audio per speaker,
    builds a manifest, and runs Whisper one utterance at a time. The
    result is a speaker-tagged `.sbv` that's one click away from the
    refinement pipeline.
 2. **`.sbv` upload from YouTube auto-captions.** Caption repair — which
-   lives inside the **Chronicle** tab, next to the transcript input it
+   lives in the **Library**, apart from the transcript input it
    feeds — accepts an SBV directly and runs the SBV-aware variant of Phase 1
    grounding before handing off to the refinement pipeline.
-3. **Raw transcript paste.** The Chronicle tab accepts free-form text.
+3. **Raw transcript paste.** The **Add a session** page accepts free-form text.
 
 All three converge on the same chunked, multi-phase generation in
-`src/features/pipeline/lib/pipeline.ts`.
+`shared/engine/pipeline/pipeline.ts`.
 
 ---
 
@@ -85,10 +87,11 @@ All three converge on the same chunked, multi-phase generation in
 - **Node 22+** via **`tsx`** for native TypeScript execution.
 - **Express 4** with Vite middleware in dev; serves `dist/` static in prod.
 - **`multer`** with disk storage for large multi-track uploads (per-file
-  cap 4 GB, up to 32 files per request).
-- **`adm-zip`** for in-process Craig-zip extraction.
+  cap 16 GB, up to 32 files per request).
+- **`yauzl`** for Craig-zip extraction, one file at a time from disk.
 - **`ffmpeg-static`** + the user's FFmpeg, used to probe per-track
-  durations during upload extraction.
+  durations during upload extraction, and to join the pictures and the song of
+  a Campaign Wrapped video.
 - **`env-paths`** for cross-platform app-data resolution.
 - **`crypto`** (Node built-in) for AES-256-GCM + scrypt key derivation.
 - **`mammoth`** + **`pdfjs-dist`** for KB document text extraction. `pdfjs-dist` is pure JavaScript, which is why a Windows `npm install` needs no C++ build toolchain.
@@ -98,7 +101,7 @@ All three converge on the same chunked, multi-phase generation in
 - **OpenRouter** over its OpenAI-compatible HTTP API — one key, around 400
   models. This is how Anthropic and OpenAI models are reached; the `openai`
   SDK is the client for it.
-- Both SDKs load on demand (`src/features/providers/lib/providers/sdkLoader.ts`)
+- Both SDKs load on demand (`shared/engine/providers/providers/sdkLoader.ts`)
   rather than with the page: between them they are about 2 MB of
   JavaScript the first screen never uses. The app fetches the SDK behind
   each configured key as soon as it has read your keys, so the first run
@@ -174,13 +177,11 @@ scripts/
 
 src/
   main.tsx                # Entry point
-  App.tsx                 # Tabs: Sessions (audio module only), Chronicle,
-                          #       Tome of Lore, Settings, Help. Caption
-                          #       repair sits inside Chronicle; uploading
-                          #       sits inside Sessions.
+  App.tsx                 # Pages: Home (with Add a session behind it),
+                          #       Library, Campaign, Settings, Help. Caption
+                          #       repair sits in Library; uploading in
+                          #       Add a session.
   platform/               # The App shell and what every feature shares
-    apiClient.ts          # fetch wrapper for /api/*
-    docClient.ts          # Client for a {configDir} document
     contexts/AddonContext.tsx  # addon list + isLoaded() / isEnabled()
     components/  hooks/  lib/  ui/   # Header, storage helpers, shadcn-style primitives
   features/<id>/
@@ -191,16 +192,19 @@ src/
   Client features: caption-repair, corrections, guardrails, help, library, lore,
   maintenance, personas, pipeline, providers, reforge, routing, transcription.
 
-  The Chronicle pipeline lives in features/pipeline/lib:
+  The Chronicle pipeline lives in shared/engine/pipeline:
     pipeline.ts           # Entry point for the five phases
     phases/               # One file per phase (phase1Ground.ts … phase6Condense.ts)
     chunkedGenerate.ts    # The per-chunk driver every phase runs through
     prompts.ts            # All prompt builders (cloud + local + split forms)
     chunker.ts            # \n\n-aware splitter with hard-cut fallback
-    chunking.ts           # Per-provider/per-phase chunk size table
     runCheckpoint.ts      # Run checkpoint schema
-  Providers live in features/providers/lib:
+  The engine's clients live in shared/engine/platform:
+    apiClient.ts          # fetch wrapper for /api/*
+    docClient.ts          # Client for a {configDir} document
+  Providers live in shared/engine/providers:
     rateLimit.ts          # RateLimitState: header parsing + delay math
+    chunking.ts           # Per-provider/per-phase chunk size table
     providers/
       llm.ts              # LLMProvider interface (incl. getNextDelayMs)
       gemini.ts           # GeminiProvider (paid/free + static tier RateLimitState)
@@ -234,7 +238,7 @@ workflow position, KB documents, last-active-tab feel).
 
 | Path                                                       | Owner                          | Format       |
 |------------------------------------------------------------|--------------------------------|--------------|
-| `{configDir}/glossary.json`                                | Glossary editor                | JSON (seeded)|
+| `{configDir}/glossary.json`                                | Glossary editor                | JSON         |
 | `{configDir}/speakers.json`                                | Speaker editor                 | JSON         |
 | `{configDir}/providers.enc`                                | Keystore                       | AES-256-GCM  |
 | `{configDir}/.salt`                                        | Keystore                       | 16 random bytes |
@@ -249,16 +253,22 @@ workflow position, KB documents, last-active-tab feel).
 | `{configDir}/runs/{runId}.json`                            | Pause/resume checkpoints       | JSON (20 MB cap) |
 | `{dataDir}/chronicle-library/{id}.json`                    | Saved Chronicles library, when there is no lore folder | JSON |
 | `<lore>/.tomes/chronicle-library/{id}.json`                | Saved Chronicles library, when there is one (moved in from `{dataDir}`) | JSON |
+| `<campaign's folder>/.tomes/chronicle-library/{id}.json`   | The saved chronicles of a campaign with a folder of its own, which also holds its `Sessions/`, `Transcripts/` and `Obsidian notes/` | JSON |
+| `<lore>/.tomes/campaigns.json`, `{configDir}/campaigns.json` | The campaigns, and this computer's part: which is open and each one's folders | JSON |
 | `<lore>/Transcripts/<campaign>/Session-NN-YYYY-MM-DD-transcript.md` | Cleaned transcript of each saved run | Markdown |
+| `<lore>/Obsidian notes/<campaign>/Session N.md` | Each saved session as an Obsidian note | Markdown |
+| `<lore>/Transcripts/Raw/<date>_<channel>_<session id>.sbv` | Raw transcript of each transcribed session (copy of `{dataDir}/sessions/<id>/session.sbv`) | SBV |
 | `{configDir}/lore-location.json`                           | The lore folder chosen in the app | JSON `{ path? }` |
 | `{cacheDir}/capability.json`                               | Local-model probe runner       | JSON         |
 | `{dataDir}/sessions/{id}/manifest.json`                    | Upload extractor + live queue (audio-addon) | JSON |
 | `{dataDir}/sessions/{id}/audio/{speakerId}/*.{wav,flac,…}` | Upload extractor (audio-addon) | per-speaker audio |
+| `{dataDir}/sessions/{id}/original/*.zip`                   | Upload extractor (audio-addon) | zip as uploaded |
 | `{dataDir}/sessions/{id}/transcripts/{speakerId}/*.json`   | Whisper sidecar (audio-addon)  | JSON         |
 | `{dataDir}/sessions/{id}/session.sbv`                      | Live queue (audio-addon)       | SBV plaintext|
 | `<repo>/vendor/python-venv/`                               | audio-addon install            | Python venv (1.5–2.5 GB download) |
 | `<repo>/Sessions/<campaign>/<campaign> - Session <n>.md` | Chronicle auto-save | Markdown |
 | `~/.cache/huggingface/hub` (`HF_HOME` moves it)            | Whisper model weights, first transcription (Audio Transcription module) | Hugging Face cache |
+| `{cacheDir}/laughter/ced-tiny.onnx`                       | The 7 MB sound model, when Listen for laughter is turned on | `server/features/transcription/services/reactions/laughterModel.ts` |
 | `<lore>/tusks-lore.json`                                   | Lore folder marker             | JSON `{ version, createdAt, notes? }` |
 | `<lore>/.tusks-vault-layout.json`                          | Vault map pass (Obsidian source) | JSON `{ version: 1, writtenBy, builtAt, roles, coreNotes? }` (`shared/contracts/vaultLayout.ts`) |
 | `<lore>/Sessions/<campaign>/Session-NN-YYYY-MM-DD-<full\|condensed>.docx` | Save-to-Lore button | Word `.docx` (via `docx` package) |
@@ -271,7 +281,7 @@ Env-var overrides for the disk roots:
 - `TUSKS_VAULT_DIR` — explicit path to a Tusk's Vault checkout when the
   sibling-directory auto-detect doesn't find it.
 - `TUSKS_LORE_DIR` — explicit path to the shared `Tusks-Lore/` folder.
-  It wins over a folder chosen in the app (Tome of Lore → Lore source),
+  It wins over a folder chosen in the app (Settings → Storage and backup → Output folder),
   which in turn wins over the sibling auto-detect. `<lore>` above is
   whichever of the three resolved.
 
@@ -290,9 +300,7 @@ tabs saving the same chronicle at once both succeed.
 
 ### Seed migration
 
-Files seed themselves on first read after upgrade. The glossary seeds
-from `shared/contracts/glossary.ts` if the on-disk doc is absent; the
-encrypted keystore seeds from `process.env.PAID_GEMINI_API_KEY` /
+Files seed themselves on first read after upgrade. The encrypted keystore seeds from `process.env.PAID_GEMINI_API_KEY` /
 `VITE_GEMINI_API_KEY` / `OPENROUTER_API_KEY` if any are present, then logs a
 notice that the GUI is the recommended path.
 The app was previously named "Silence Beyond the Sea"; the
@@ -312,7 +320,7 @@ The app was previously named "Silence Beyond the Sea"; the
 
 The pipeline never speaks to a vendor SDK directly. Every phase calls
 `provider.generate({...})` against `LLMProvider` (defined in
-`src/features/providers/lib/providers/llm.ts`).
+`shared/engine/providers/providers/llm.ts`).
 
 ```ts
 interface LLMProvider {
@@ -361,11 +369,16 @@ the per-chunk `userPrompt` holds only the variable parts.
   so on those models cache creation is refused and the prefix goes inline.
 
 After every successful call, the registry in
-`src/features/providers/lib/providers/index.ts` hands the call's usage to the
+`shared/engine/providers/providers/index.ts` hands the call's usage to the
 spend meter (`spendMeter.ts`), which prices it (OpenRouter's billed figure,
 or Google's token counts at the price list) and keeps a per-run record the
-Chronicle tab shows. One hook in the registry covers every caller, so a
-refusal repair or a restore pass is counted alongside the chunk loop.
+**Add a session** page shows: by connection and model, and by phase with each phase's
+tokens (in, reused from a cache, out) and time. One hook in the registry
+covers every caller, so a refusal repair or a restore pass is counted
+alongside the chunk loop. Claude Code reports its prompt in three parts
+(written to its cache, read from it, and the rest), so its input is the sum
+of all three; Codex and the OpenAI-compatible local runners report the cached
+part inside their input count, and Ollama reports the tokens it evaluated.
 - **Claude Code, Codex and the local runners** — no cache primitive: the
   framing, system prompt, prefix and user prompt are joined into one
   prompt.
@@ -376,7 +389,7 @@ shape.
 
 ### Registry + initialization
 
-`src/features/providers/lib/providers/index.ts` exports `ensureProvidersInitialized()`,
+`shared/engine/providers/providers/index.ts` exports `ensureProvidersInitialized()`,
 which fetches the decrypted bundle from `/api/provider-keys` and
 constructs all four singletons (Gemini × 3 tiers — `auto` / `paid` /
 `free` — plus OpenRouter, the subscription CLIs, and Local). The pipeline awaits this at the
@@ -456,16 +469,16 @@ assignments:
 
 ```json
 {
-  "gemini":     { "phase1Model": "gemini-2.5-pro",
-                  "phase2Model": "gemini-2.5-flash",
-                  "phase3Model": "gemini-2.5-pro",
-                  "phase4Model": "gemini-2.5-flash",
-                  "phase6Model": "gemini-2.5-pro" },
-  "openrouter": { "phase1Model": "google/gemini-2.5-flash",
-                  "phase3Model": "google/gemini-2.5-pro" },
+  "gemini":     { "phase1Model": "gemini-3.1-pro-preview",
+                  "phase2Model": "gemini-3.8-flash",
+                  "phase3Model": "gemini-3.1-pro-preview",
+                  "phase4Model": "gemini-3.8-flash",
+                  "phase6Model": "gemini-3.1-pro-preview" },
+  "openrouter": { "phase1Model": "google/gemini-3.8-flash",
+                  "phase3Model": "google/gemini-3.1-pro-preview" },
   "claudeCode": { "phase1Model": "sonnet",
                   "phase3Model": "sonnet",
-                  "phase4Model": "haiku" }
+                  "phase4Model": "sonnet" }
 }
 ```
 
@@ -476,7 +489,8 @@ now.
 
 Defaults: prose-heavy phases (1, 3, 3.5, 5) go to the mid-tier model;
 JSON-shaped phases (2, 4) go to the cheapest model that holds the
-schema. For the subscription CLIs the defaults are bare aliases
+schema, except that a Claude plan uses Sonnet for the quotes (4), because the
+exchanges Haiku picked in a real session were often missing lines. For the subscription CLIs the defaults are bare aliases
 (`sonnet`, `haiku`, `default`) rather than pinned IDs, so a CLI upgrade
 moves them forward on its own — a pinned ID does not, which is how a
 profile ends up still naming a superseded model months later.
@@ -506,20 +520,26 @@ optional per-phase hybrid overrides. Each of the five model phases
 
 ### `RunSession` at run start
 
-When the user clicks **Run**, `RefinementTool` calls
-`autoResolveSession()`:
+When the user clicks **Run**, the **Add a session** page
+(`src/features/pipeline/hooks/useChronicleRun.ts`) calls `autoResolveSession()`:
 
 - If no cloud keys are configured (and the active provider is not local): error,
   with a pointer to Settings.
-- Otherwise the session is built directly from the persisted routing —
-  `lastSelectedProvider` plus any per-phase overrides.
+- Otherwise the session is built from the persisted routing:
+  `lastSelectedProvider` plus any per-phase overrides. With nothing chosen,
+  `connectionInUse` (`shared/engine/providers/cloudKeys.ts`) puts a plan that is
+  signed in before any key. Every screen that names the AI asks it too. A plan or
+  free key that was chosen and has gone is named as not connected, and never
+  replaced by a key that bills.
 
 There is no run-start provider modal. Choosing a provider at the moment you
-press Run was asking the question at the point of least context; an
+press Run was asking the question at the point of least context. Instead a line
+beside the button says which AI writes and whether anybody charges for it, and an
 `ActiveProviderBanner` above the Chronicle controls now states which
 connection the next run will use, with a "change" link that lands you on the
 right Settings card. The phase rail below it names the model that will run
-each phase, and lights up as the run progresses, so the routing is legible
+each phase, and lights up as the run progresses. In the new look both are folded
+under **Who writes it**, which names every connection the run will use, so the routing is legible
 before you commit rather than only afterwards.
 
 The resolved session carries
@@ -571,7 +591,7 @@ not join voice channels, and does not need a Discord bot token.
 
 ### What the user uploads
 
-The **Sessions** tab's upload panel accepts any combination of:
+The upload panel on the **Add a session** page accepts any combination of:
 
 - **One or more `.zip` files** containing per-speaker audio tracks
   (e.g. four 1-hour Craig zips of the same session). Each zip is
@@ -581,8 +601,10 @@ The **Sessions** tab's upload panel accepts any combination of:
   `.m4a`, `.aac`). All loose files in a single upload form one chunk
   at the position they appear in the user-controlled file order.
 
-Per-file size limit is 4 GB, with up to 32 files per request — well
-above what a 4-hour, 8-speaker FLAC capture produces.
+One upload holds up to 16 GB, in as many as 32 files; a zip may be all of it.
+A zip is read through its index and unpacked one file at a time, so its size
+costs disk rather than memory. Only the audio inside is unpacked, after a check
+that the disk has room for it.
 
 ### Stage 1 — extraction (`POST /api/sessions/upload-multitrack`)
 
@@ -591,10 +613,10 @@ multer disk storage, then:
 
 1. Partitions inputs into ordered chunks (one zip = one chunk; loose
    files cluster into one chunk at their first appearance).
-2. Creates a fresh `{dataDir}/sessions/{sessionId}/` and writes a stub
-   `manifest.json` (atomic).
+2. Creates a fresh `{dataDir}/sessions/{sessionId}/`, marked as still being
+   filled.
 3. For each chunk:
-   - Extracts the zip (`adm-zip`) into a temp workdir, or accepts the
+   - Unpacks the zip's audio (`yauzl`) into a temp workdir, or accepts the
      loose audio files in place.
    - Parses speaker identity from each filename (a `{discordUserId}-{name}`
      prefix keeps the Discord ID; a short Craig track index is used only
@@ -607,11 +629,17 @@ multer disk storage, then:
      that reads the last `time=` it reaches, falling back to the
      `Duration:` header) and records a `UtteranceEntry` that starts at the
      running `cumulativeMs` offset.
-   - Appends the participant + utterance to the manifest.
-4. Maintains a running `cumulativeMs`, advanced by the longest track in
+   - Adds the participant + utterance to the manifest in memory.
+4. Moves each uploaded zip, unchanged, into `original/`
+   (`services/upload/originals.ts`). The folder is the only list of them. One that can't be kept does not stop
+   the import: the response names it in `originalsNotKept`.
+5. Maintains a running `cumulativeMs`, advanced by the longest track in
    each chunk, so utterances in chunk N+1 start where chunk N ended.
+6. Writes `manifest.json` once, at the end (atomic). Tomes stopped before that
+   leaves an existing session as it was, and the next start removes a new
+   session that never got its manifest, along with temporary upload copies.
 
-![Zips are dropped on the Sessions tab. Each zip holds one track per player, here PC-Alpha, PC-Beta and the DM, and the zips are laid end to end: each zip starts where the last one ends. Whisper transcribes one track at a time, on your GPU or the CPU, and the result is one transcript in time order, each line tagged with who said it.](../assets/diagrams/craig-to-transcript.svg)
+![Zips are dropped on the Add a session page. Each zip holds one track per player, here PC-Alpha, PC-Beta and the DM, and the zips are laid end to end: each zip starts where the last one ends. Whisper transcribes one track at a time, on your GPU or the CPU, and the result is one transcript in time order, each line tagged with who said it.](../assets/diagrams/craig-to-transcript.svg)
 
 The response shape is `{ sessionId, chunks: [...], tracks: [...], totalDurationMs }`.
 The UI uses this to render a speaker preview table where the user can
@@ -634,7 +662,12 @@ participants.
 - `DELETE /api/sessions/:id/audio` — keep the manifest, per-utterance
   transcript JSONs, and `session.sbv`, but wipe the multi-GB audio
   tracks once the user is satisfied with the transcript. Surfaced as
-  the *Delete audio (keep transcript)* button in the Sessions tab.
+  the *Delete audio (keep transcript)* button in the **Library**. The
+  original zips stay.
+- `GET /api/sessions/:id/original/:filename` downloads a kept zip, and
+  `DELETE /api/sessions/:id/original` deletes the session's kept zips only.
+- `GET /api/sessions/:id/audio/:participant/:filename` downloads one of the
+  session's audio files, for a session made from loose files.
 
 ### Session manifest schema
 
@@ -660,7 +693,7 @@ type SessionManifest = {
 ```
 
 The upload extractor and Whisper queue are the only writers; the
-React-side Sessions tab is a read-only consumer (plus a delete
+The React-side list in the Library is a read-only consumer (plus a delete
 button).
 
 ---
@@ -749,7 +782,11 @@ Per utterance:
    2 seconds. Without this, faster-whisper occasionally returns a
    single segment covering a multi-minute stretch with several minutes
    of silence inside, which then sorts to the head of the SBV and
-   confuses Phase 3 into reading it as the opening monologue.
+   confuses Phase 3 into reading it as the opening monologue. A word left
+   hanging on the end of a line ("... and then I") goes to the line it
+   opens, the same speaker's next one (`lines.ts`). The sidecar has already
+   put the first word after a silence with the words it was said with, where
+   faster-whisper gives it the time of the speech before.
 5. Append the resulting sub-segments to an in-memory timeline with
    `absStartMs = utterance.startedAtMs + segment.startMs` (the
    utterance's offset within the session was set during extraction).
@@ -782,7 +819,7 @@ forgotten on server restart).
 <div class="docs-section-body">
 
 
-Lives in `src/features/pipeline/lib/phases/`, one file per phase, all exported
+Lives in `shared/engine/pipeline/phases/`, one file per phase, all exported
 through `pipeline.ts`. Four model-driven phases, a half-step
 Polish pass (Phase 3.5, local only), deterministic pre-processing in Phase 1
 and an optional fifth phase (Condense) that the user triggers from the
@@ -839,7 +876,7 @@ them, and triggers Phase 3.
 
 ### Phase 3.5 — Polish (local only)
 
-- **Pass-through unless the whole run is local.** Runs only when the whole run uses a local provider. The app offers no such setting, so it does not run today.
+- **Pass-through unless Chronicle is local.** Runs only when the chronicle phase is routed to a local model, on that model. The app offers no local model for Chronicle, so it does not run today.
 - **Input:** the rough chronicle from Phase 3.
 - **Chunk size:** 6,000 chars.
 - **LLM step:** spell-correct names against the (compact) KB, smooth
@@ -852,8 +889,12 @@ them, and triggers Phase 3.
 - **Input:** grounded transcript + DM answers.
 - **Chunk size:** set per provider and model tier (table under Chunking +
   pacing); 8,000 chars local.
-- **LLM step:** extract `{ jests, gore, quotes }` per chunk. Quotes
-  are classified by `kind` (`funny` / `stupid` / `dark`). Hard skips
+- **LLM step:** extract `{ jests, gore, quotes }` per chunk. On a cloud
+  model each jest and gore entry comes with its spoken lines, which are kept
+  in `exchanges` once checked against the source (`momentLines.ts`). Quotes
+  are classified by `kind` (`funny` / `stupid` / `dark`) and carry one
+  sentence of `context`. A line that is not a character speaking has `how`
+  (`narrated` / `table`), which `shownTurn` in `quotes.ts` turns into its label. Hard skips
   on dice rolls, real-world refs, table chatter.
 - **Output:** merged `ExtrasOutput`.
 
@@ -864,21 +905,30 @@ them, and triggers Phase 3.
 - **Chunk size:** set per provider and model tier (table under Chunking +
   pacing); 10,000 chars local.
 - **LLM step:** produce
-  `{ narrative, bulletPoints }` — a tightened retelling sized by the
-  Condense Slider (default 20% of the chronicle's word count) plus 10–15
-  catch-up bullets covering events, NPC
-  interactions, and party state.
+  `{ narrative }` — the key parts of the story retold as prose, sized by the
+  Condense Slider (default 20% of the chronicle's word count). Bullets a
+  persona's own prompt still asks for are left out.
 - **Output:** `CondenseOutput`. The Chronicle view exposes new
-  **Condensed** and **Recap** tabs once present, and the auto-save
+  **Condensed** tab once present (and **Main points**, for older saved
+  chronicles that have bullets), and the auto-save
   re-runs to fold the new sections into the on-disk Markdown.
+- **Quick recap (opt-in):** a second, separate call in the same phase
+  (`runPhase6` with `format: 'quickRecap'`) with its own short prompt. It gets
+  the chronicle only: no lore, answers or persona. A cloud model reads up to
+  200,000 characters at once, less when its context window is small. The reply
+  is `{ narrative, bulletPoints }` and is kept as
+  `CondenseOutput.quickRecap`, saved after the condensed version so a run
+  stopped between the two repeats neither. `namesNotIn`
+  (`shared/engine/lore/nameGuard.ts`) looks for names the chronicle does not
+  have; any found are named in one more request, and reported if they remain.
 
 ### Chunking + pacing
 
 - Chunks split on `\n\n` when possible, falling back to a hard
-  substring cut. See `src/features/pipeline/lib/chunker.ts`.
+  substring cut. See `shared/engine/pipeline/chunker.ts`.
 - Chunk **sizes** are per-(provider, model-tier)-per-phase, owned by
-  `src/features/pipeline/lib/chunking.ts`. The model tier is resolved by
-  `classifyModelTier(model, provider)` in `src/features/providers/lib/modelTier.ts` —
+  `shared/engine/providers/chunking.ts`. The model tier is resolved by
+  `classifyModelTier(model, provider)` in `shared/engine/providers/modelTier.ts` —
   Pro / Sonnet / GPT-5 land on `flagship`; Flash / Haiku / GPT-5-mini
   / GPT-5-nano land on `fast`; Opus lands on `frontier`. Numbers
   (chars per chunk, Phase 1 / 2 / 3 / 4 / 5):
@@ -898,7 +948,7 @@ them, and triggers Phase 3.
   row, and a Gemini key set to `auto` counts as `geminiPaid`. When every
   phase of a run is on a fast-tier model the sizes shrink by a further 0.7.
 - Chunk **pacing** is per-provider (see
-  `src/features/providers/lib/rateLimit.ts`). Gemini seeds static `RPM` /
+  `shared/engine/providers/rateLimit.ts`). Gemini seeds static `RPM` /
   `TPM` values from `GEMINI_STATIC_LIMITS`, picked by the active key tier
   (paid or free) and by model (Pro or Flash). OpenRouter paces on requests
   per minute only: 20 for `:free` models, and for the rest a nominal 60
@@ -957,7 +1007,10 @@ version landing), `ChronicleView` posts it to
 appended to the file name, so it lands as its own file. The server writes it
 atomically to
 `<repo>/Sessions/<campaign>/<campaign> - Session <n>.md`,
-sanitising the campaign segment for path safety. Auto-save de-dupes
+sanitising the campaign segment for path safety. Each save says which file
+the run's last one wrote (`savedFile` in the run state); any other file with
+that name and different text is left alone, and the chronicle is written
+beside it with a number. Auto-save de-dupes
 by content fingerprint so an unrelated re-render doesn't cause an
 extra write; failures clear the fingerprint so the next change
 retries. The `Sessions/` directory is gitignored — users decide
@@ -1071,7 +1124,8 @@ on 8 GB VRAM gets a "won't fit" badge in the routing editor.
 `MAX_OUTPUT_TOKENS = 32,768` by default (overridable via
 `VITE_MAX_OUTPUT_TOKENS`). Comfortably above what any single chunk
 needs (~4× typical chunk output size) so `MAX_TOKENS` finish reasons
-are rare. The 8,192 default that shipped earlier was a Gemini
+are rare. Gemini 4 on a Gemini key gets 65,536, Google's own limit, because
+its long thinking counts towards the answer. The 8,192 default that shipped earlier was a Gemini
 1.0-era leftover that bit on grounding work.
 
 ### Mature content
@@ -1135,7 +1189,7 @@ explicitly pick "slow down" see the dilated pacing.
   /api/whisper/setup`) are POST + same-origin-gated, so a drive-by
   `<img src=…>` cannot trigger them.
 - Add-on disable: even after install, a user can flip the
-  `configEnabled` toggle in Settings → Transcription. The loader skips
+  `configEnabled` toggle in Settings → Add-ons. The loader skips
   toggled-off add-ons at next start; their routes are never mounted.
 - Audio files are written to disk in the codec they arrived in
   (FLAC / WAV / OGG…) by design, so the user can audit them. Delete
@@ -1146,10 +1200,8 @@ explicitly pick "slow down" see the dilated pacing.
   composition) and always writes inside the repo's `Sessions/`
   directory. The Tusks-Lore `.docx` writer uses the same sanitizer
   before composing `<loreRoot>/Sessions/<campaign>/...`.
-- The docs viewer (`/api/docs/:slug`) uses an allowlist-based slug map
-  built at startup: slugs match `/^[a-z0-9-]+$/` AND must exist in the
-  precomputed Map. There is no string-concatenation of user input with
-  filesystem paths — path traversal is impossible by construction.
+- Help (`/api/docs`) sends the guides listed in `docs/guides.json` and takes
+  no input, so a request can't name a file.
 
 ---
 
@@ -1164,7 +1216,7 @@ explicitly pick "slow down" see the dilated pacing.
 
 - `npm run dev` — Express + Vite middleware on `127.0.0.1:5173`.
 - `npm run build` — `vite build` (SPA bundle) +
-  `tsc -p tsconfig.server.json` (`dist-server/`).
+  `tsc -p tsconfig.server.build.json` (`dist-server/`).
 - `node scripts/launch/start-app.mjs` — what the launchers run: builds when
   the code changed since the last build, then `npm start`.
 - `npm start` — production: static `dist/` served by Express, same
@@ -1182,7 +1234,7 @@ explicitly pick "slow down" see the dilated pacing.
   "skipped" results don't count as failures.
 - `npm run setup` — first-time-install path: checks Node/Python, runs
   `npm install`. Does **not** run `whisper:setup` — Whisper is an
-  optional module installed from the in-app Settings → Transcription UI.
+  optional module installed from the in-app Settings → Add-ons UI.
 - `npm run whisper:setup` / `npm run whisper:setup:posix` — bootstrap
   the Python venv. Called by the audio-addon's `install()` handler;
   also runnable from the CLI for advanced users.
@@ -1224,6 +1276,9 @@ Two lists, because there are two different things.
 - `install(emit): Promise<number>` — returns the underlying script's
   exit code; non-zero means failure.
 - `uninstall(): Promise<void>` — remove prerequisites.
+- `removable(): Promise<boolean>` — can `uninstall()` work here? False when the
+  payload's folder is read-only (as in the Docker image); the screens then say
+  Uninstall isn't available instead of offering it.
 
 `server/addons/featureRoutes.ts` exports `FEATURE_ROUTES: FeatureDefinition[]`,
 the features that ship with the app and always mount. A `FeatureDefinition`
@@ -1295,7 +1350,7 @@ broken prerequisite check must not hide the others.
 
 | Method | Path                       | Behaviour |
 |--------|----------------------------|-----------|
-| GET    | `/api/addons`              | List **installable** modules with all three flags + `docSlug`. Features are deliberately absent: they configure themselves through their own surfaces (connection rows, the lore-source switch), so an install/uninstall row for them would be ceremony around nothing. |
+| GET    | `/api/addons`              | List **installable** modules with all three flags + `docSlug`. Features are deliberately absent: they configure themselves through their own surfaces (connection rows, the folder rows), so an install/uninstall row for them would be ceremony around nothing. |
 | POST   | `/api/addons/:name/install`| SSE stream of install logs; final `done` event carries the real `exitCode` |
 | PATCH  | `/api/addons/:name`        | `{ configEnabled: boolean }` toggle; persists to `addons.json` |
 | DELETE | `/api/addons/:name`        | Calls `addon.uninstall()` |
@@ -1309,7 +1364,7 @@ side consumes it via `fetch().body.getReader()`, not `EventSource`.
 `server/addons/registry.ts` and `server/addons/featureRoutes.ts` are the
 source of truth.
 
-- **`audio-addon`** *(installable)* — Whisper sidecar + the Sessions tab.
+- **`audio-addon`** *(installable)* — Whisper sidecar, uploading and the list of uploaded sessions.
   `isReady()` checks that the venv's Python and
   `scripts/whisper/transcribe.py` exist on disk (it spawns nothing at start-up).
   `install()` runs `scripts/whisper/setup.{ps1,sh}` and forwards the
@@ -1327,20 +1382,20 @@ source of truth.
   deliberately independent of the Claude Code feature. Routes: `/api/codex/*`.
 - **`whisper-cpp-addon`** *(feature)* — bridges to a whisper.cpp build the user
   compiles, covering AMD, Intel and Apple GPUs. Routes: `/api/whisper-cpp/*`.
-- **`obsidian-vault-addon`** *(feature)* — read-only Obsidian vault as a lore
-  source. Routes: `/api/obsidian/*`, behind a `loopbackOnly()` gate.
+- **`obsidian-vault-addon`** *(feature)* — the Input folder: a read-only
+  Obsidian vault or any folder as the lore source. Routes: `/api/input-folder/*`,
+  behind a `loopbackOnly()` gate.
 
 > [!CAUTION]
-> The `loopbackOnly()` gate on the Obsidian router is load-bearing. Every
-> route on it mutates host state: `POST /config` accepts an arbitrary absolute
-> path and persists it as the app's lore read root, `/generate-claude-md`
-> writes a file into it, `/graphify-build` spawns a process with its cwd there,
-> and `/pick-folder` opens a native dialog on the host desktop. Combined with
-> `GET /api/lore/documents` — which returns the full body of every `.md` under
-> that root — an ungated `/config` is arbitrary file read. Harmless on the
-> default `127.0.0.1` bind, but `TUSKS_HOST=0.0.0.0` is a documented option and
-> would expose all of it unauthenticated. Mounting unconditionally
-> makes this gate **more** important, not less.
+> The `loopbackOnly()` gate on the Input folder router is load-bearing. Every
+> route on it acts on the host: `PUT /` accepts an arbitrary absolute path and
+> persists it as the folder the app reads, and `/pick` opens a native dialog on
+> the host desktop. Combined with `GET /api/lore/documents` — which returns the
+> full body of every document under that folder — an ungated `PUT /` is
+> arbitrary file read. Harmless on the default `127.0.0.1` bind, but
+> `TUSKS_HOST=0.0.0.0` is a documented option and would expose all of it
+> unauthenticated. Mounting unconditionally makes this gate **more** important,
+> not less.
 
 ### Future add-ons
 
@@ -1369,13 +1424,13 @@ respects the `configEnabled` toggle.
 </details>
 
 <details class="docs-section">
-<summary><h2>16. The lore folder Tomes and Vault share</h2></summary>
+<summary><h2>16. The Output folder</h2></summary>
 <div class="docs-section-body">
 
 
-The folder both Tusk's Tomes and Tusk's Vault use: Tomes saves the
-`.docx` chronicles, cleaned transcripts and its saved-run library into
-it, and Vault reads it. The user picks it, any folder with any name, so
+Tomes saves the `.docx` chronicles, cleaned transcripts and its saved-run
+library into it, and Tusk's Vault can read it when it is chosen there as the
+Input folder. The user picks it, any folder with any name, so
 it is not an add-on.
 
 ### Resolution (`server/platform/loreRoot.ts`, `server/features/lore/services/detection.ts`)
@@ -1384,7 +1439,7 @@ First match wins:
 
 1. `$TUSKS_LORE_DIR`, the folder an install names for itself (the Docker
    version mounts one there).
-2. The folder chosen with **Choose folder…** on the Tome of Lore tab,
+2. The Output folder chosen with **Change…** in Settings → Storage and backup,
    recorded in `lore-location.json` in the config directory.
 3. Once, while nothing has ever been chosen: an older install's folder
    beside the repository (`../Tusks-Lore`, in any of its spellings) is
@@ -1405,12 +1460,14 @@ Document structure:
 
 1. Title block — campaign · session # · mode · date.
 2. Body — full chronicle prose (`mode='full'`) or condensed
-   narrative + bullet recap (`mode='condensed'`). Falls back to full
+   narrative (`mode='condensed'`), with the bullets an older one has. Falls back to full
    when `condensed` is null.
-3. Gallery of Jests (bullets).
-4. Gallery of Gore (bullets).
-5. Memorable Quotes grouped by kind (Funny / Stupid / Dark) with
-   speaker bolded + quote italicised.
+3. Quick Recap, in both modes, when there is one.
+4. Gallery of Jests (bullets, with the lines behind each beneath it).
+5. Gallery of Gore (the same).
+6. Memorable Quotes in the order they were said, with speaker bolded +
+   quote italicised, then Running jokes and, in `mode='full'`, More from
+   this session.
 
 The extras blocks render in **both** modes — only the chronicle body
 differs.
@@ -1427,9 +1484,12 @@ differs.
 
 ### Client surface
 
-- `src/features/lore/components/LoreCard.tsx` — Settings card showing detection
-  status, sessions count, writability, and **Choose folder…** to pick the
-  lore folder (any folder, any name).
+- `src/features/lore/components/FoldersCard.tsx` — the two folders, together
+  under Campaign: the Input folder (what the AI reads) with **Refresh** beside
+  it, and the Output folder (where chronicles are saved), which is also in
+  Settings → Storage and backup. What changed since the last read comes from
+  `useNotesFolder.ts`, compared by the rules in
+  `shared/contracts/notesChanges.ts`.
 - `src/features/library/components/ChronicleView.tsx` — adds **Save full .docx** and
   **Save condensed .docx** buttons (the condensed one only when a
   Phase 5 output exists) when the Lore folder is detected.
@@ -1445,28 +1505,26 @@ differs.
 <div class="docs-section-body">
 
 
-The Help tab renders the same `.md` files that live in the GitHub
+Help renders the same `.md` files that live in the GitHub
 repo, inside the app. Stays consistent with the GitHub render because
 both consume the same files.
 
 ### Endpoint (`server/features/help/routes/docs.ts`)
 
-At startup the docs router walks `docs/**/*.md` plus `CONTRIBUTING.md`,
-`.github/SECURITY.md` and `.github/CODE_OF_CONDUCT.md`, skips a short list of
-notes about maintaining the repository, leaves out the repo-root `README.md`
-(the project's shopfront, not help for someone already inside the app) and
-builds a slug→absPath Map. Slugs derive from the
-relative path: `docs/extras/audio-transcription.md` →
-`docs-extras-audio-transcription`. Slugs must match `/^[a-z0-9-]+$/` AND
-exist in the precomputed Map — there is no string-concatenation of user
-input with disk paths, so path traversal is impossible by construction.
+`GET /api/docs` sends every guide in `docs/guides.json`, in its groups, with
+its text, the day it was last edited and the version it was last checked for,
+and then the developer pages, which Help opens from a link but doesn't list.
+The route takes no input: a guide that isn't in the list can't be asked for.
+`node scripts/guides.mjs` writes the dates from the file history.
 
 ### Client (`src/features/help/components/DocsViewer.tsx`)
 
 Renders with `react-markdown` + `remark-gfm`, plus `rehype-raw` and `rehype-sanitize` so inline HTML is allowed but sanitised.
-Sidebar groups docs by their parent folder; defaults to the README on
-open. Add-on cards (and `WhisperSettings`) dispatch a
-`sbts:open-doc` CustomEvent that flips the active tab to **Help**
+It opens on a search box and the grouped list. The search
+(`src/platform/desk/guideSearch.ts`) reads the full text of every guide in the
+browser, so what is typed goes nowhere, and a result opens the part of the
+guide that answers. Add-on cards (and `WhisperSettings`) dispatch a
+`sbts:open-doc` CustomEvent that opens **Help**
 and asks the viewer to load a specific slug.
 
 ---
@@ -1482,11 +1540,11 @@ and asks the viewer to load a specific slug.
 
 ![A paused run in three steps, top to bottom. 1, the run stops: you halt it, a rate limit hits, or a chunk fails. 2, a checkpoint is saved on your machine. 3, a banner offers Resume or trash, straight away or the next time you open Tomes; Resume carries the run on.](../assets/diagrams/pause-and-resume.svg)
 
-Resume carries on at the saved chunk for Ground, Chronicle and Extras. For Audit and Condense the saved state comes back, but Resume does not run the phase; you run it again from its start. Trash discards a checkpoint you no longer want, and a clean finish deletes it.
+Resume carries on at the saved chunk for Ground, Chronicle and Extras. Audit runs again from its start, without repeating Ground, and so does Condense, without repeating the chronicle. A run on a local model that fails in Polish offers **Continue from the Polish step** instead. A resumed run keeps the campaign and session it was saved with, for its title, its Saved Chronicles entry and its files, even if the header shows others by then, and a Condense that finishes it uses the saved length. A run saved with no campaign name takes both from the header. Trash discards a checkpoint you no longer want, and a clean finish deletes it.
 
 A run saves a snapshot to disk when it pauses, so the app can be closed and the run resumed later.
 
-### On-disk schema (`src/features/pipeline/lib/runCheckpoint.ts`)
+### On-disk schema (`shared/engine/pipeline/runCheckpoint.ts`)
 
 ```ts
 type RunCheckpoint = {
@@ -1523,28 +1581,39 @@ traversal attempts can't reach disk.
 ### Client surface
 
 - **Pause** has three entry points, each of which writes the checkpoint
-  via `saveRun()` and aborts the chunk loop: the **Halt pipeline** button
+  via `saveRun()` and aborts the chunk loop: the **Stop** button (**Halt pipeline** in the old tabs)
   (`pausedReason: 'user'`), the rate-limit dialog's *Pause and save for
   later* option (§19, `'quota'`), and an automatic pause when a chunk fails
   after work has accumulated (`'quota'` for a daily-quota or
   subscription-window error, otherwise `'error'`). Phase 3.5 (Polish) is not a
   checkpoint phase, so there is nothing to save while it runs.
 - **ResumeRunBanner** (`src/features/pipeline/components/ResumeRunBanner.tsx`) renders
-  above the Chronicle tab when checkpoints exist. Lists each with
+  on the **Add a session** page when checkpoints exist. Lists each with
   campaign / paused-phase / chunk-progress; Resume + Delete buttons.
 - **Resume click** hydrates `RefinementState` from the checkpoint,
   restores the safetyMultiplier, and (per the planner in
-  `src/features/pipeline/lib/resumeFlow.ts`) decides whether to continue at
+  `shared/engine/pipeline/resumeFlow.ts`) decides whether to continue at
   `startChunkIndex` or restart the paused phase from chunk 0. Phases 1, 3
   and 4 continue at the saved chunk with the output so far, then chain the
   phases the saved output selection still owes (Phase 1 → Phase 2;
-  Phase 3 → Phase 3.5 → Phase 4 → Phase 5; Phase 4 → Phase 5). Phases 2 and 5
-  are planned as restarts from chunk 0, and Resume does not dispatch them
-  itself: it restores the state and the phase is run again from there.
+  Phase 3 → Phase 3.5 → Phase 4 → Phase 5; Phase 4 → Phase 5). Phase 2
+  runs again from chunk 0 on the saved grounded transcript. Phase 5
+  writes the shorter versions the run still owes, on the chronicle it finished.
+- **What a resumed run goes by.** Every run is marked `ownIdentity` with the
+  page's campaign and session as it begins, and a resumed run or a reforge
+  with the ones saved with it. From then on those are the run's, whatever the
+  page's boxes say (`runIdentity` in
+  `src/features/pipeline/lib/refinementRun.ts`): the title, the condense
+  prompt, the carried ledger, the Saved Chronicles entry, the Output folder
+  file, the downloads and a second pause all use them. A run that
+  began with no campaign name takes both from the page once its chronicle is on
+  screen. **Change its name**, under **More** on the finished chronicle (**File as** in today's look), is the only way to change them. A condense that follows directly
+  uses the saved length; outputs picked after the questions use the length
+  picked there.
 - **Fingerprint.** At pause time the checkpoint stores a hash of the
   Phase 1 prep inputs: the raw transcript, the glossary's safe replacements
   and contextual hints, the lore alias index, and the alias-hints setting
-  (`src/features/pipeline/lib/runFingerprint.ts`). It is compared again on
+  (`shared/engine/pipeline/runFingerprint.ts`). It is compared again on
   resume only when the paused phase is Phase 1. A mismatch shows a warning
   toast and logs `fingerprint_mismatch`; it never blocks the resume. When
   the checkpoint carries an `inputSnapshot` (a Phase 1 chunk had finished)
@@ -1571,7 +1640,7 @@ traversal attempts can't reach disk.
 
 Behind the dialog a rate-limited Gemini call keeps retrying, with 35-second waits and 65 seconds before the last of four retries. A daily quota with no other key to switch to stops at once.
 
-The provider classifies a Gemini 429 (`classifyExhaustion` in `src/features/providers/lib/providers/gemini.ts`) as `rate_limit`, `daily_quota` or `transient`. It reads the `PerDay` or `PerMinute` shape of the quota, and three exhaustions within five minutes on the same key upgrade a generic `rate_limit` to `daily_quota`.
+The provider classifies a Gemini 429 (`classifyExhaustion` in `shared/engine/providers/providers/gemini.ts`) as `rate_limit`, `daily_quota` or `transient`. It reads the `PerDay` or `PerMinute` shape of the quota, and three exhaustions within five minutes on the same key upgrade a generic `rate_limit` to `daily_quota`.
 
 The provider emits a `quota_exhausted` `ProviderEvent`; the pipeline's
 `providerEventForwarder` translates it into a `quota_exhausted`
@@ -1604,7 +1673,7 @@ toasts so the previously-silent swap is now visible.
   ships as roughly **0.5–1.5 GB** of FLAC across one or more zips.
   Tusk's Tomes preserves the original codec — the upload extractor
   does not re-encode — so on-disk size mirrors what came out of Craig.
-  The Sessions tab shows running disk usage and offers an *audio-only*
+  The Library shows running disk usage and offers an *audio-only*
   delete once the transcript looks good.
 - Whisper large-v3 at `int8_float16` on an NVIDIA GPU takes about 10 minutes
   per hour of session at five or six speaker tracks, the figure the setup

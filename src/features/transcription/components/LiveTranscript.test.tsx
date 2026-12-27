@@ -6,6 +6,8 @@
 //   - a CPU fallback is visible in the header pill;
 //   - a finished run reads as finished: no progress bar left full at 100 %,
 //     a done line that keeps the counts and points to the green hand-off;
+//   - a track that failed is named, during the run and after it, and the
+//     green hand-off gives way to doing that track again;
 //   - a failed run is announced once, as an alert;
 //   - a server that predates the liveness fields (no runState, no totals)
 //     still renders the finished state and the green hand-off button;
@@ -13,11 +15,12 @@
 //     touches it, so a screen reader is not read the seconds.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { useTranscriptComing } from '@/platform/lib/transcriptComing'
 import type { LiveSessionResponse } from '@/features/transcription/lib/liveSession'
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), message: vi.fn(), warning: vi.fn() },
 }))
 
 vi.mock('@/features/transcription/lib/liveSession', () => ({
@@ -31,7 +34,22 @@ vi.mock('@/features/corrections/lib/speakers', () => ({
   findSpeakerFor: vi.fn(() => undefined),
 }))
 
-import { getLiveSession } from '@/features/transcription/lib/liveSession'
+// By default the tagged copy is unavailable (no server here), so the live
+// SBV is sent; the hand-off test holds it open to watch the busy state.
+const handOff = vi.hoisted(() => ({ release: (_sbv: string) => {}, calls: 0, hold: false }))
+vi.mock('@/features/transcription/lib/sessionsClient', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  startTranscribe: vi.fn(async () => ({})),
+  sbvForChronicle: vi.fn(() => {
+    handOff.calls++
+    if (!handOff.hold) return Promise.reject(new Error('no server'))
+    return new Promise<string>((resolve) => { handOff.release = resolve })
+  }),
+}))
+
+import { getLiveSession, refreshLiveLabels } from '@/features/transcription/lib/liveSession'
+import { startTranscribe } from '@/features/transcription/lib/sessionsClient'
+import { toast } from 'sonner'
 import { LiveTranscript } from './LiveTranscript'
 
 const MIN = 60_000
@@ -95,6 +113,7 @@ async function settle() {
 }
 
 beforeEach(() => {
+  handOff.hold = false
   vi.mocked(getLiveSession).mockReset()
 })
 
@@ -112,7 +131,7 @@ describe('LiveTranscript liveness', () => {
     )
     render(<LiveTranscript sessionId={SESSION} />)
     expect(
-      await screen.findByText(/Whisper is still working on this track — long tracks can take several minutes/),
+      await screen.findByText(/Still working on this track — long tracks can take several minutes/),
     ).toBeInTheDocument()
     expect(screen.queryByText(/this may be stuck/)).toBeNull()
   })
@@ -183,12 +202,43 @@ describe('LiveTranscript liveness', () => {
     expect(screen.getByText(/≈18× realtime/)).toBeInTheDocument()
     expect(screen.getByText('340')).toBeInTheDocument()
     expect(screen.getByText(/Next: press/)).toHaveTextContent(
-      'Next: press Use this transcript for refinement at the foot of this panel.',
+      'Next: press Use this transcript at the foot of this panel.',
     )
     const button = screen.getByRole('button', {
-      name: /Use this transcript for refinement/,
+      name: /Use this transcript/,
     }) as HTMLButtonElement
     expect(button.disabled).toBe(false)
+  })
+
+  it('the hand-off says it is preparing, takes one press, and sends the transcript when ready', async () => {
+    const now = Date.now()
+    handOff.calls = 0
+    handOff.hold = true
+    vi.mocked(getLiveSession).mockResolvedValue(
+      transcribing(now, {
+        runState: 'done',
+        active: false,
+        finalized: true,
+        current: null,
+        sbv: '0:00:00.000,0:00:01.000\n[PC-Alpha] hello\n',
+      }),
+    )
+    const sent = vi.fn()
+    render(<LiveTranscript sessionId={SESSION} onSendToRefinement={sent} />)
+    const button = (await screen.findByRole('button', { name: /Use this transcript/ })) as HTMLButtonElement
+    const coming = renderHook(() => useTranscriptComing())
+    fireEvent.click(button)
+    expect(coming.result.current).toBe(true)
+    const busy = (await screen.findByRole('button', { name: /Preparing the transcript/ })) as HTMLButtonElement
+    expect(busy.disabled).toBe(true)
+    fireEvent.click(busy)
+    expect(handOff.calls).toBe(1)
+    act(() => handOff.release('tagged transcript'))
+    await waitFor(() => expect(sent).toHaveBeenCalledWith('tagged transcript'))
+    expect(sent).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('button', { name: /Use this transcript/ })).toBeTruthy()
+    expect(coming.result.current).toBe(false)
+    handOff.hold = false
   })
 
   it('a finished run with errors says so in the done line', async () => {
@@ -206,10 +256,56 @@ describe('LiveTranscript liveness', () => {
       }),
     )
     render(<LiveTranscript sessionId={SESSION} />)
-    // Notes are not failures, so one error, not two.
-    expect(await screen.findByText('Transcription finished with 1 error')).toBeInTheDocument()
+    // Notes are not failures, so one track, not two; this line names nobody known.
+    expect(await screen.findByText('One track is missing from this transcript')).toBeInTheDocument()
     expect(screen.queryByText('Transcription finished')).toBeNull()
     expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+
+  it('a missing track is named, and doing it again comes before going on without it', async () => {
+    const now = Date.now()
+    vi.mocked(getLiveSession).mockResolvedValue(
+      payload(
+        {
+          runState: 'done',
+          active: false,
+          finalized: true,
+          current: null,
+          utterancesDone: 12,
+          utterancesTotal: 12,
+          participants: [
+            { discordUserId: 'u_a1', discordDisplayName: 'pc-alpha' },
+            { discordUserId: 'u_b2', discordDisplayName: 'pc-beta' },
+          ],
+          errors: ['u_b2/u_t1: Whisper worker exited (code=null, signal=SIGKILL)'],
+          sbv: '0:00:00.000,0:00:01.000\n[PC-Alpha] hello\n',
+        },
+        now,
+      ),
+    )
+    const onSend = vi.fn()
+    render(<LiveTranscript sessionId={SESSION} onSendToRefinement={onSend} />)
+    expect(await screen.findByText("pc-beta's track is missing from this transcript")).toBeInTheDocument()
+    expect(screen.getByText('Transcript not complete')).toBeInTheDocument()
+    expect(screen.getByText(/11 of 12 tracks transcribed/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Use this transcript/ })).toBeNull()
+    expect(screen.getByRole('button', { name: "Go on without pc-beta's missing track" })).toBeEnabled()
+
+    screen.getByRole('button', { name: 'Try the missing track again' }).click()
+    await waitFor(() => expect(startTranscribe).toHaveBeenCalledWith(SESSION))
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('a track that fails is named while the others carry on', async () => {
+    const now = Date.now()
+    vi.mocked(getLiveSession).mockResolvedValue(
+      transcribing(now, {
+        participants: [{ discordUserId: 'u_b2', discordDisplayName: 'pc-beta' }],
+        errors: ['u_b2/u_t1: decode failed'],
+      }),
+    )
+    render(<LiveTranscript sessionId={SESSION} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent("pc-beta's track is missing: Tomes could not turn it into text.")
   })
 
   it('a failed run renders its message exactly once, as an alert', async () => {
@@ -231,12 +327,22 @@ describe('LiveTranscript liveness', () => {
     )
     render(<LiveTranscript sessionId={SESSION} />)
     expect(
-      await screen.findByText(/interrupted by a server restart — reopen the session from the list and press Process to resume/),
+      await screen.findByText(/interrupted by a server restart\. Press Resume to carry on/),
     ).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('the old payload shape, finalised, renders the green button and throws nothing', async () => {
+  it('stops saying it is transcribing when Tomes no longer answers', async () => {
+    const now = Date.now()
+    vi.mocked(getLiveSession).mockResolvedValueOnce(transcribing(now)).mockRejectedValue(new TypeError('Failed to fetch'))
+    render(<LiveTranscript sessionId={SESSION} />)
+    expect(await screen.findByText('Tusk\'s Tomes is not answering', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.queryByText('Transcribing')).toBeNull()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText('Failed to fetch')).toBeNull()
+  })
+
+  it('the old payload shape, finalised, renders the button that uses it and throws nothing', async () => {
     const sbv = '0:00:00.000,0:00:01.000\n[Zuri] hello\n'
     vi.mocked(getLiveSession).mockResolvedValue({
       sessionId: SESSION,
@@ -253,7 +359,7 @@ describe('LiveTranscript liveness', () => {
     const onSend = vi.fn()
     render(<LiveTranscript sessionId={SESSION} onSendToRefinement={onSend} />)
     const button = (await screen.findByRole('button', {
-      name: /Use this transcript for refinement/,
+      name: /Use this transcript/,
     })) as HTMLButtonElement
     expect(button.disabled).toBe(false)
     fireEvent.click(button)
@@ -328,5 +434,94 @@ describe('LiveTranscript liveness', () => {
       delete (document as unknown as Record<string, unknown>).hidden
       delete (document as unknown as Record<string, unknown>).visibilityState
     }
+  })
+
+  it('calls onPhaseChange when polled state transitions from transcribing to ready', async () => {
+    vi.useFakeTimers()
+    const now = 1_700_000_000_000
+    vi.setSystemTime(now)
+    const onPhaseChange = vi.fn()
+    vi.mocked(getLiveSession)
+      .mockResolvedValueOnce(transcribing(now))
+      .mockResolvedValueOnce(transcribing(now))
+      .mockResolvedValueOnce(
+        transcribing(now, {
+          runState: 'done',
+          active: false,
+          finalized: true,
+          current: null,
+          sbv: '0:00:00.000,0:00:01.000\n[PC-Alpha] hello\n',
+        }),
+      )
+      .mockResolvedValueOnce(
+        transcribing(now, {
+          runState: 'done',
+          active: false,
+          finalized: true,
+          current: null,
+          sbv: '0:00:00.000,0:00:01.000\n[PC-Alpha] hello\n',
+        }),
+      )
+
+    render(<LiveTranscript sessionId={SESSION} onPhaseChange={onPhaseChange} />)
+    await settle()
+    expect(onPhaseChange).toHaveBeenCalledWith('transcribing', false)
+    expect(onPhaseChange).toHaveBeenCalledTimes(1)
+
+    // Same phase on the next poll does not fire again.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+    await settle()
+    expect(onPhaseChange).toHaveBeenCalledTimes(1)
+
+    // Transition to done notifies the parent with 'ready'.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+    await settle()
+    expect(onPhaseChange).toHaveBeenLastCalledWith('ready', false)
+    expect(onPhaseChange).toHaveBeenCalledTimes(2)
+
+    // Repeated ready polls stay silent.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+    await settle()
+    expect(onPhaseChange).toHaveBeenCalledTimes(2)
+  })
+})
+
+// F37: a refresh the server cannot do must not read as done.
+describe('LiveTranscript speaker labels when the refresh fails', () => {
+  function finished() {
+    vi.mocked(getLiveSession).mockResolvedValue(
+      transcribing(Date.now(), {
+        runState: 'done', active: false, finalized: true, current: null,
+        participants: [{ discordUserId: 'pc-alpha', discordDisplayName: 'PC-Alpha' }],
+        sbv: '0:00:00.000,0:00:01.000\n[PC-Alpha] hello\n',
+      }),
+    )
+    vi.mocked(refreshLiveLabels).mockRejectedValue(new Error('POST live/refresh 409: nothing transcribed to re-label'))
+  }
+
+  it('Update the names reports the failure instead of saying it re-rendered', async () => {
+    finished()
+    render(<LiveTranscript sessionId={SESSION} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Update the names/ }))
+    await settle()
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Refresh failed/))
+  })
+
+  it('Save names keeps the saved names and warns that the transcript was not updated', async () => {
+    finished()
+    render(<LiveTranscript sessionId={SESSION} />)
+    fireEvent.change(await screen.findByLabelText('Character name'), { target: { value: 'Rowan' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save names/ }))
+    await settle()
+    expect(toast.success).toHaveBeenCalledWith('Saved Rowan.')
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/transcript/i))
   })
 })

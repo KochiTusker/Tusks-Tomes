@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // Which providers "have a key" is the only input that matters here, so the
 // provider registry is the one thing mocked.
 const keyed = new Set<string>()
-vi.mock('../../providers/lib/providers', () => ({
+vi.mock('@shared/engine/providers/providers/index', () => ({
   getCloudProvider: (provider: string) => ({ hasKey: () => keyed.has(provider) }),
 }))
 
 import { FAILSAFE_TARGETS } from '@/features/guardrails'
-import { resolveChosenRestoreTarget, resolveRestoreTarget, restoreAvailable } from './restoreTarget'
+import { resolveChosenRestoreTarget, resolveRestoreTarget, restoreAvailable } from '@shared/engine/pipeline/restoreTarget'
 
 beforeEach(() => keyed.clear())
 
@@ -23,8 +23,8 @@ describe('choosing who repairs a refused chunk', () => {
     // The in-run failsafe redoes ONE small chunk; the pass reconciles an entire
     // chronicle against an entire transcript in a single call.
     keyed.add('gemini')
-    expect(resolveRestoreTarget('in-run')?.model).toBe('gemini-2.5-flash')
-    expect(resolveRestoreTarget('pass')?.model).toBe('gemini-2.5-pro')
+    expect(resolveRestoreTarget('in-run')?.model).toBe('gemini-3.8-flash')
+    expect(resolveRestoreTarget('pass')?.model).toBe('gemini-3.1-pro-preview')
   })
 
   it('uses OpenRouter when a preset asks for it', () => {
@@ -94,7 +94,7 @@ describe('repairing on the model the user picked', () => {
     keyed.add('gemini')
     expect(resolveChosenRestoreTarget(grok)).toEqual({
       provider: 'gemini',
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       label: 'gemini restore',
     })
     keyed.clear()
@@ -114,6 +114,6 @@ describe('repairing on the model the user picked', () => {
     // The document-level restore pass has never read the user pick; it is
     // recorded as a finding and kept as is.
     keyed.add('gemini')
-    expect(resolveRestoreTarget('pass')?.model).toBe('gemini-2.5-pro')
+    expect(resolveRestoreTarget('pass')?.model).toBe('gemini-3.1-pro-preview')
   })
 })

@@ -7,9 +7,9 @@
 //   - a phase whose resolution deviates from the plan carries a Custom chip;
 //   - live state lights the active rung with its note and marks done rungs.
 
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
-import { PhaseRail } from './PhaseRail'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { PhaseRail, useSessionPreview } from './PhaseRail'
 import type { ResolvedPhaseConfig, RunSession } from '@/features/routing'
 
 afterEach(() => cleanup())
@@ -131,4 +131,18 @@ describe('PhaseRail — live state', () => {
     // even while later phases progress around it.
     expect(items[3].textContent).toContain('skipped')
   })
+})
+
+it('does not say who would write before the keys are here, which say who is billed', async () => {
+  let keysCome = () => {}
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (String(url) === '/api/provider-keys') await new Promise<void>((go) => (keysCome = go))
+    return Response.json({})
+  })
+  const { result } = renderHook(() => useSessionPreview())
+  await act(() => new Promise((r) => setTimeout(r, 50)))
+  expect(result.current.resolved).toBe(false)
+  keysCome()
+  await waitFor(() => expect(result.current.resolved).toBe(true))
+  vi.unstubAllGlobals()
 })

@@ -7,7 +7,7 @@ import {
   getFailsafeTarget,
   setClaudeFailsafeEnabled,
   setFailsafeTarget,
-} from './claudeFailsafe'
+} from '@shared/engine/guardrails/claudeFailsafe'
 import { handlesMatureContent } from '@/features/providers'
 
 beforeEach(() => localStorage.clear())

@@ -28,7 +28,7 @@ import {
   isTextPipelineModel,
   type CatalogueResult,
   type OpenRouterModelInfo,
-} from '@/features/providers/lib/openrouterModelsClient'
+} from '@shared/engine/providers/openrouterModelsClient'
 import { isUnrecommended, SMALL_MODEL_CEILING_B } from '@/features/providers/lib/modelVisibility'
 import { useShowAllModels } from '@/features/providers/lib/useShowAllModels'
 import {
@@ -175,7 +175,7 @@ export function OpenRouterModelPicker() {
             </span>
           ) : (
             <>
-              {data?.models.length ?? 0} models, priced live.{' '}
+              {data?.models.filter(isTextPipelineModel).length ?? 0} models, priced live.{' '}
               {data?.fetchedAt ? `Fetched ${new Date(data.fetchedAt).toLocaleString()}.` : ''} Cost
               is for one {REFERENCE_SESSION.label}.
             </>

@@ -12,16 +12,19 @@ import {
 } from '../services/crypto/keyStore.js'
 import {
   invalidateSlot,
-  probeGeminiKey,
   readAvailabilityCache,
   updateSlotAvailability,
-} from './modelProbe.js'
+} from '../services/availabilityCache.js'
+import { probeGeminiKey } from './modelProbe.js'
 import { isAddonLoaded } from '../../../addons/loader.js'
 import { claudeCodeStatus } from './claudeCode.js'
+import { codexModels, codexSlot, expireCodexModels } from '../services/codexModels.js'
 import { claudeCodeSlot } from '../services/knownModels.js'
 import { readCachedCatalogue } from '../services/openrouterCatalogue.js'
 import { codexStatus } from './codex.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import { isLoopbackSource } from '../../../platform/loopbackGate.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
 // Each user-facing "provider" slot maps to one encrypted keystore slot.
 // `geminiFree` is the user-visible label for what the keystore (and the
@@ -83,8 +86,12 @@ async function testGemini(apiKey: string): Promise<void> {
       { signal },
     )
     if (!res.ok) {
-      const body = await res.text().catch(() => '')
-      throw new Error(`Gemini key invalid (HTTP ${res.status}). ${body.slice(0, 300)}`)
+      // Google answers a mistyped key with 400, and one it has blocked with 403.
+      throw new Error(
+        res.status >= 400 && res.status < 404
+          ? `Google rejected the key (${res.status}). Check it was copied whole, and that it is a Gemini API key.`
+          : `Google couldn't check the key (HTTP ${res.status}). Try again in a minute.`,
+      )
     }
   })
 }
@@ -141,11 +148,19 @@ export function providersRouter(): Router {
     // zero changes to ActiveProviderCard / HybridRoutingEditor. Gate on
     // the add-on being loaded AND the CLI being present; a logged-out CLI
     // still surfaces (the run-time error then guides `claude login`).
+    // `signedIn` names the ones with a login, which go before a key that bills
+    // (connectionInUse). A version check that could not run says nothing about
+    // the login, so it never hands the work to such a key.
     const configured: string[] = [...summary.configured]
+    const signedIn: string[] = []
+    const add = (slot: string, status: { installed: boolean; probeFailed?: string; authenticated: boolean }) => {
+      const usable = status.authenticated && (status.installed || !!status.probeFailed)
+      if (status.installed || usable) configured.push(slot)
+      if (usable) signedIn.push(slot)
+    }
     if (isAddonLoaded('claude-code-addon')) {
       try {
-        const status = await claudeCodeStatus()
-        if (status.installed) configured.push('claudeCode')
+        add('claudeCode', await claudeCodeStatus())
       } catch (err) {
         console.warn('[api/providers GET] claude-code status check failed:', err)
       }
@@ -155,13 +170,12 @@ export function providersRouter(): Router {
     // probe failing can't hide the other provider.
     if (isAddonLoaded('codex-addon')) {
       try {
-        const status = await codexStatus()
-        if (status.installed) configured.push('codex')
+        add('codex', await codexStatus())
       } catch (err) {
         console.warn('[api/providers GET] codex status check failed:', err)
       }
     }
-    res.json({ ...summary, configured })
+    res.json({ ...summary, configured, signedIn })
   }))
 
   router.put('/:name', async (req, res) => {
@@ -183,7 +197,7 @@ export function providersRouter(): Router {
       res.json(await summarize())
     } catch (err) {
       console.error('[api/providers PUT] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 
@@ -199,18 +213,20 @@ export function providersRouter(): Router {
       res.json(await summarize())
     } catch (err) {
       console.error('[api/providers DELETE] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 
+  // Tries the key in the request, or the stored one when none is given. A key
+  // sent here is not saved.
   router.post('/:name/test', async (req, res) => {
     const name = req.params.name
     if (!isProviderName(name)) {
       return res.status(400).json({ error: `Unknown provider: ${name}` })
     }
     try {
-      const bundle = await loadKeys()
-      const apiKey = bundle[PROVIDER_TO_KEY[name]]
+      const given = (req.body as { key?: unknown } | undefined)?.key
+      const apiKey = (typeof given === 'string' && given.trim()) || (await loadKeys())[PROVIDER_TO_KEY[name]]
       if (!apiKey) {
         return res.status(400).json({ ok: false, error: `${name} not configured` })
       }
@@ -228,7 +244,9 @@ export function providersRouter(): Router {
       res.json({ ok: true })
     } catch (err) {
       const message = (err as Error).message || String(err)
-      res.status(200).json({ ok: false, error: message })
+      // `rejected`: the service said the key is wrong. Anything else (offline, a
+      // key locked to web pages) says nothing about whether it was typed right.
+      res.status(200).json({ ok: false, error: message, rejected: /\((?:HTTP )?40[01]\)/.test(message) })
     }
   })
 
@@ -273,12 +291,18 @@ export function providersRouter(): Router {
   // probed are absent. `claudeCode` is always present: a virtual slot whose
   // advertised list is derived from the cached OpenRouter catalogue, so the
   // Claude Code picker tracks new Claude releases the way OpenRouter does.
-  router.get('/availability', asyncRoute('api/providers GET /availability', async (_req, res) => {
-    const [cache, catalogue] = await Promise.all([
+  // `codex` is the same, from Codex's own list, when Codex is there to ask.
+  router.get('/availability', asyncRoute('api/providers GET /availability', async (req, res) => {
+    // Re-check asks Codex again. It starts a program, so only this computer may.
+    // Another website in the same browser must not be able to start Codex.
+    const own = isLoopbackSource(req.socket.remoteAddress ?? undefined) && req.get('sec-fetch-site') !== 'cross-site'
+    if (req.query.recheck === 'codex' && own) expireCodexModels()
+    const [cache, catalogue, codex] = await Promise.all([
       readAvailabilityCache(),
       readCachedCatalogue().catch(() => null),
+      codexModels(),
     ])
-    res.json({ ...cache, claudeCode: claudeCodeSlot(catalogue) })
+    res.json({ ...cache, claudeCode: claudeCodeSlot(catalogue), ...codexSlot(codex) })
   }))
 
   return router

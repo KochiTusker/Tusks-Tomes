@@ -10,7 +10,7 @@
 //      current key. UI tags them as verified.
 //   2. `slot.advertised[]` — the provider's /models endpoint said the
 //      key has access. Not yet probed. UI tags them as unverified +
-//      shows a "Run Probe in Settings → API Keys" hint.
+//      shows a "Run Probe in Settings → AI and models" hint.
 //   3. `STATIC_PROVIDER_MODELS[provider]` — last-resort hardcoded list
 //      for Claude/OpenAI when neither probe nor /models has been called.
 //      UI tags them as unverified.
@@ -25,7 +25,7 @@ import type {
   SlotAvailability,
   AvailabilityCache,
   AvailabilitySlot,
-} from '@/features/providers/lib/providerSettings'
+} from '@shared/engine/providers/providerSettings'
 import {
   classifyGeminiTier,
   GEMINI_TIER_LABELS,
@@ -33,8 +33,8 @@ import {
   isSpecialtyGeminiModel,
   type GeminiModelTier,
 } from '@shared/models/geminiTier'
-import { STATIC_PROVIDER_MODELS } from '@/features/providers/lib/cloudKeys'
-import type { CloudKeyOption } from '@/features/providers/lib/cloudKeys'
+import { STATIC_PROVIDER_MODELS } from '@shared/engine/providers/cloudKeys'
+import type { CloudKeyOption } from '@shared/engine/providers/cloudKeys'
 
 /** A single dropdown option with provenance info. Components use `verified`
  *  to decide whether to render an `(unverified)` suffix and whether to show

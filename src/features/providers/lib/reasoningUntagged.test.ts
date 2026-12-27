@@ -9,9 +9,9 @@
 // someone reports, a wrongly-truncated chronicle is one nobody notices.
 
 import { describe, expect, it } from 'vitest'
-import { stripAllReasoning, stripUntaggedReasoning } from './reasoning'
+import { stripAllReasoning, stripUntaggedReasoning } from '@shared/engine/providers/reasoning'
 
-const GROUNDED = '[Kaziel] He pushed the door open.\n[Brugo] Blood everywhere.'
+const GROUNDED = '[PC-Alpha] He pushed the door open.\n[PC-Beta] Blood everywhere.'
 
 describe('stripUntaggedReasoning', () => {
   it('leaves ordinary output completely alone', () => {
@@ -61,12 +61,12 @@ describe('stripUntaggedReasoning', () => {
 
   it('does not mistake prose that merely starts with a similar phrase', () => {
     // A chronicle could legitimately open this way. It is not a preamble.
-    const prose = 'Let me tell you of the night the Crimson Cathedral opened its doors.'
+    const prose = 'Let me tell you of the night the Obsidian Spire opened its doors.'
     expect(stripUntaggedReasoning(prose).stripped).toBe(false)
   })
 
   it('never cuts when the text already looks like the answer', () => {
-    const r = stripUntaggedReasoning(`${GROUNDED}\n[Rey] And then we left.`, {
+    const r = stripUntaggedReasoning(`${GROUNDED}\n[PC-Gamma] And then we left.`, {
       expectedShape: 'speaker-tagged',
     })
     expect(r.stripped).toBe(false)

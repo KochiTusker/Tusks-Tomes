@@ -1,22 +1,13 @@
-import { apiJson } from '@/platform/apiClient'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { apiJson } from '@shared/engine/platform/apiClient'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Markdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
-import { ArrowLeft, BookOpen, FileText, Folder } from 'lucide-react'
-import { Button } from '@/platform/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/platform/ui/card'
-import { HelpLanding } from './HelpLanding'
+import { Guides, linkedGuide, ReadingPage, showSection, type Guide, type GuideGroup } from '@/platform/desk'
 import { wrapH2SectionsInDetails } from '@/features/help/lib/collapsibleMarkdown'
 import { renderDocsAlerts } from '@/features/help/lib/docsAlerts'
-import { resolveDocAsset } from '@/features/help/lib/docAssets'
+import { docFileUrl, resolveDocAsset } from '@/features/help/lib/docAssets'
 
 // Restrictive HTML sanitiser configuration. rehype-raw enables raw HTML
 // in markdown — required so the collapsible <details>/<summary>/<div>
@@ -48,310 +39,129 @@ export const SAFE_HTML_SCHEMA = {
 
 const HELP_DOC_EVENT = 'sbts:open-doc'
 
-type DocEntry = {
-  slug: string
-  title: string
-  path: string
-}
-
-type DocContent = DocEntry & { content: string }
-
-/** The page a deep link asked for that no mounted viewer has shown yet.
- *  The Help panel is only mounted while its tab is active, so when a button
- *  on another tab fires the event, no viewer is listening: the viewer that
- *  mounts once App has switched tabs picks the slug up from here instead. */
-let pendingSlug: string | null = null
-
-function takePendingSlug(): string | null {
-  const slug = pendingSlug
-  pendingSlug = null
-  return slug
-}
-
 /** Dispatch helper for other components (AddonsManager, WhisperSettings) that
- *  want to deep-link the Help tab to a specific doc. App.tsx switches to the
- *  Help tab when this fires; DocsViewer loads the doc, whether it was already
- *  showing (the event) or mounts because of the switch (`pendingSlug`). */
+ *  want to deep-link the Help tab to a specific guide. App.tsx opens Help at
+ *  it. */
 export function openHelpDoc(slug: string): void {
-  pendingSlug = slug
   window.dispatchEvent(new CustomEvent(HELP_DOC_EVENT, { detail: { slug } }))
 }
 
-export function DocsViewer() {
-  const [docs, setDocs] = useState<DocEntry[]>([])
-  const [activeSlug, setActiveSlug] = useState<string | null>(takePendingSlug)
-  const [activeDoc, setActiveDoc] = useState<DocContent | null>(null)
-  const [loadingList, setLoadingList] = useState(true)
-  const [loadingDoc, setLoadingDoc] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+/** The guide being read, and the heading to open it at. */
+export interface OpenGuide {
+  slug: string
+  section: string | null
+}
 
-  // Load doc list on mount.
+/** Alerts first: the rewrite emits <div> blocks, and the section wrapper passes
+ *  any non-H2 line through untouched. Doing it the other way round would hide
+ *  alerts that sit in the preamble. */
+const readable = (md: string) => wrapH2SectionsInDetails(renderDocsAlerts(md))
+
+interface Props {
+  /** The guide being read, or null for the list. App keeps it, so the
+   *  browser's Back button can return to the list. */
+  open: OpenGuide | null
+  onOpen: (to: OpenGuide | null) => void
+  /** Sits beside the list. */
+  side?: ReactNode
+}
+
+/** The guides, and the one being read. */
+export function DocsViewer({ open, onOpen, side }: Props) {
+  const [list, setList] = useState<{ groups: GuideGroup[]; developers: Guide[] } | null>(null)
+  const [failed, setFailed] = useState(false)
+
   useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      try {
-        const { docs: list } = await apiJson<{ docs: DocEntry[] }>('/api/docs', { errorMode: 'http' })
-        if (cancelled) return
-        setDocs(list)
-      } catch (err) {
-        if (!cancelled) setError((err as Error).message)
-      } finally {
-        if (!cancelled) setLoadingList(false)
-      }
-    })()
+    let left = false
+    apiJson<{ groups: GuideGroup[]; developers: Guide[] }>('/api/docs', { errorMode: 'json' })
+      .then((read) => !left && setList(read))
+      .catch(() => !left && setFailed(true))
     return () => {
-      cancelled = true
+      left = true
     }
   }, [])
 
-  // Cross-tab deep-link: another component can fire HELP_DOC_EVENT to ask the
-  // viewer to show a specific slug.
-  useEffect(() => {
-    function handler(e: Event) {
-      const detail = (e as CustomEvent).detail as { slug?: string } | undefined
-      if (detail?.slug) {
-        // Shown here, so a later mount must not open it again.
-        takePendingSlug()
-        setActiveSlug(detail.slug)
-      }
-    }
-    window.addEventListener(HELP_DOC_EVENT, handler)
-    return () => window.removeEventListener(HELP_DOC_EVENT, handler)
-  }, [])
+  const all = list ? [...list.groups.flatMap((group) => group.guides), ...list.developers] : []
+  const guide = open && all.find(({ slug }) => slug === open.slug)
 
-  // Load the active doc whenever the slug changes. Pre-process the markdown
-  // to wrap H2 sections in <details> blocks so each section becomes a
-  // collapsible card (closed by default).
-  useEffect(() => {
-    if (!activeSlug) {
-      setActiveDoc(null)
-      return
-    }
-    let cancelled = false
-    setLoadingDoc(true)
-    ;(async () => {
-      try {
-        const body = await apiJson<DocContent>(`/api/docs/${encodeURIComponent(activeSlug)}`, { errorMode: 'http' })
-        if (!cancelled) {
-          // Alerts first: the rewrite emits <div> blocks, and the section
-          // wrapper passes any non-H2 line through untouched. Doing it the
-          // other way round would hide alerts that sit in the preamble.
-          setActiveDoc({
-            ...body,
-            content: wrapH2SectionsInDetails(renderDocsAlerts(body.content)),
-          })
-          // Scroll the doc back into view; switching docs otherwise leaves
-          // you wherever you scrolled in the last one.
-          window.scrollTo({ top: 0, behavior: 'smooth' })
-        }
-      } catch (err) {
-        if (!cancelled) setError((err as Error).message)
-      } finally {
-        if (!cancelled) setLoadingDoc(false)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [activeSlug])
-
-  const tree = useMemo(() => groupDocs(docs), [docs])
-
-  const select = useCallback((slug: string) => {
-    setActiveSlug(slug)
-    setError(null)
-  }, [])
-
-  const backToLanding = () => {
-    setActiveSlug(null)
-    setActiveDoc(null)
+  if (failed) {
+    return (
+      <p role="alert" className="desk-help">
+        Couldn't load the guides. Check that Tomes is still running, then open Help again.
+      </p>
+    )
   }
-
+  if (!list) return <p className="text-sm text-muted-foreground">Loading…</p>
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <BookOpen className="h-5 w-5" />
-          Help &amp; Documentation
-        </CardTitle>
-        <CardDescription>
-          Browse the same docs that live in the GitHub repo, without leaving the app.
-          Each section is collapsible — click to open. Add-on pages link straight
-          here from their settings rows.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {loadingList ? (
-          <p className="text-sm text-muted-foreground">Loading docs…</p>
-        ) : docs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No docs found.</p>
-        ) : !activeSlug ? (
-          // Landing — tile grid + search. This is the new default view of
-          // the Help tab; previously it dumped the README straight into a
-          // long scroll, which was overwhelming.
-          <HelpLanding docs={docs} onSelect={select} />
-        ) : (
-          // Reading view: small sidebar nav + the active doc as
-          // collapsible sections.
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={backToLanding}>
-                <ArrowLeft className="mr-1 h-4 w-4" />
-                All docs
-              </Button>
-              {activeDoc && (
-                <span className="font-display text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                  {activeDoc.path}
-                </span>
-              )}
-            </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
-              <nav className="space-y-3 border-border md:border-r md:pr-4">
-                {tree.map((group) => (
-                  <div key={group.label} className="space-y-1">
-                    <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      {group.label === '/' ? null : <Folder className="h-3 w-3" />}
-                      {group.label === '/' ? 'Top level' : group.label}
-                    </div>
-                    <ul className="space-y-0.5">
-                      {group.entries.map((doc) => (
-                        <li key={doc.slug}>
-                          <button
-                            type="button"
-                            onClick={() => select(doc.slug)}
-                            className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-muted ${
-                              activeSlug === doc.slug
-                                ? 'bg-muted font-medium'
-                                : 'text-muted-foreground'
-                            }`}
-                          >
-                            <FileText className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{doc.title}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </nav>
-              <article className="min-w-0">
-                {error && (
-                  <div className="mb-3 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive">
-                    {error}
-                  </div>
-                )}
-                {loadingDoc ? (
-                  <p className="text-sm text-muted-foreground">Loading…</p>
-                ) : activeDoc ? (
-                  // No @tailwindcss/typography in this project. Style each
-                  // markdown element directly via Tailwind child selectors —
-                  // covers the common subset (headings, paragraphs, lists,
-                  // code, links, tables, images) without adding a dep.
-                  // rehypeRaw is enabled so inline HTML (badges, centered
-                  // banners, <details> blocks) renders correctly.
-                  <div className="text-sm leading-relaxed
-                    [&_h1]:mt-0 [&_h1]:mb-3 [&_h1]:font-display [&_h1]:text-2xl [&_h1]:tracking-wider
-                    [&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:font-display [&_h2]:text-xl [&_h2]:tracking-wider
-                    [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:font-display [&_h3]:text-base [&_h3]:tracking-wide
-                    [&_p]:my-2
-                    [&_a]:text-primary [&_a]:underline
-                    [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5
-                    [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5
-                    [&_li]:my-0.5
-                    [&_img]:inline-block [&_img]:my-1 [&_img]:h-auto [&_img]:max-w-full
-                    [&_code]:rounded [&_code]:bg-muted/60 [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-xs
-                    [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted/60 [&_pre]:p-3
-                    [&_pre_code]:bg-transparent [&_pre_code]:p-0
-                    [&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground
-                    [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse
-                    [&_th]:border [&_th]:border-border [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-medium
-                    [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1
-                    [&_hr]:my-4 [&_hr]:border-border
-                    [&_strong]:font-semibold">
-                    <Markdown
-                      remarkPlugins={[remarkGfm]}
-                      // Order matters: rehypeRaw converts raw HTML in
-                      // the markdown into the rehype AST first, then
-                      // rehypeSanitize prunes anything outside the
-                      // allowlisted schema. Reversing them would let
-                      // a hostile <script> tag through because
-                      // sanitize wouldn't see it as an HTML element
-                      // yet.
-                      rehypePlugins={[rehypeRaw, [rehypeSanitize, SAFE_HTML_SCHEMA]]}
-                      // Images are written relative to the markdown file so
-                      // they also work on GitHub and the docs site; here they
-                      // are resolved against the file, not the app's URL.
-                      urlTransform={(url, key, node) => {
-                        const safe = defaultUrlTransform(url)
-                        return key === 'src' && node.tagName === 'img'
-                          ? resolveDocAsset(activeDoc.path, safe)
-                          : safe
-                      }}
-                    >
-                      {activeDoc.content}
-                    </Markdown>
-                    <p className="mt-6 text-xs text-muted-foreground">
-                      Source: <code>{activeDoc.path}</code>
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Select a doc from the list.</p>
-                )}
-              </article>
-            </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <div className="desk-help">
+      <div hidden={!!guide}>
+        <div className="desk-columns">
+          <Guides groups={list.groups} onOpen={({ slug }, section) => onOpen({ slug, section })} />
+          {side}
+        </div>
+      </div>
+      {guide && <GuidePage guide={guide} open={open} all={all} onOpen={onOpen} />}
+    </div>
   )
 }
 
-/** Group docs by their parent folder so the sidebar mirrors the on-disk
- *  layout (top-level files, then docs/, then docs/add-ons/, etc). */
-/** The shelves, in the order a reader meets them, with the label each one
- *  shows. Kept in step with the same list in HelpLanding and in the site
- *  build's NAV_GROUPS — three surfaces, one running order.
- *
- *  Raw folder paths used to be the labels here, so the sidebar read
- *  "DOCS/GETTING-STARTED" and sorted alphabetically, which put "About" above
- *  "Getting started" and buried the page a new reader wants first. */
-const SIDEBAR_SHELVES: Array<{ prefix: string; label: string }> = [
-  { prefix: 'docs/getting-started', label: 'Getting started' },
-  { prefix: 'docs/importing', label: 'Bringing a session in' },
-  { prefix: 'docs/chronicling', label: 'Writing the chronicle' },
-  { prefix: 'docs/models', label: 'Models & cost' },
-  { prefix: 'docs/extras', label: 'Extras & integrations' },
-  { prefix: 'docs/settings', label: 'Settings & files' },
-  { prefix: 'docs/security', label: 'Privacy & safety' },
-  { prefix: 'docs/troubleshooting', label: 'Troubleshooting' },
-  { prefix: 'docs/about', label: "About Tusk's Tomes" },
-  { prefix: 'docs/tooling', label: 'Developer tooling' },
-]
-
-function shelfLabel(docPath: string): string {
-  const slash = docPath.lastIndexOf('/')
-  const dir = slash === -1 ? '' : docPath.slice(0, slash)
-  for (const shelf of SIDEBAR_SHELVES) {
-    if (dir === shelf.prefix || dir.startsWith(`${shelf.prefix}/`)) return shelf.label
-  }
-  return dir === 'docs' ? 'Documentation' : 'More'
+/** One guide, shown from the part that was asked for. A piece of its own so it
+ *  is on the page, and its reading page has gone to the top, before that part
+ *  is looked for. */
+function GuidePage({ guide, open, all, onOpen }: { guide: Guide; open: OpenGuide; all: readonly Guide[]; onOpen: (to: OpenGuide | null) => void }) {
+  const page = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (open.section && page.current) showSection(page.current, open.section)
+    else window.scrollTo(0, 0)
+  }, [open])
+  return (
+    <div ref={page}>
+      <ReadingPage back={{ label: 'All guides', go: () => onOpen(null) }}>
+        <Markdown
+          remarkPlugins={[remarkGfm]}
+          // Order matters: rehypeRaw converts raw HTML in the markdown into
+          // the rehype AST first, then rehypeSanitize prunes anything
+          // outside the allowlisted schema. Reversing them would let a
+          // hostile <script> tag through because sanitize wouldn't see it
+          // as an HTML element yet.
+          rehypePlugins={[rehypeRaw, [rehypeSanitize, SAFE_HTML_SCHEMA]]}
+          // Images are written relative to the markdown file so they also
+          // work on GitHub and the docs site; here they are resolved
+          // against the file, not the app's URL.
+          urlTransform={(url, key, node) => {
+            const safe = defaultUrlTransform(url)
+            return key === 'src' && node.tagName === 'img' ? resolveDocAsset(guide.path, safe) : safe
+          }}
+          components={{
+            // A link to another guide opens it here. Any other file of the
+            // project is on GitHub.
+            a: ({ node: _node, href = '', children, ...rest }) => {
+              const to = linkedGuide(guide, href, all)
+              if (!to) {
+                return (
+                  <a {...rest} href={docFileUrl(guide.path, href)} target="_blank" rel="noopener noreferrer">
+                    {children}
+                  </a>
+                )
+              }
+              return (
+                <a
+                  {...rest}
+                  href={href}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    onOpen({ slug: to.guide.slug, section: to.section })
+                  }}
+                >
+                  {children}
+                </a>
+              )
+            },
+          }}
+        >
+          {readable(guide.content)}
+        </Markdown>
+      </ReadingPage>
+    </div>
+  )
 }
-
-function groupDocs(entries: DocEntry[]): Array<{ label: string; entries: DocEntry[] }> {
-  const byGroup = new Map<string, DocEntry[]>()
-  for (const entry of entries) {
-    const label = shelfLabel(entry.path)
-    const list = byGroup.get(label) ?? []
-    list.push(entry)
-    byGroup.set(label, list)
-  }
-  for (const list of byGroup.values()) {
-    list.sort((a, b) => a.title.localeCompare(b.title))
-  }
-
-  const order = ['Documentation', ...SIDEBAR_SHELVES.map((s) => s.label), 'More']
-  return order
-    .filter((label) => byGroup.has(label))
-    .map((label) => ({ label, entries: byGroup.get(label)! }))
-}
-

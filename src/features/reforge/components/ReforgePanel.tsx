@@ -1,113 +1,95 @@
 // Chronicle Reforge — re-run the downstream pipeline (optionally the chronicle,
-// then extras + condense) on Gemini for an existing/re-uploaded chronicle.
+// then extras + condense) on another AI for an existing/re-uploaded chronicle.
 //
 // Why it exists: Claude Code often writes a solid chronicle but refuses or
 // underperforms on the later phases (extras: dark/explicit extraction; condense).
 // Reforge lets you keep the good chronicle (or regenerate it to fix the
-// player-action-vs-dialogue problem) and redo the downstream work on Gemini —
-// which is stronger at quotes/jests/gore and condensing — without re-running the
-// whole pipeline.
+// player-action-vs-dialogue problem) and redo the downstream work on any
+// connected AI, without re-running the whole pipeline.
 //
 // UX: a collapsible card in the Tome of Lore tab with a guided three-step flow
 // (1 pick a chronicle · 2 choose what to produce · 3 review + run). Options that
-// need inputs you don't have are disabled with a plain reason. Results render in
-// the shared ChronicleView and auto-save as a NEW library entry — the original
-// is never overwritten. Launchable per-row from Saved Chronicles.
+// need inputs you don't have are disabled with a plain reason. The server does
+// the work (../hooks/useReforgeJob.ts), so the page may be closed meanwhile, and
+// saves the result as a NEW library entry — the original is never overwritten.
+// Results render in the shared ChronicleView. Launchable per-row from Saved
+// Chronicles.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Wand2, Upload, X, ChevronDown, ChevronRight, Check, FileText, ScrollText, MessageSquareQuote, Loader2, AlertTriangle, RotateCcw } from 'lucide-react'
+import { Wand2, Upload, X, ChevronDown, ChevronRight, Check, FileText, ListChecks, ScrollText, MessageSquareQuote, Loader2, AlertTriangle, RotateCcw } from 'lucide-react'
+import { useHoldCampaign, useOpenCampaign } from '@/features/campaigns'
 import { Button } from '@/platform/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/platform/ui/card'
 import { Label } from '@/platform/ui/label'
 import { Input } from '@/platform/ui/input'
 import { Textarea } from '@/platform/ui/textarea'
 import { Progress } from '@/platform/ui/progress'
+import { useAskBeforeLeaving } from '@/platform/lib/leaveGuard'
 import {
   ChronicleView,
   getChronicle,
   listChronicles,
-  saveChronicle,
+  emitChronicleLibraryChanged,
   CHRONICLE_LIBRARY_EVENT,
   type ChronicleSummary,
   type SavedChronicle,
+  sessionDay,
 } from '@/features/library'
-import { useLoreDocuments, getAliasIndex } from '@/features/lore'
 import { isSbv, sbvToText } from '@/features/caption-repair'
 import { getPersonas } from '@/features/personas'
+import { RedoDiceBox, useRedoDice, useSessionRollsOn } from '@/features/session-rolls'
 import {
-  hasResumableWork,
-  phasesAlreadyDone,
   reforgedCategories,
-  runReforge,
+  reforgePhases,
   validateReforge,
   type ReforgeConfig,
   type ReforgeInput,
-  type ReforgeProgress,
-  type ReforgeResult,
-} from '@/features/reforge/lib/reforge'
-import {
-  clearStoppedReforge,
-  describeKeptWork,
-  loadStoppedReforge,
-  saveStoppedReforge,
-  type StoppedReforge,
-} from '@/features/reforge/lib/reforgeResume'
-import type { CloudProvider } from '@/features/providers'
-import { CondenseSlider, EXTRAS_CATEGORIES, FunnyMomentsField, fetchRunSettings } from '@/features/pipeline'
+} from '@shared/engine/pipeline/reforge'
+import type { JobDetail, ReforgeJob } from '@shared/contracts/jobs'
+import { describeKeptWork } from '../lib/keptWork'
+import { useReforgeJob } from '../hooks/useReforgeJob'
+import { sayModelReplaced } from '@/platform/hooks/useModelReplacedToast'
+import { chronicleRunning, CondenseSlider, EXTRAS_CATEGORIES, FunnyMomentsField, HumourTasteLine, useReforgeLock, warnAboutQuickRecap } from '@/features/pipeline'
 import { ReforgeModelPicker, type ReforgeModelSelection } from './ReforgeModelPicker'
 import { ReforgeComparison } from './ReforgeComparison'
-import { countWords } from '@/platform/lib/wordCount'
+import { countWords } from '@shared/engine/platform/wordCount'
 import { emitReforgeComplete, emitReforgeRunning } from '@/platform/lib/appEvents'
-import { requestBundle } from '@/features/maintenance'
-import type {
-  PipelineEvent,
-  CondenseOutput,
-  DMAnswers,
-  DMQuestion,
-  ExtrasCategory,
-  ExtrasOutput,
-  KBDocument,
-} from '@/features/pipeline'
+import type { DMAnswers, DMQuestion, ExtrasCategory, RefinementState } from '@/features/pipeline'
+import { DESK, placeName } from '@/platform/lib/look'
 import type { Persona, PersonasDocument } from '@/features/personas'
 
 /** Per-row launch from SavedChroniclesPanel: `detail = { id }`. */
 export const REFORGE_EVENT = 'sbts:reforge-chronicle'
 
-const PHASE_LABEL: Record<string, string> = {
-  phase1_ground: 'Grounding',
-  phase2_audit: 'Audit',
-  phase3_chronicle: 'Chronicle',
-  phase4_extras: 'Extras',
-  phase6_condense: 'Condense',
-}
-
 type SourceMode = 'library' | 'upload'
 
-/** A Saved Chronicle as reforge input. Shared by the source picker and by a
- *  resume after a page reload, which rebuilds the input it did not store. */
-function inputFromRecord(record: SavedChronicle, kb: KBDocument[]): ReforgeInput {
+/** A Saved Chronicle as reforge input, to say here what can be done with it.
+ *  The server reads its own copy when it starts. */
+function inputFromRecord(record: SavedChronicle): ReforgeInput {
   return {
     chronicle: record.chronicle,
     groundedTranscript: record.groundedTranscript || undefined,
     dmQuestions: (record.dmQuestions ?? []) as DMQuestion[],
     dmAnswers: (record.dmAnswers ?? {}) as DMAnswers,
-    kb,
+    kb: [],
     campaign: record.campaign,
     sessionNumber: record.sessionNumber,
   }
 }
 
-/** Everything one run needs — a fresh run and a resume share the same path. */
-type RunSpec = {
-  input: ReforgeInput
-  runConfig: ReforgeConfig
-  provider: CloudProvider
-  modelLabel: string
-  priorOutputs: { extras: ExtrasOutput | null; condensed: CondenseOutput | null }
-  /** Saved Chronicle id of the source, when it came from the library. */
-  sourceId?: string
-  resumeFrom?: ReforgeProgress
+/** A finished Reforge: what it made, and what it was made from. */
+type Result = { run: RefinementState; reforge: ReforgeJob }
+
+/** What the server had to say while it wrote. */
+function tell({ toTell }: JobDetail): void {
+  for (const word of toTell ?? []) {
+    if (!('notice' in word)) continue
+    const { notice } = word
+    if (notice.type === 'quick_recap') warnAboutQuickRecap(notice)
+    if (notice.type === 'model_replaced') sayModelReplaced(notice)
+    if (notice.type === 'dice_stayed') toast.warning(`The dice stayed with the original only: ${notice.why}`)
+  }
 }
 
 /** Small segmented (pill) control for binary/short choices. */
@@ -159,9 +141,10 @@ function AvailChip({ ok, label }: { ok: boolean; label: string }) {
 }
 
 export function ReforgePanel() {
-  const { documents: kb } = useLoreDocuments()
+  const diceOn = useSessionRollsOn()
 
-  const [open, setOpen] = useState(false)
+  // In Desk it has a page to itself.
+  const [open, setOpen] = useState(DESK)
 
   // Source.
   const [mode, setMode] = useState<SourceMode>('library')
@@ -172,12 +155,15 @@ export function ReforgePanel() {
   const [pastedChronicle, setPastedChronicle] = useState('')
   const [pastedTranscript, setPastedTranscript] = useState('')
   const [campaign, setCampaign] = useState('')
+  const openCampaign = useOpenCampaign()
+  const pastedCampaign = campaign || openCampaign?.name || 'Reforged chronicle'
   const [sessionNumber, setSessionNumber] = useState(0)
 
   // Config.
   const [regenerateChronicle, setRegenerateChronicle] = useState(false)
   const [doExtras, setDoExtras] = useState(true)
   const [doCondense, setDoCondense] = useState(true)
+  const [doQuickRecap, setDoQuickRecap] = useState(false)
   const [extrasSource, setExtrasSource] = useState<'transcript' | 'chronicle'>('transcript')
   // Which extras lists to redo. All three by default; untick some to keep
   // those from the source (e.g. redo the quotes, keep the jests and gore).
@@ -187,37 +173,60 @@ export function ReforgePanel() {
   const [personas, setPersonas] = useState<PersonasDocument | null>(null)
   const [personaId, setPersonaId] = useState('')
 
-  // Re-reforge: when set, this overrides the library/paste source so the user
-  // can reforge a freshly-reforged result again. The pre-reforge outputs that
-  // become the comparison baseline ride alongside.
-  const [overrideInput, setOverrideInput] = useState<ReforgeInput | null>(null)
-  const [priorOutputs, setPriorOutputs] = useState<{ extras: ExtrasOutput | null; condensed: CondenseOutput | null }>({
-    extras: null,
-    condensed: null,
-  })
-
   // Run state.
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [running, setRunning] = useState(false)
-  const [progressPct, setProgressPct] = useState(0)
-  const [progressLabel, setProgressLabel] = useState('')
-  const [result, setResult] = useState<ReforgeResult | null>(null)
-  const [modelLabel, setModelLabel] = useState('')
-  // Unique filename discriminator so each reforge / iteration auto-saves to its
-  // OWN on-disk markdown file instead of overwriting the original session
-  // export — every copy is kept until the user deletes it.
-  const [resultVariant, setResultVariant] = useState('')
-  // Snapshot of the pre-reforge outputs, captured at run start, for the
-  // old-vs-new comparison in the result view.
-  const [baseline, setBaseline] = useState<{
-    chronicle: string
-    extras: ExtrasOutput | null
-    condensed: CondenseOutput | null
-  } | null>(null)
+  const [result, setResult] = useState<Result | null>(null)
+  const show = (done: JobDetail, watched: boolean) => {
+    const { run, reforge } = done
+    if (!reforge) return
+    setOpen(true)
+    setResult({ run, reforge })
+    emitChronicleLibraryChanged()
+    tell(done)
+    toast.success(`Reforged — saved as a new entry in ${placeName('saved')} (original kept).`)
+    // One that finished with nobody there must not take the place of what the
+    // Chronicle page holds now.
+    if (!watched) return
+    // Promote the result to the main Chronicle view. Without this the screen
+    // keeps showing the superseded extras.
+    emitReforgeComplete({
+      campaign: run.campaign,
+      sessionNumber: run.sessionNumber,
+      chronicle: run.chronicle,
+      extras: run.extras,
+      condensed: run.condensed,
+      groundedTranscript: run.groundedTranscript,
+      dmQuestions: run.dmQuestions,
+      dmAnswers: run.dmAnswers,
+      refusals: run.refusals,
+      fallbacks: run.fallbacks,
+      savedChronicleId: run.savedChronicleId,
+      savedFile: run.savedFile,
+      savedFileMark: run.savedFileMark,
+      savedFileVariant: run.savedFileVariant,
+    })
+  }
+  const { going, progress, stopped, start, cancel, resume, discard } = useReforgeJob(show)
+  /** Between a press and the server's answer. */
+  const [asking, setAsking] = useState(false)
+  /** Reading the dice again is this page's own work: how far it is. */
+  const [reading, setReading] = useState<{ percent: number; label: string } | null>(null)
   const abortRef = useRef<AbortController | null>(null)
-  // A run that stopped with finished work to keep. Lives outside this
-  // component (see reforgeResume.ts), so it outlasts a tab switch.
-  const [stopped, setStopped] = useState<StoppedReforge | null>(() => loadStoppedReforge())
+  useReforgeLock(reading !== null)
+  useAskBeforeLeaving(reading !== null)
+  useHoldCampaign(reading !== null, 'Reading the dice')
+  const running = going || asking || reading !== null
+  const { percent: progressPct, label: progressLabel } = reading ?? progress ?? { percent: 2, label: 'Starting…' }
+  // Whatever the panel was left as, a run belongs on screen; and the
+  // collapsibles above it need to know one is in flight so they can say so
+  // rather than render their idle selves over it.
+  useEffect(() => {
+    if (running) {
+      setOpen(true)
+      setResult(null)
+    }
+    emitReforgeRunning(running)
+  }, [running])
 
   const refreshList = useCallback(async () => {
     try {
@@ -244,7 +253,6 @@ export function ReforgePanel() {
     try {
       const rec = await getChronicle(id)
       setRecord(rec)
-      setOverrideInput(null)
       setCampaign(rec.campaign)
       setSessionNumber(rec.sessionNumber)
       const hasTx = !!rec.groundedTranscript?.trim()
@@ -253,7 +261,6 @@ export function ReforgePanel() {
       // Seed the condense slider from the original's ratio so it defaults to
       // "what was chosen originally"; fall back to 20% when there's no prior
       // condensed narrative to measure.
-      setPriorOutputs({ extras: rec.extras ?? null, condensed: rec.condensed ?? null })
       const origWords = countWords(rec.chronicle)
       const condWords = countWords(rec.condensed?.narrative ?? '')
       if (origWords > 0 && condWords > 0) {
@@ -275,20 +282,23 @@ export function ReforgePanel() {
       const id = (e as CustomEvent<{ id?: string }>).detail?.id
       if (!id) return
       setOpen(true)
+      // What is being written is filed under the session picked here.
+      if (running) {
+        toast.info('Another session is being written again. Wait for it or cancel it, then choose this one.')
+        return
+      }
       setMode('library')
       void loadRecord(id)
     }
     window.addEventListener(REFORGE_EVENT, handler)
     return () => window.removeEventListener(REFORGE_EVENT, handler)
-  }, [loadRecord])
+  }, [loadRecord, running])
 
-  // Assemble the reforge input from the active source. A re-reforge override
-  // (the previous result fed back in) takes precedence over library/paste.
+  // Assemble the reforge input from the active source.
   const input: ReforgeInput | null = useMemo(() => {
-    if (overrideInput) return overrideInput
     if (mode === 'library') {
       if (!record) return null
-      return inputFromRecord(record, kb)
+      return inputFromRecord(record)
     }
     if (!pastedChronicle.trim()) return null
     return {
@@ -296,11 +306,11 @@ export function ReforgePanel() {
       groundedTranscript: pastedTranscript.trim() || undefined,
       dmQuestions: [],
       dmAnswers: {},
-      kb,
-      campaign: campaign || 'Reforged chronicle',
+      kb: [],
+      campaign: pastedCampaign,
       sessionNumber,
     }
-  }, [overrideInput, mode, record, pastedChronicle, pastedTranscript, campaign, sessionNumber, kb])
+  }, [mode, record, pastedChronicle, pastedTranscript, pastedCampaign, sessionNumber])
 
   const hasTranscript = !!input?.groundedTranscript?.trim()
   const hasDmQa = !!(input && (input.dmQuestions.length || Object.keys(input.dmAnswers).length))
@@ -325,7 +335,9 @@ export function ReforgePanel() {
   const config: ReforgeConfig = {
     regenerateChronicle: regenerateChronicle && hasTranscript,
     doExtras,
-    doCondense,
+    // The slider at 0% means no condensed version, as its note says.
+    doCondense: doCondense && condensePercentage > 0,
+    doQuickRecap,
     extrasSource: hasTranscript ? extrasSource : 'chronicle',
     // All three ticked is the historical config, so it carries no selector.
     extrasCategories: extrasCategories.length === EXTRAS_CATEGORIES.length ? undefined : extrasCategories,
@@ -335,11 +347,18 @@ export function ReforgePanel() {
     personaTemplates,
   }
 
-  const validationReason = input ? validateReforge(input, config) : 'Pick a chronicle to reforge first.'
+  // The saved entry the source came from, whose dice can be read again.
+  const savedAs = mode === 'library' ? record?.id : undefined
+  const dice = useRedoDice(diceOn, savedAs)
+  const redoesText = config.regenerateChronicle || config.doExtras || config.doCondense || config.doQuickRecap
+  const diceOnly = !!dice?.ticked && !redoesText
+
+  const validationReason = !input ? 'Pick a chronicle to reforge first.' : diceOnly ? null : validateReforge(input, config)
 
   // Plain-English plan summary.
   const planSummary = useMemo(() => {
     if (!input) return ''
+    if (diceOnly) return 'It will read again which rolls counted. The chronicle and everything with it stay as they are, and no new entry is made.'
     const personaName = personaId ? personas?.personas.find((p) => p.id === personaId)?.name : null
     const voice = personaName ? `voiced as ${personaName}` : 'in the default Bard voice'
     const steps: string[] = []
@@ -353,10 +372,11 @@ export function ReforgePanel() {
       )
     }
     if (config.doCondense) steps.push(`write a condensed version ${voice} (~${condensePercentage}% length)`)
+    if (config.doQuickRecap) steps.push('write a quick recap')
     if (!steps.length) return ''
     const list = steps.length === 1 ? steps[0] : steps.slice(0, -1).join(', ') + ', and ' + steps[steps.length - 1]
-    return `You'll pick the model next, then it will ${list}. Saved as a new entry — your original is kept.`
-  }, [input, config, personaId, personas, condensePercentage])
+    return `You'll pick the model next, then it will ${list}. Saved as a new entry — your original is kept.${dice?.ticked ? ' The dice are read again first, by the AI you chose for them.' : ''}`
+  }, [input, config, personaId, personas, condensePercentage, dice?.ticked, diceOnly])
 
   const onFile = (setter: (s: string) => void, convertSbv = false) => async (file: File) => {
     try {
@@ -370,7 +390,7 @@ export function ReforgePanel() {
 
   const run = async (selection: ReforgeModelSelection) => {
     const choice = selection.primary
-    if (!input) return
+    if (!input || running) return
     if (validationReason) {
       toast.error(validationReason)
       return
@@ -389,268 +409,109 @@ export function ReforgePanel() {
         ]),
       ),
     }
-    await execute({
-      input,
-      runConfig,
-      provider: choice.provider,
-      modelLabel: choice.label,
-      priorOutputs,
-      sourceId: mode === 'library' && !overrideInput ? record?.id : undefined,
-    })
-  }
-
-  // Carry on from a stopped run: same input, same config, same models, merged
-  // with the work it finished.
-  const resumeStopped = async () => {
-    const s = stopped
-    if (!s || running) return
-    let resumeInput = s.input
-    if (!resumeInput) {
-      // After a page reload only the Saved Chronicle's id survived.
-      try {
-        resumeInput = inputFromRecord(await getChronicle(s.record.sourceId ?? ''), kb)
-      } catch (err) {
-        toast.error(
-          `Couldn't reopen the chronicle this Reforge was working on — it may have been removed from Saved Chronicles. ${(err as Error).message}`,
-        )
-        return
-      }
-    }
-    // The resumed run is now the source on screen, so the result view and
-    // "Reforge again" work from what was actually run.
-    setOverrideInput(resumeInput)
-    setPriorOutputs(s.record.priorOutputs)
-    await execute({
-      input: resumeInput,
-      runConfig: s.record.config,
-      provider: s.record.provider,
-      modelLabel: s.record.modelLabel,
-      priorOutputs: s.record.priorOutputs,
-      sourceId: s.record.sourceId,
-      resumeFrom: s.record.progress,
-    })
-  }
-
-  const discardStopped = () => {
-    clearStoppedReforge()
-    setStopped(null)
-  }
-
-  const execute = async (spec: RunSpec) => {
-    const { input, runConfig, priorOutputs } = spec
-    // A new run supersedes a stopped one; if this one stops too, it leaves its
-    // own record — which already holds everything the resumed-from run kept.
-    clearStoppedReforge()
-    setStopped(null)
-    // Capture the pre-reforge outputs for the old-vs-new comparison.
-    setBaseline({
-      chronicle: input.chronicle,
-      extras: priorOutputs.extras,
-      condensed: priorOutputs.condensed,
-    })
-    setModelLabel(spec.modelLabel)
-    // Compact, filesystem-friendly timestamp (server sanitizes again). Unique
-    // per run so iterations never collide on disk.
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
-    setResultVariant(`reforge-${spec.provider}-${stamp}`)
-    // Coarse progress: weight each planned phase equally, fill by chunk fraction.
-    const plannedPhaseCount =
-      (runConfig.regenerateChronicle ? 1 : 0) + (runConfig.doExtras ? 1 : 0) + (runConfig.doCondense ? 1 : 0)
-    // What has finished so far. A resume starts from what it carried in.
-    let latest: ReforgeProgress | null = spec.resumeFrom ?? null
-    const ctrl = new AbortController()
-    abortRef.current = ctrl
-    setRunning(true)
-    // Whatever the panel was left as, a run it is about to start belongs on
-    // screen; and the collapsibles above it need to know one is in flight so
-    // they can say so rather than render their idle selves over it.
-    setOpen(true)
-    emitReforgeRunning(true)
-    setResult(null)
-    // Phases a resume skips outright count as done from the start.
-    let done = phasesAlreadyDone(runConfig, spec.resumeFrom)
-    setProgressPct(plannedPhaseCount ? Math.max(2, Math.round((done / plannedPhaseCount) * 100)) : 2)
-    setProgressLabel(spec.resumeFrom ? 'Resuming…' : 'Starting…')
+    setAsking(true)
     try {
-      const runSettings = await fetchRunSettings()
-      const inputWithLore: ReforgeInput = {
-        ...input,
-        // Whatever extras this run does not redo are kept from here.
-        priorExtras: priorOutputs.extras,
-        retrieveVaultKb: runSettings.retrieveVaultKb,
-        aliasIndex: await getAliasIndex(),
+      if (dice?.ticked) {
+        // They go first: they are quick, and nothing is lost if a later step
+        // stops.
+        if (await chronicleRunning()) toast.warning('A chronicle is being written, so the dice are left as they are. Redo them when it is finished.')
+        else await readDiceAgain()
       }
-      const res = await runReforge(inputWithLore, runConfig, {
-        signal: ctrl.signal,
-        onEvent: (e: PipelineEvent) => {
-          if (e.type === 'phase_start') {
-            setProgressLabel(`${PHASE_LABEL[e.phase] ?? e.phase}…`)
-          } else if (e.type === 'chunk_done') {
-            const frac = e.totalChunks ? (e.index + 1) / e.totalChunks : 1
-            const pct = plannedPhaseCount ? ((done + frac) / plannedPhaseCount) * 100 : frac * 100
-            setProgressPct(Math.min(99, Math.round(pct)))
-            setProgressLabel(`${PHASE_LABEL[e.phase] ?? e.phase} — chunk ${e.index + 1}/${e.totalChunks}`)
-          } else if (e.type === 'phase_complete') {
-            done += 1
-            setProgressPct(Math.min(99, Math.round((done / Math.max(1, plannedPhaseCount)) * 100)))
-          }
-        },
-      }, {
-        resumeFrom: spec.resumeFrom,
-        onProgress: (p) => {
-          latest = p
-        },
+      await start({
+        kind: 'reforge',
+        config: runConfig,
+        modelLabel: choice.label,
+        ...(savedAs
+          ? { chronicleId: savedAs }
+          : {
+              pasted: {
+                chronicle: input.chronicle,
+                groundedTranscript: input.groundedTranscript,
+                campaign: input.campaign,
+                sessionNumber: input.sessionNumber,
+              },
+            }),
       })
-      setProgressPct(100)
-      setResult(res)
-      // The complete artefact: what this pass produced, plus what it kept.
-      const mergedExtras = res.extras ?? priorOutputs.extras ?? null
-      const mergedCondensed = res.condensed ?? priorOutputs.condensed ?? null
-      try {
-        const saved = await saveChronicle({
-          campaign: input.campaign,
-          sessionNumber: input.sessionNumber,
-          provider: `${spec.provider}-reforge`,
-          chronicle: res.chronicle,
-          // Carry forward whatever this reforge did NOT redo. runReforge only
-          // populates the outputs it was asked to produce, so a run that keeps
-          // the condense and redoes only extras returns condensed: undefined —
-          // saving that verbatim would drop a condense the user explicitly
-          // chose to keep. The original entry is untouched either way, but the
-          // new one has to be the complete artefact, not just the delta.
-          extras: mergedExtras ?? undefined,
-          condensed: mergedCondensed ?? undefined,
-          groundedTranscript: input.groundedTranscript,
-          dmQuestions: input.dmQuestions,
-          dmAnswers: input.dmAnswers,
-        })
-        toast.success(
-          spec.resumeFrom
-            ? 'Reforge resumed and finished — merged with the work kept from the stopped run, and saved as a new entry in Saved Chronicles (original kept).'
-            : 'Reforged — saved as a new entry in Saved Chronicles (original kept).',
-        )
-        // Promote the result to the main Chronicle view. Without this the
-        // screen keeps showing the superseded extras, and the only place the
-        // new ones exist is this panel — which the next tab switch discards.
-        emitReforgeComplete({
-          campaign: input.campaign,
-          sessionNumber: input.sessionNumber,
-          chronicle: res.chronicle,
-          extras: mergedExtras,
-          condensed: mergedCondensed,
-          groundedTranscript: input.groundedTranscript ?? '',
-          dmQuestions: input.dmQuestions,
-          dmAnswers: input.dmAnswers,
-          savedChronicleId: saved?.id,
-        })
-      } catch (err) {
-        toast.warning(`Reforge done, but the library save failed: ${(err as Error).message}`)
-      }
     } catch (err) {
-      const aborted = (err as Error)?.name === 'AbortError'
-      const message = (err as Error)?.message ?? String(err)
-      // Keep whatever finished, so the next attempt resumes instead of paying
-      // for it all again.
-      const kept = hasResumableWork(latest)
-      if (kept && latest) {
-        saveStoppedReforge(
-          {
-            version: 1,
-            savedAt: new Date().toISOString(),
-            sourceId: spec.sourceId,
-            campaign: input.campaign,
-            sessionNumber: input.sessionNumber,
-            config: runConfig,
-            provider: spec.provider,
-            modelLabel: spec.modelLabel,
-            priorOutputs,
-            progress: latest,
-            stopReason: aborted ? 'Cancelled.' : message,
-          },
-          input,
-        )
-        setStopped(loadStoppedReforge())
-      }
-      const keptNote = kept ? ' The finished work is kept — resume it from the Reforge panel.' : ''
-      if (aborted) toast.info(`Reforge cancelled.${keptNote}`)
-      else {
-        // Stays until dismissed: a Reforge runs long enough that nobody is
-        // watching when it fails, and the default few seconds meant the
-        // reason was gone before anyone saw it.
-        toast.error(`Reforge failed: ${message}${keptNote}`, { duration: Infinity })
-        // A reforge failure used to leave a toast and nothing else — the main
-        // pipeline writes a bundle on a hard error, this path never did, so a
-        // dismissed toast took the whole diagnosis with it. AbortError is
-        // excluded for the same reason it is there: a cancellation is not a
-        // fault to investigate.
-        void requestBundle({
-          trigger: 'hard_error',
-          symbolHint: 'runReforge',
-          errorMessage: `Reforge failed: ${(err as Error)?.message ?? String(err)}`,
-          errorStack: (err as Error)?.stack,
-        }).catch(() => {
-          /* diagnosis is best-effort; never mask the original failure */
-        })
-      }
+      if ((err as Error).name === 'AbortError') toast.info('Reforge cancelled.')
+      else toast.error(`Reforge not started: ${(err as Error).message}`, { duration: Infinity })
     } finally {
-      setRunning(false)
-      emitReforgeRunning(false)
-      setProgressLabel('')
+      setAsking(false)
+    }
+  }
+
+  const steer = (what: () => Promise<void>) => {
+    setAsking(true)
+    void what()
+      .catch((err: Error) => toast.error(err.message))
+      .finally(() => setAsking(false))
+  }
+
+  /** The dice of the evening, read again. A fault is said and the rest goes on;
+   *  only Cancel stops everything. */
+  const readDiceAgain = async (): Promise<boolean> => {
+    const { signal } = (abortRef.current = new AbortController())
+    setReading({ percent: 2, label: 'Starting…' })
+    try {
+      await dice?.run(signal, (label, share) => setReading({ percent: diceOnly ? Math.max(2, Math.round(share * 100)) : 2, label }))
+      return true
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError' || signal.aborted) throw new DOMException('Cancelled', 'AbortError')
+      toast.error(`The dice were not read again, and stay as they were: ${(err as Error).message}`, { duration: Infinity })
+      return false
+    } finally {
+      setReading(null)
       abortRef.current = null
     }
   }
 
-  // Feed the just-reforged result back in as the source and reopen the model
-  // picker, so the user can iterate ("if they don't like it, reforge again").
-  const reforgeAgain = () => {
-    if (!result) return
-    setOverrideInput({
-      chronicle: result.chronicle,
-      groundedTranscript: input?.groundedTranscript,
-      dmQuestions: input?.dmQuestions ?? [],
-      dmAnswers: input?.dmAnswers ?? {},
-      kb,
-      campaign: input?.campaign ?? 'Reforged chronicle',
-      sessionNumber: input?.sessionNumber ?? 0,
-    })
-    // The current result becomes the next comparison baseline — including the
-    // phases this pass deliberately kept, which runReforge returns as
-    // undefined. Without the carry-forward, iterating twice would forget a
-    // condense the user kept on the first pass.
-    setPriorOutputs({
-      extras: result.extras ?? priorOutputs.extras ?? null,
-      condensed: result.condensed ?? priorOutputs.condensed ?? null,
-    })
-    setResult(null)
-    setPickerOpen(true)
+  /** Nothing but the dice: the evening is updated where it is. */
+  const runDiceOnly = async () => {
+    if (await chronicleRunning()) {
+      toast.error('A chronicle is being written. Redo the dice when it is finished.')
+      return
+    }
+    try {
+      if (await readDiceAgain()) toast.success('The dice are read again. The chronicle was not changed.')
+    } catch {
+      toast.info('Cancelled. The dice stay as they were.')
+    }
   }
 
-  const reforgeAnother = () => {
-    setResult(null)
-    setOverrideInput(null)
-    setBaseline(null)
+  // Take the just-reforged entry as the source and reopen the model picker, so
+  // the user can iterate ("if they don't like it, reforge again").
+  const reforgeAgain = async () => {
+    const id = result?.run.savedChronicleId
+    if (!id) return
+    try {
+      setRecord(await getChronicle(id))
+      setSelectedId(id)
+      setMode('library')
+      setResult(null)
+      setPickerOpen(true)
+    } catch (err) {
+      toast.error(`Couldn't open chronicle: ${(err as Error).message}`)
+    }
   }
+
+  const reforgeAnother = () => setResult(null)
 
   // ── Results view ──────────────────────────────────────────────────────────
   if (result) {
-    // What the run produced, plus what it was told to keep. runReforge only
-    // returns the phases it was asked to redo, so these are the finished
-    // artefact rather than the delta — and they match what was just saved.
-    const shownExtras = result.extras ?? priorOutputs.extras ?? null
-    const shownCondensed = result.condensed ?? priorOutputs.condensed ?? null
-    const hasComparison =
-      !!baseline && (baseline.condensed != null || baseline.extras != null || baseline.chronicle !== result.chronicle)
+    const { run, reforge } = result
+    const { before, modelLabel, config: ran } = reforge
+    const hasComparison = before.condensed != null || before.extras != null || before.chronicle !== run.chronicle
     return (
       <div className="space-y-3" data-reforge-panel>
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3">
           <p className="text-sm text-emerald-800 dark:text-emerald-200">
             <Check className="mr-1 inline h-4 w-4" />
             Reforged{modelLabel ? ` on ${modelLabel}` : ''}{' '}
-            {result.chronicleRegenerated ? '(chronicle regenerated)' : '(chronicle kept)'} and saved as a new entry in
-            Saved Chronicles. Your original is untouched.
+            {ran.regenerateChronicle ? '(chronicle regenerated)' : '(chronicle kept)'} and saved as a new entry in{' '}
+            {placeName('saved')}. Your original is untouched.
           </p>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={reforgeAgain} title="Reforge this result again on a model of your choice">
+            <Button variant="outline" size="sm" onClick={() => void reforgeAgain()} title="Reforge this result again on a model of your choice">
               <Wand2 className="mr-1 h-3.5 w-3.5" /> Reforge again
             </Button>
             <Button variant="outline" size="sm" onClick={reforgeAnother}>
@@ -658,20 +519,22 @@ export function ReforgePanel() {
             </Button>
           </div>
         </div>
-        {hasComparison && baseline && (
+        {hasComparison && (
           <ReforgeComparison
-            original={{ chronicle: baseline.chronicle, extras: baseline.extras, condensed: baseline.condensed }}
-            reforged={{ chronicle: result.chronicle, extras: shownExtras, condensed: shownCondensed }}
+            original={before}
+            reforged={{ chronicle: run.chronicle, extras: run.extras, condensed: run.condensed }}
           />
         )}
         <ChronicleView
-          campaign={input?.campaign ?? 'Reforged'}
-          sessionNumber={input?.sessionNumber ?? 0}
-          chronicle={result.chronicle}
-          extras={shownExtras}
-          condensed={shownCondensed}
+          campaign={run.campaign || 'Reforged'}
+          sessionNumber={run.sessionNumber}
+          chronicle={run.chronicle}
+          extras={run.extras}
+          condensed={run.condensed}
           onReset={reforgeAnother}
-          autoSaveVariant={resultVariant}
+          savedFile={run.savedFile}
+          savedFileMark={run.savedFileMark}
+          autoSaveVariant={run.savedFileVariant}
         />
       </div>
     )
@@ -684,7 +547,7 @@ export function ReforgePanel() {
           target. A run lives for minutes inside that body, so collapsing must
           never be the same as losing it: while one is in flight the header
           carries the state, the step and the bar itself. */}
-      <CardHeader className="cursor-pointer" onClick={() => setOpen((o) => !o)}>
+      <CardHeader hidden={DESK} className="cursor-pointer" onClick={() => setOpen((o) => !o)}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -727,23 +590,29 @@ export function ReforgePanel() {
         >
           <p className="flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-200">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            A Reforge of {stopped.record.campaign || 'Untitled'} — Session {stopped.record.sessionNumber} stopped
-            before it finished.
+            A Reforge of {stopped.campaign || 'Untitled'} — Session {stopped.sessionNumber}{' '}
+            {stopped.written ? 'is finished, but not saved yet.' : 'stopped before it finished.'}
           </p>
-          <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{stopped.record.stopReason}</p>
-          <p>
-            {describeKeptWork(stopped.record.config, stopped.record.progress)} It carries on with the same models
-            {stopped.record.modelLabel ? ` (${stopped.record.modelLabel})` : ''} and is saved as a new entry, as usual.
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Starting a different Reforge discards this.
-            {stopped.record.sourceId ? '' : ' A pasted source is kept only until the page reloads.'}
-          </p>
+          <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{stopped.reason}</p>
+          {stopped.written ? (
+            <p>
+              Tomes keeps it here, and this is the only copy. Save it once Tomes can write to your folder again.
+              Nothing is written or paid for twice.
+            </p>
+          ) : (
+            <>
+              <p>
+                {describeKeptWork(stopped.config, stopped.work)} It carries on with the same models
+                {stopped.modelLabel ? ` (${stopped.modelLabel})` : ''} and is saved as a new entry, as usual.
+              </p>
+              <p className="text-xs text-muted-foreground">Starting a different Reforge discards this.</p>
+            </>
+          )}
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => void resumeStopped()}>
-              <RotateCcw className="mr-1 h-3.5 w-3.5" /> Resume Reforge
+            <Button size="sm" onClick={() => steer(resume)}>
+              <RotateCcw className="mr-1 h-3.5 w-3.5" /> {stopped.written ? 'Save it now' : 'Resume Reforge'}
             </Button>
-            <Button size="sm" variant="outline" onClick={discardStopped}>
+            <Button size="sm" variant="outline" onClick={() => steer(discard)}>
               Discard
             </Button>
           </div>
@@ -751,10 +620,9 @@ export function ReforgePanel() {
       )}
 
       {open && (
-        <CardContent className="space-y-6">
-          <CardDescription>
-            Take a chronicle Claude Code wrote and redo the later phases on a model you pick (Gemini, Claude, or
-            OpenAI) — stronger quotes / jests / gore and a better condense, optionally rewriting the chronicle itself
+        <CardContent className="space-y-6 desk:pt-6">
+          <CardDescription className="desk:hidden">
+            Take a finished chronicle and redo the later phases on a model you pick — stronger quotes / jests / gore and a better condense, optionally rewriting the chronicle itself
             in a persona voice. The result is saved as a new library entry; your original is kept. Don't like it?
             Reforge it again.
           </CardDescription>
@@ -781,7 +649,7 @@ export function ReforgePanel() {
                   <option value="">— pick a saved chronicle —</option>
                   {items.map((it) => (
                     <option key={it.id} value={it.id}>
-                      {(it.campaign || 'Untitled')} — Session {it.sessionNumber} ({new Date(it.createdAt).toLocaleDateString()}
+                      {(it.campaign || 'Untitled')} — Session {it.sessionNumber} ({sessionDay(it)}
                       {it.provider ? `, ${it.provider}` : ''})
                     </option>
                   ))}
@@ -798,7 +666,8 @@ export function ReforgePanel() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Input
                     className="w-48"
-                    placeholder="Campaign name"
+                    placeholder={openCampaign?.name ?? 'Campaign name'}
+                    aria-label="Campaign name"
                     value={campaign}
                     onChange={(e) => setCampaign(e.target.value)}
                   />
@@ -866,7 +735,7 @@ export function ReforgePanel() {
                     { value: 'keep', label: 'Keep existing' },
                     {
                       value: 'regen',
-                      label: 'Rewrite on Gemini',
+                      label: 'Rewrite it',
                       disabled: !hasTranscript,
                       title: hasTranscript ? '' : 'Needs a grounded transcript',
                     },
@@ -927,6 +796,7 @@ export function ReforgePanel() {
                           ? 'Most thorough — reads the full grounded transcript (verbatim dialogue). Higher token cost.'
                           : 'Cheaper — reads only the chronicle prose. May miss verbatim lines the narrative paraphrased.'}
                       </p>
+                      <HumourTasteLine />
                       <FunnyMomentsField value={funnyMoments} onChange={setFunnyMoments} />
                     </div>
                   )}
@@ -935,10 +805,10 @@ export function ReforgePanel() {
                 <div className="rounded-md border border-border p-3">
                   <label className="flex items-center gap-2 text-sm font-medium">
                     <input type="checkbox" checked={doCondense} onChange={(e) => setDoCondense(e.target.checked)} />
-                    <FileText className="h-3.5 w-3.5" /> Condensed recap
+                    <FileText className="h-3.5 w-3.5" /> Condensed chronicle
                   </label>
                   <p className="mt-2 pl-6 text-xs text-muted-foreground">
-                    A tightened retelling + catch-up bullets, from the {config.regenerateChronicle ? 'rewritten' : 'existing'} chronicle.
+                    The key parts of the story, retold to the length you pick, from the {config.regenerateChronicle ? 'rewritten' : 'existing'} chronicle.
                   </p>
                   {doCondense && (
                     <div className="mt-1 pl-6">
@@ -954,6 +824,18 @@ export function ReforgePanel() {
                     </div>
                   )}
                 </div>
+
+                <div className="rounded-md border border-border p-3">
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input type="checkbox" checked={doQuickRecap} onChange={(e) => setDoQuickRecap(e.target.checked)} />
+                    <ListChecks className="h-3.5 w-3.5" /> Quick recap
+                  </label>
+                  <p className="mt-2 pl-6 text-xs text-muted-foreground">
+                    One short paragraph and about five bullets, from the{' '}
+                    {config.regenerateChronicle ? 'rewritten' : 'existing'} chronicle. Always plain, whatever the voice.
+                  </p>
+                </div>
+                {dice && <RedoDiceBox dice={dice} disabled={running} />}
               </div>
 
               {/* Voice */}
@@ -973,7 +855,7 @@ export function ReforgePanel() {
                   </select>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  You'll choose the provider &amp; model (Gemini / Claude / OpenAI) in the next step.
+                  You'll choose the provider &amp; model in the next step.
                 </p>
               </div>
 
@@ -1007,14 +889,19 @@ export function ReforgePanel() {
                   <Progress value={progressPct} />
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-muted-foreground">{progressLabel}</span>
-                    <Button variant="outline" size="sm" onClick={() => abortRef.current?.abort()}>
+                    <Button variant="outline" size="sm" onClick={() => (reading ? abortRef.current?.abort() : steer(cancel))} disabled={asking && !reading}>
                       <X className="mr-1 h-4 w-4" /> Cancel
                     </Button>
                   </div>
+                  {going && (
+                    <p className="text-xs text-muted-foreground">
+                      You can close this page. It carries on for as long as Tusk's Tomes is open.
+                    </p>
+                  )}
                 </div>
               ) : (
-                <Button onClick={() => setPickerOpen(true)} disabled={!!validationReason}>
-                  <Wand2 className="mr-1 h-4 w-4" /> Choose model &amp; reforge
+                <Button onClick={() => (diceOnly ? void runDiceOnly() : setPickerOpen(true))} disabled={!!validationReason}>
+                  <Wand2 className="mr-1 h-4 w-4" /> {diceOnly ? 'Read the dice again' : 'Choose model & reforge'}
                 </Button>
               )}
             </section>
@@ -1030,7 +917,7 @@ export function ReforgePanel() {
         phases={[
           ...(config.regenerateChronicle ? (['phase3'] as const) : []),
           ...(config.doExtras ? (['phase4'] as const) : []),
-          ...(config.doCondense ? (['phase6'] as const) : []),
+          ...(config.doCondense || config.doQuickRecap ? (['phase6'] as const) : []),
         ]}
         onCancel={() => setPickerOpen(false)}
         onConfirm={(selection) => {

@@ -18,6 +18,7 @@ import { deletePersona, getPersonas, peekPersonas, subscribePersonas } from '@/f
 import type { Persona, PersonasDocument } from '@/features/personas/lib/personas/types'
 import { emptyTemplatePrompts } from '@/features/personas/lib/personas/templates'
 import { generatePersonaDraft } from '@/features/personas/lib/personas/generate'
+import { useAskBeforeLeaving } from '@/platform/lib/leaveGuard'
 
 type EditorState =
   | { mode: 'closed' }
@@ -30,6 +31,8 @@ type EditorState =
 export function PersonasManager() {
   const [doc, setDoc] = useState<PersonasDocument>(() => peekPersonas())
   const [editor, setEditor] = useState<EditorState>({ mode: 'closed' })
+  // The draft was paid for, and is nowhere else until it is saved.
+  useAskBeforeLeaving(editor.mode === 'new-from-ai')
   const [aiOpen, setAiOpen] = useState(false)
   const [presetMenuOpen, setPresetMenuOpen] = useState(false)
 
@@ -63,9 +66,8 @@ export function PersonasManager() {
           Chronicle Personas
         </CardTitle>
         <CardDescription>
-          Switch the Chronicle narrator out of the locked Bard default. The Bard prompt
-          is always available and cannot be edited; personas defined here override phases 3, 3.5, and 5
-          when selected from the Chronicle tab dropdown.
+          The Bard tells your story, unless you pick another Narrator when you add a session. Here you
+          change the other voices or make your own. The Bard always stays as it is.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -204,6 +206,7 @@ function AIGenerateDialog({
 }) {
   const [description, setDescription] = useState('')
   const [busy, setBusy] = useState(false)
+  useAskBeforeLeaving(busy)
 
   useEffect(() => { if (open) setDescription('') }, [open])
 

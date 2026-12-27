@@ -99,7 +99,7 @@ describe('CondenseSlider — estimate vs actual caption', () => {
   it('labels the preview a rough estimate by default', () => {
     // OutputPicker renders before Phase 3 exists, so its number is predicted.
     render(<CondenseSlider value={20} onChange={vi.fn()} estimatedChronicleWords={11_000} />)
-    expect(screen.getByText(/rough estimate/i)).toBeTruthy()
+    expect(screen.getByText(/an estimate/i)).toBeTruthy()
     expect(screen.queryByText(/from this chronicle/i)).toBeNull()
   })
 
@@ -110,7 +110,15 @@ describe('CondenseSlider — estimate vs actual caption', () => {
       <CondenseSlider value={20} onChange={vi.fn()} estimatedChronicleWords={11_000} basis="actual" />,
     )
     expect(screen.getByText(/from this chronicle/i)).toBeTruthy()
-    expect(screen.queryByText(/rough estimate/i)).toBeNull()
+    expect(screen.queryByText(/an estimate/i)).toBeNull()
+  })
+
+  it('rounds an estimate, and says no number while there is no transcript', () => {
+    const { rerender } = render(<CondenseSlider value={10} onChange={vi.fn()} estimatedChronicleWords={30_043} />)
+    expect(screen.getByText('10% ≈ 3,000 words')).toBeTruthy()
+    rerender(<CondenseSlider value={10} onChange={vi.fn()} estimatedChronicleWords={0} />)
+    expect(screen.getByText('10% of the chronicle')).toBeTruthy()
+    expect(screen.queryByText(/words/)).toBeNull()
   })
 
   it('computes the same word count either way', () => {

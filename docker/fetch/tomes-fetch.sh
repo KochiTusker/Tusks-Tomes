@@ -101,8 +101,25 @@ install() {
   install_version "$WANT" && rm -f "$CHOSEN"
 }
 
-# Install exactly version $1 from the publisher.
+# Install exactly version $1 from the publisher. Both tools' downloads go to one
+# place, so they take turns: two people pressing Sign in must not make npm
+# write over itself.
 install_version() {
+  if ! command -v flock >/dev/null 2>&1; then
+    install_now "$1"
+    return
+  fi
+  mkdir -p "$PREFIX"
+  (
+    if ! flock -n 9; then
+      echo " Downloading $NAME once another download has finished..."
+      flock 9
+    fi
+    install_now "$1"
+  ) 9>"$PREFIX/.lock"
+}
+
+install_now() {
   want=$1
   have=$(installed_version)
   if [ "$have" = "$want" ]; then

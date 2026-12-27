@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { copyFolderName, isCopyablePath } from './browserFolder.js'
+import { copyFolderName, isBinaryCopyPath, isCopyablePath } from './browserFolder.js'
 
 describe('isCopyablePath', () => {
   it('takes Markdown notes at any depth', () => {
@@ -8,10 +8,24 @@ describe('isCopyablePath', () => {
     expect(isCopyablePath('A/B/C.MD')).toBe(true)
   })
 
-  it('refuses anything that is not a note', () => {
+  it('takes the other documents the reader takes, so a plain folder works', () => {
+    expect(isCopyablePath('Notes.txt')).toBe(true)
+    expect(isCopyablePath('Sessions/Session 01.DOCX')).toBe(true)
+    expect(isCopyablePath('Handouts/Map key.pdf')).toBe(true)
+  })
+
+  it('refuses anything the reader does not take', () => {
     expect(isCopyablePath('')).toBe(false)
     expect(isCopyablePath('map.png')).toBe(false)
-    expect(isCopyablePath('notes.txt')).toBe(false)
+    expect(isCopyablePath('sheet.xlsx')).toBe(false)
+    expect(isCopyablePath('notes.txt.exe')).toBe(false)
+  })
+
+  it('sends a pdf and a docx as bytes, the rest as text', () => {
+    expect(isBinaryCopyPath('a.pdf')).toBe(true)
+    expect(isBinaryCopyPath('a/b.DOCX')).toBe(true)
+    expect(isBinaryCopyPath('a.md')).toBe(false)
+    expect(isBinaryCopyPath('a.txt')).toBe(false)
   })
 
   it('refuses hidden files and folders', () => {
@@ -21,7 +35,7 @@ describe('isCopyablePath', () => {
   })
 
   it('refuses every way out of the copy', () => {
-    for (const p of ['../x.md', 'a/../../x.md', '/abs.md', 'a//b.md', 'a\\b.md', 'C:x.md', 'a/./b.md', 'a\0.md']) {
+    for (const p of ['../x.md', 'a/../../x.md', '/abs.md', 'a//b.md', 'a\\b.md', 'C:x.md', 'a/./b.md', 'a\0.md', '../x.docx', 'a/../b.pdf']) {
       expect(isCopyablePath(p), p).toBe(false)
     }
   })

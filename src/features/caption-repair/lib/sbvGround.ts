@@ -1,10 +1,6 @@
 import {
   MAX_OUTPUT_TOKENS,
   estimateTokensFromChars,
-  getProviderSettings,
-  isLocalProvider,
-  ensureProvidersInitialized,
-  getActiveProvider,
 } from '@/features/providers'
 import {
   chunkSizeFor as chunkSizeForProvider,
@@ -15,7 +11,9 @@ import {
   cleanupTranscript,
   type CleanupReport,
 } from '@/features/pipeline'
-import type { CloudProvider } from '@/features/providers'
+import { meetSpeakers } from '@shared/engine/providers/speakerNames'
+import { isCutShort, refusalBehind } from '@shared/engine/providers/providers/shared'
+import { chosenAi } from '@shared/engine/pipeline/chosenAi'
 import {
   combineRules,
   formatContextualHints,
@@ -23,7 +21,8 @@ import {
   type PreGroundReport,
   getGlossary,
 } from '@/features/corrections'
-import type { KBDocument, SbvCue } from '@/features/pipeline'
+import type { KBDocument } from '@shared/engine/lore/kbDocument'
+import type { SbvCue } from '@/features/pipeline'
 
 export type SbvGroundEvent =
   | { type: 'start'; totalChunks: number; totalCues: number }
@@ -38,7 +37,8 @@ export type SbvGroundEvent =
   | { type: 'countdown'; msRemaining: number }
   | { type: 'pre_ground'; report: PreGroundReport }
   | { type: 'cleanup'; report: CleanupReport }
-  | { type: 'complete'; cues: SbvCue[]; totalChanged: number }
+  /** `skipped`: cues the AI gave nothing for, which keep their own words. */
+  | { type: 'complete'; cues: SbvCue[]; totalChanged: number; skipped?: number }
 
 export type SbvGroundCallbacks = {
   onEvent: (e: SbvGroundEvent) => void
@@ -73,9 +73,9 @@ export function packCueChunks(cues: SbvCue[], target: number = SBV_DEFAULT_CHUNK
   return ranges
 }
 
-function buildMarkedLines(cues: SbvCue[], range: CueRange): string {
+function buildMarkedLines(cues: SbvCue[], lines: number[]): string {
   const out: string[] = []
-  for (let i = range.start; i < range.end; i++) {
+  for (const i of lines) {
     // Flatten any internal newlines so each cue is exactly one line in the prompt.
     const flat = cues[i].text.replace(/\s*\n\s*/g, ' ').trim()
     // Use 1-based numbering matching cue position in the original file.
@@ -138,9 +138,10 @@ function applyChunkCorrections(
 }
 
 /**
- * Run grounding over an SBV cue list. Each chunk is sent to Gemini with [N]
+ * Run grounding over an SBV cue list. Each chunk is sent to the chronicle's AI with [N]
  * markers; the response is parsed and corrections are applied per cue.
- * Cues with missing or empty corrections fall back to their original text.
+ * Cues with missing or empty corrections are asked for again, and keep their
+ * original text if that brings nothing.
  */
 export async function groundSbvCues(args: {
   cues: SbvCue[]
@@ -152,6 +153,7 @@ export async function groundSbvCues(args: {
 }): Promise<{ cues: SbvCue[]; totalChanged: number }> {
   const { cues, kb, callbacks } = args
   const startChunkIndex = args.startChunkIndex ?? 0
+  await meetSpeakers(cues.map((c) => c.text).join('\n'))
 
   // Load the user glossary once per run; merge with the built-in dictionary.
   const glossary = await getGlossary()
@@ -215,18 +217,8 @@ export async function groundSbvCues(args: {
 
   // Pack chunks AFTER pre-grounding so chunk sizing reflects the actual prompt.
   // Local providers get smaller packs so each call's prompt fits the GPU's VRAM.
-  // SBV repair runs through the active provider; cloud-provider name lets the
-  // chunker pick the right per-provider size.
-  const activeProviderName = getActiveProvider().name
-  const cloudProviderName: CloudProvider | undefined =
-    activeProviderName === 'gemini' || activeProviderName === 'openrouter'
-      ? activeProviderName
-      : undefined
-  const targetChars = chunkSizeForProvider({
-    phase: 'p1',
-    isLocal: isLocalProvider(),
-    cloudProvider: cloudProviderName,
-  })
+  const { provider, model, isLocal: usingLocal, cloudProvider } = await chosenAi()
+  const targetChars = chunkSizeForProvider({ phase: 'p1', isLocal: usingLocal, cloudProvider })
   const ranges = packCueChunks(cleanedCues, targetChars)
 
   let workingCues = args.priorCues ? args.priorCues.slice() : cleanedCues.slice()
@@ -243,44 +235,25 @@ export async function groundSbvCues(args: {
     return { cues: workingCues, totalChanged }
   }
 
-  await ensureProvidersInitialized()
   const kbConcat = buildKbConcat(kb)
-  const provider = getActiveProvider()
-  const settings = getProviderSettings()
-  const model = settings.proModel
-  const usingLocal = isLocalProvider()
 
-  for (let i = startChunkIndex; i < ranges.length; i++) {
-    if (callbacks.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
-    const range = ranges[i]
-    const marked = buildMarkedLines(cleanedCues, range)
-    let systemPrompt = ''
-    let cacheablePrefix: string | undefined
-    let userPrompt: string
-    if (usingLocal) {
-      userPrompt = sbvRepair({
-        kbConcat,
-        markedLines: marked,
-        index: i,
-        total: ranges.length,
-        contextualHintsBlock,
-      })
-    } else {
-      const parts = sbvRepairParts({
-        kbConcat,
-        markedLines: marked,
-        index: i,
-        total: ranges.length,
-        contextualHintsBlock,
-      })
-      cacheablePrefix = parts.cacheablePrefix
-      userPrompt = parts.userPrompt
+  /** What the AI makes of these cues. One that stops part-way, or declines,
+   *  gives those it got to. */
+  const ask = async (lines: number[], i: number): Promise<{ corrections: Map<number, string>; declined?: boolean }> => {
+    const promptArgs = {
+      kbConcat,
+      markedLines: buildMarkedLines(cleanedCues, lines),
+      index: i,
+      total: ranges.length,
+      contextualHintsBlock,
     }
+    const { cacheablePrefix, userPrompt }: { cacheablePrefix?: string; userPrompt: string } = usingLocal
+      ? { userPrompt: sbvRepair(promptArgs) }
+      : sbvRepairParts(promptArgs)
 
     // Pace before each cloud call — provider's RateLimitState owns the math.
     if (!usingLocal) {
-      const promptChars =
-        (systemPrompt?.length ?? 0) + (cacheablePrefix?.length ?? 0) + userPrompt.length
+      const promptChars = (cacheablePrefix?.length ?? 0) + userPrompt.length
       const delayMs = provider.getNextDelayMs?.(estimateTokensFromChars(promptChars)) ?? 0
       if (delayMs > 0) {
         await sleepWithCountdown(delayMs, callbacks.signal, (ms) =>
@@ -289,21 +262,46 @@ export async function groundSbvCues(args: {
       }
     }
 
-    const { text } = await provider.generate(
-      {
-        systemPrompt,
-        cacheablePrefix,
-        userPrompt,
-        model,
-        maxOutputTokens: MAX_OUTPUT_TOKENS,
-        safetyMode: 'permissive',
-      },
-      {
-        signal: callbacks.signal,
-        contextLabel: `SBV Repair — chunk ${i + 1}/${ranges.length}`,
-      }
-    )
-    const corrections = parseMarkedOutput(text)
+    try {
+      const { text, cutShort } = await provider.generate(
+        {
+          systemPrompt: '',
+          cacheablePrefix,
+          userPrompt,
+          model,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          safetyMode: 'permissive',
+        },
+        {
+          signal: callbacks.signal,
+          contextLabel: `SBV Repair — chunk ${i + 1}/${ranges.length}`,
+        }
+      )
+      const corrections = parseMarkedOutput(text)
+      // An answer that stops early may have stopped in the middle of a cue.
+      const last = Math.max(...corrections.keys())
+      if (cutShort || lines.some((n) => n + 1 > last)) corrections.delete(last)
+      return { corrections }
+    } catch (err) {
+      if (callbacks.signal?.aborted || !(refusalBehind(err) || isCutShort(err))) throw err
+      return { corrections: new Map(), declined: refusalBehind(err) !== null }
+    }
+  }
+
+  let skipped = 0
+  for (let i = startChunkIndex; i < ranges.length; i++) {
+    if (callbacks.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const range = ranges[i]
+    const asked = Array.from({ length: range.end - range.start }, (_, n) => range.start + n)
+    const { corrections, declined } = await ask(asked, i)
+    const leftOut = () => asked.filter((n) => cleanedCues[n].text.trim() && !corrections.get(n + 1)?.trim())
+    // What it left out is asked for once more, in two smaller pieces.
+    const again = declined ? [] : leftOut()
+    for (const piece of [again.slice(0, Math.ceil(again.length / 2)), again.slice(Math.ceil(again.length / 2))]) {
+      if (!piece.length) continue
+      for (const [line, text] of (await ask(piece, i)).corrections) corrections.set(line, text)
+    }
+    skipped += leftOut().length
     const { updatedCues, changed } = applyChunkCorrections(workingCues, range, corrections)
     workingCues = updatedCues
     totalChanged += changed
@@ -317,6 +315,6 @@ export async function groundSbvCues(args: {
     })
   }
 
-  callbacks.onEvent({ type: 'complete', cues: workingCues, totalChanged })
+  callbacks.onEvent({ type: 'complete', cues: workingCues, totalChanged, ...(skipped > 0 && { skipped }) })
   return { cues: workingCues, totalChanged }
 }

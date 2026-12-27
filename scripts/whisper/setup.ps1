@@ -77,10 +77,23 @@ Write-Host "  Step 2 of 4: checking whether you have a graphics card we can use.
 if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
     $cudaLine = nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>$null
     if ($LASTEXITCODE -eq 0 -and $cudaLine) {
-        Write-Host "    Found an NVIDIA graphics card. Transcription will use it."
-        Write-Host "    Expect about 10 minutes per hour of session with five or"
-        Write-Host "    six speaker tracks - roughly half an hour for a 3-hour"
-        Write-Host "    session on a mid-range card."
+        # The CUDA 12 build needs driver 525 or newer. It is installed for an
+        # older driver too, so that updating the driver is all it takes.
+        $driver = "$(@($cudaLine)[0])".Trim()
+        if ($driver -match '^(\d+)\.' -and [int]$Matches[1] -lt 525) {
+            Write-Host "    Found an NVIDIA graphics card, but its driver ($driver) is too old"
+            Write-Host "    for transcription to use it. Update the driver to version 525"
+            Write-Host "    or newer (NVIDIA app, or nvidia.com) and restart your computer;"
+            Write-Host "    there is no need to install again."
+            Write-Host "    Until then transcription uses your processor: expect a 3-hour"
+            Write-Host "    recording to take a few hours. A paid cloud option is in"
+            Write-Host "    Settings -> Transcription; it is off unless you choose it."
+        } else {
+            Write-Host "    Found an NVIDIA graphics card. Transcription will use it."
+            Write-Host "    Expect about 10 minutes per hour of session with five or"
+            Write-Host "    six speaker tracks - roughly half an hour for a 3-hour"
+            Write-Host "    session on a mid-range card."
+        }
         $cudaTag = 'cu124'
     }
 }

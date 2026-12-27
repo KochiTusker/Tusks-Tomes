@@ -1,38 +1,23 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
+import { FromFoundry } from '@/features/session-rolls'
+import { FROM_FOUNDRY_PAGE } from '@shared/contracts/foundryLink'
 import { AppErrorBoundary } from './platform/components/AppErrorBoundary'
 import { AddonProvider } from './platform/contexts/AddonContext'
 import './index.css'
+import { takeUpContentChoices } from '@/features/guardrails'
+import { keptAfterRestart } from '@/features/pipeline'
 import { LS_REFINEMENT, LS_SBV_REPAIR, ensureProvidersInitialized } from '@/features/providers'
 
 const BOOT_ID_KEY = 'server_boot_id'
 
-// Workflow state that should NOT survive a server restart. The KB, campaign
-// name, and session number are intentionally preserved — they're workspace
-// inputs, not in-progress pipeline state.
-const TRANSIENT_KEYS = [LS_REFINEMENT, LS_SBV_REPAIR]
-
-// A FINISHED chronicle run is not stale in-progress state — it's a result the
-// user hasn't actioned yet. Preserve it across a boot so the Chronicle tab
-// still shows it after a reload / dev-server restart. (It's also auto-saved
-// server-side to the Saved Chronicles library, but keeping the working view
-// honours "persist in the UI until actioned".) In-progress runs still get
-// cleared — those resume from on-disk checkpoints, not localStorage.
-function isFinishedRun(raw: string | null): boolean {
-  if (!raw) return false
-  try {
-    const status = (JSON.parse(raw) as { status?: string }).status
-    return status === 'done' || status === 'phase6_condense'
-  } catch {
-    return false
-  }
-}
-
 function clearTransientState(): void {
-  for (const key of TRANSIENT_KEYS) {
-    if (key === LS_REFINEMENT && isFinishedRun(localStorage.getItem(key))) continue
-    localStorage.removeItem(key)
+  for (const key of [LS_REFINEMENT, LS_SBV_REPAIR]) {
+    const raw = localStorage.getItem(key)
+    const kept = keptAfterRestart(raw)
+    if (kept === null) localStorage.removeItem(key)
+    else if (kept !== raw) localStorage.setItem(key, kept)
   }
 }
 
@@ -54,7 +39,11 @@ async function ensureFreshSessionOnNewBoot(): Promise<void> {
   }
 }
 
-ensureFreshSessionOnNewBoot().finally(() => {
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void takeUpContentChoices()
+})
+
+Promise.all([ensureFreshSessionOnNewBoot(), takeUpContentChoices()]).finally(() => {
   // Kick off provider initialization eagerly so the in-browser SDKs and
   // hasApiKey() sees the keystore-decrypted keys
   // immediately on first render. We don't await — UI components will
@@ -65,7 +54,7 @@ ensureFreshSessionOnNewBoot().finally(() => {
     <React.StrictMode>
       <AppErrorBoundary>
         <AddonProvider>
-          <App />
+          {location.pathname === FROM_FOUNDRY_PAGE ? <FromFoundry /> : <App />}
         </AddonProvider>
       </AppErrorBoundary>
     </React.StrictMode>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractPlaceholders, renderPersonaPrompt } from './render'
+import { extractPlaceholders, renderPersonaPrompt } from '@shared/engine/personas/personas/render'
 import { buildSeedPersonas } from './presets'
 import { validatePersona } from './validate'
 import { PROMPT_SLOTS, REQUIRED_PLACEHOLDER } from './types'

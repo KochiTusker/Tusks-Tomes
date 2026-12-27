@@ -23,7 +23,7 @@ import type { AddressInfo } from 'node:net'
 // Import the REAL host-allowlist middleware — not a re-implementation.
 // This means a future change in server/platform/hostAllowlist.ts that loosens
 // the predicate trips this test before reaching the next /ship.
-import { hostAllowlist, isAllowedHost } from '../../../platform/hostAllowlist.js'
+import { hostAllowlist, isAllowedHost, isAllowedNetworkHost } from '../../../platform/hostAllowlist.js'
 
 function buildAppWithHostGuard(opts: { host: string; port: number }): Express {
   const app = express()
@@ -176,11 +176,6 @@ describe('Host-header allowlist (LAN-bind opt-in)', () => {
   let port: number
 
   beforeEach(async () => {
-    // When TUSKS_HOST is anything but 127.0.0.1, the guard becomes a
-    // no-op (legitimate LAN traffic carries the LAN IP in Host, not
-    // 127.0.0.1, and rebinding to a real reachable LAN IP isn't a
-    // meaningful exfil attack — the attacker would have to control DNS
-    // for that LAN and also be on it).
     const app = buildAppWithHostGuard({ host: '0.0.0.0', port: 5173 })
     ;({ port, close } = await serve(app))
   })
@@ -188,13 +183,58 @@ describe('Host-header allowlist (LAN-bind opt-in)', () => {
     await close()
   })
 
-  it('is disabled when TUSKS_HOST is not 127.0.0.1', async () => {
+  it.each(['192.168.1.10:5173', 'localhost:5173', '127.0.0.1:5173', '[fd00::10]:5173'])(
+    'answers when opened as %s',
+    async (hostHeader) => {
+      const res = await requestWithHost({ serverPort: port, hostHeader, path: '/api/provider-keys' })
+      expect(res.status).toBe(200)
+    },
+  )
+
+  it('answers 421 to any other name, and says which address to use', async () => {
     const res = await requestWithHost({
       serverPort: port,
       hostHeader: 'attacker.example:5173',
       path: '/api/provider-keys',
     })
-    expect(res.status).toBe(200)
+    expect(res.status).toBe(421)
+    expect(res.body).toContain('http://192.168.1.10:5173')
+  })
+})
+
+describe('isAllowedNetworkHost', () => {
+  it.each([
+    '192.168.1.10',
+    '192.168.1.10:8080',
+    '10.0.0.5:5173',
+    'LOCALHOST:5173',
+    '[::1]:5173',
+    '[fd00::10]',
+  ])('accepts %s', (host) => {
+    expect(isAllowedNetworkHost(host, '0.0.0.0')).toBe(true)
+  })
+
+  it.each([
+    '',
+    'attacker.example',
+    '192.168.1.10.attacker.example:5173',
+    'localhost.attacker.example:5173',
+    'localhost.:5173',
+    '192.168.1.10:5173.attacker.example',
+    'user@192.168.1.10:5173',
+    '192.168.1.10:5173, attacker.example',
+    '3232235786:5173',
+    '[attacker.example]:5173',
+    '[192.168.1.10]:5173',
+    'fd00::10',
+    ':5173',
+  ])('refuses %j', (host) => {
+    expect(isAllowedNetworkHost(host, '0.0.0.0')).toBe(false)
+  })
+
+  it('accepts the name the server was told to bind to', () => {
+    expect(isAllowedNetworkHost('Study-PC:5173', 'study-pc')).toBe(true)
+    expect(isAllowedNetworkHost('other-pc:5173', 'study-pc')).toBe(false)
   })
 })
 

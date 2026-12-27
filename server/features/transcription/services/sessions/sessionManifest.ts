@@ -81,8 +81,13 @@ export type ProcessingProgress = {
   engine: EngineSnapshot | null
   /** Audio seconds transcribed per second of engine time: "× realtime". */
   throughput: number | null
+  /** The audio `throughput` was timed on: a resumed run times only the
+   *  tracks it redid. Absent from older records. */
+  timedAudioMs?: number
   /** How many utterances ran on each device. */
   devices: Record<string, number>
+  /** What a paid engine charged, in US dollars. Absent when nothing was. */
+  costUsd?: number
   failure: string | null
 }
 
@@ -92,7 +97,11 @@ export type SessionManifest = {
   guildId: string
   voiceChannelId: string
   voiceChannelName: string
+  /** When this record was made; `recorded` is when the session was. */
   startedAt: string
+  /** When the recording says it was made (ISO), breaks between its parts
+   *  included. Absent when it does not say; `to` when only its start is known. */
+  recorded?: { from: string; to?: string }
   endedAt: string | null
   participants: ParticipantEntry[]
   // Everything beyond `transcribedAt` and `sbvPath` is optional: manifests
@@ -164,14 +173,15 @@ export function manifestPath(sessionId: string): string {
   return path.join(sessionDir(sessionId), 'manifest.json')
 }
 
-export async function initManifest(args: {
+/** A session with no audio in it yet, not saved. */
+export function newManifest(args: {
   sessionId: string
   guildId: string
   voiceChannelId: string
   voiceChannelName: string
   startedAt: string
-}): Promise<SessionManifest> {
-  const manifest: SessionManifest = {
+}): SessionManifest {
+  return {
     version: 1,
     sessionId: args.sessionId,
     guildId: args.guildId,
@@ -182,14 +192,27 @@ export async function initManifest(args: {
     participants: [],
     processing: { transcribedAt: null, sbvPath: null },
   }
+}
+
+export async function initManifest(args: Parameters<typeof newManifest>[0]): Promise<SessionManifest> {
+  const manifest = newManifest(args)
   await ensureDir(sessionDir(args.sessionId))
   await writeJson(manifestPath(args.sessionId), manifest)
   return manifest
 }
 
 export async function readManifest(sessionId: string): Promise<SessionManifest | null> {
-  const doc = await readJson<SessionManifest | null>(manifestPath(sessionId), null)
-  return doc
+  const doc = await readJson<Partial<SessionManifest> | null>(manifestPath(sessionId), null)
+  if (doc === null || typeof doc !== 'object' || Array.isArray(doc)) return null
+  // A record with parts missing is still a session with audio in it. Every
+  // reader counts on these parts, and the page would not open without them.
+  const blank = newManifest({ sessionId, guildId: '', voiceChannelId: '', voiceChannelName: '', startedAt: '' })
+  return {
+    ...blank,
+    ...doc,
+    participants: Array.isArray(doc.participants) ? doc.participants : blank.participants,
+    processing: { ...blank.processing, ...doc.processing },
+  }
 }
 
 export async function listSessions(): Promise<SessionManifest[]> {

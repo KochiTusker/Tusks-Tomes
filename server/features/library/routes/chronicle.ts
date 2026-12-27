@@ -6,38 +6,43 @@
 //   Sessions/<campaign>/<campaign> - Session <n>.md
 //
 // The file is named after the user's own campaign and nothing else, so two
-// campaigns never share a label.
+// campaigns never share a label. A file that is already there is written over
+// only by the run that wrote it, and only while it still holds what that run
+// wrote. Another run's chronicle, or one the user has edited, is kept and the
+// new text goes beside it, as
+//   Sessions/<campaign>/<campaign> - Session <n> (2).md
 
 import express, { type Router } from 'express'
 import path from 'node:path'
 import { repoRoot } from '../../../platform/repoRoot.js'
-import { promises as fs } from 'node:fs'
-import { randomBytes } from 'node:crypto'
-import { sanitizeSegment } from '../../../platform/validators.js'
+import { campaignOnDisk, sanitizeSegment } from '../../../platform/validators.js'
 import {
   renderChronicleDocx,
   type ChronicleDocxArgs,
   type CondenseOutput,
   type ExtrasOutput,
 } from '../services/docxRenderer.js'
+import { writeBeside } from '../services/writeBeside.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
 
 const REPO_ROOT = repoRoot()
 
-/** The file name a saved chronicle is written under. Both segments must
- *  already be sanitised. A variant (reforge / iteration copy) gets its own
+/** The file name a saved chronicle is written under. A variant (reforge / iteration copy) gets its own
  *  name so it never overwrites the canonical Session N export or a prior
  *  variant. */
-export function sessionFileName(safeCampaign: string, sessionNumber: number, safeVariant = ''): string {
-  const base = `${safeCampaign} - Session ${Math.floor(sessionNumber)}`
-  return safeVariant ? `${base} - ${safeVariant}.md` : `${base}.md`
+export function sessionFileName(campaign: string, sessionNumber: number, variant = ''): string {
+  const safeVariant = sanitizeSegment(variant)
+  const rest = ` - Session ${sessionNumber}${safeVariant && ` - ${safeVariant}`}.md`
+  return campaignOnDisk(campaign, rest) + rest
 }
+
+const relativeToRepo = (absPath: string) => path.relative(REPO_ROOT, absPath).split(path.sep).join('/')
 
 export function chronicleRouter(): Router {
   const router = express.Router()
 
   router.post('/save', asyncRoute('chronicle/save', async (req, res) => {
-    const { campaign, sessionNumber, content, variant } = req.body as {
+    const { campaign, sessionNumber, content, variant, ownPath, ownMark } = req.body as {
       campaign?: string
       sessionNumber?: number
       content?: string
@@ -46,10 +51,14 @@ export function chronicleRouter(): Router {
        *  OWN file instead of overwriting the canonical session export — every
        *  copy is then kept on disk until the user deletes it. */
       variant?: string
+      /** The `path` this run's last save answered. */
+      ownPath?: string
+      /** The `mark` that same save answered. */
+      ownMark?: string
     }
 
-    const safeCampaign = sanitizeSegment(campaign ?? '')
-    if (!safeCampaign) {
+    const safeCampaign = campaignOnDisk(campaign ?? '')
+    if (!campaign || !safeCampaign) {
       return res
         .status(400)
         .json({ error: 'campaign is required to save a chronicle' })
@@ -58,28 +67,31 @@ export function chronicleRouter(): Router {
     if (!Number.isFinite(sn) || sn <= 0) {
       return res
         .status(400)
-        .json({ error: 'sessionNumber must be a positive integer' })
+        .json({ error: 'sessionNumber must be a positive number' })
     }
     if (typeof content !== 'string' || !content.trim()) {
       return res.status(400).json({ error: 'content is required' })
     }
 
     const dir = path.join(REPO_ROOT, 'Sessions', safeCampaign)
-    await fs.mkdir(dir, { recursive: true })
 
-    const safeVariant = typeof variant === 'string' ? sanitizeSegment(variant) : ''
-    const absPath = path.join(dir, sessionFileName(safeCampaign, sn, safeVariant))
-
-    // Atomic write: a crash mid-flush leaves the previous file intact
-    // rather than truncating it. Same pattern as appData.writeJson.
-    const tmp = `${absPath}.${randomBytes(6).toString('hex')}.tmp`
-    await fs.writeFile(tmp, content, 'utf8')
-    await fs.rename(tmp, absPath)
+    const { absPath, keptOther, mark, unchanged } = await writeBeside(
+      path.join(dir, sessionFileName(campaign, sn, typeof variant === 'string' ? variant : '')),
+      content,
+      typeof ownPath === 'string' && ownPath
+        ? { path: ownPath, mark: typeof ownMark === 'string' ? ownMark : undefined, relative: relativeToRepo }
+        : undefined,
+    )
 
     res.json({
       ok: true,
-      path: path.relative(REPO_ROOT, absPath).split(path.sep).join('/'),
+      path: relativeToRepo(absPath),
       absPath,
+      // Another run's file, or an edited one, had the name and was left as it is.
+      keptOther,
+      mark,
+      // This run had already saved this very text, so nothing was written.
+      unchanged,
     })
   }))
 
@@ -103,7 +115,7 @@ export function chronicleRouter(): Router {
       return res.status(400).json({ error: 'chronicle is required' })
     }
     const sn = Number(sessionNumber)
-    const safeSession = Number.isFinite(sn) && sn > 0 ? Math.floor(sn) : 0
+    const safeSession = Number.isFinite(sn) && sn > 0 ? sn : 0
     const safeMode: ChronicleDocxArgs['mode'] = mode === 'condensed' ? 'condensed' : 'full'
 
     const buffer = await renderChronicleDocx({
@@ -115,12 +127,9 @@ export function chronicleRouter(): Router {
       mode: safeMode,
     })
 
-    const baseName = `${sanitizeSegment(campaign ?? '') || 'campaign'}-session-${safeSession}${safeMode === 'condensed' ? '-condensed' : ''}`
-    res.setHeader(
-      'Content-Type',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    )
-    res.setHeader('Content-Disposition', `attachment; filename="${baseName}.docx"`)
+    const rest = `-session-${safeSession}${safeMode === 'condensed' ? '-condensed' : ''}.docx`
+    // Express writes a name in any alphabet as a header can carry it.
+    res.attachment((campaignOnDisk(campaign ?? '', rest) || 'campaign') + rest)
     res.send(buffer)
   }))
 

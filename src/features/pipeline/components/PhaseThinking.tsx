@@ -3,12 +3,13 @@
 // beside the model that runs the phase, not in a separate tuning card
 // the user has to correlate by hand.
 //
-// Phase 3 (Chronicle) is hardcoded ON — voice protection. Defaults
-// everywhere else preserve existing behaviour; each switch is opt-in.
+// Phase 3 (Chronicle) is hardcoded ON — voice protection. Elsewhere Gemini
+// thinks as long as it likes until a switch here says otherwise.
 // Saves immediately to {configDir}/settings.json (unlike the routing
 // rows above, which stage until Save) — the caption says so.
 
-import { apiJson } from '@/platform/apiClient'
+import { apiJson } from '@shared/engine/platform/apiClient'
+import { saveSettings } from '@/platform/lib/saveSettings'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Brain, Loader2 } from 'lucide-react'
@@ -27,7 +28,7 @@ export function PhaseThinking() {
   useEffect(() => {
     void (async () => {
       try {
-        setSettings(await apiJson<Settings>('/api/settings', { errorMode: 'http' }))
+        setSettings(await apiJson<Settings>('/api/settings', { errorMode: 'json' }))
       } catch (err) {
         console.warn('[PhaseThinking] failed to load settings:', err)
       }
@@ -40,7 +41,7 @@ export function PhaseThinking() {
     const optimistic: Settings = { ...settings, disableThinkingOnGrounding: next }
     setSettings(optimistic)
     try {
-      const body = await apiJson<Settings>('/api/settings', { method: 'POST', body: { disableThinkingOnGrounding: next }, errorMode: 'http' })
+      const body = await saveSettings<Settings>({ disableThinkingOnGrounding: next })
       setSettings(body)
       toast.success(
         next
@@ -75,7 +76,7 @@ export function PhaseThinking() {
     const optimistic: Settings = { ...settings, perPhaseThinking: nextPpt }
     setSettings(optimistic)
     try {
-      const body = await apiJson<Settings>('/api/settings', { method: 'POST', body: { perPhaseThinking: nextPpt }, errorMode: 'http' })
+      const body = await saveSettings<Settings>({ perPhaseThinking: nextPpt })
       setSettings(body)
       toast.success(`${phase.toUpperCase()} thinking ${on ? 'ON' : 'OFF'}.`)
     } catch (err) {
@@ -94,7 +95,7 @@ export function PhaseThinking() {
           Model reasoning, per phase
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
-          Gemini phases only. Reasoning on = slower, sharper, ~3× the output cost; off = faster and
+          Gemini phases only. Reasoning on = slower, sharper, 3 to 5 times the output cost; off = faster and
           cheaper. The Chronicle phase always keeps reasoning on. These save immediately.
         </p>
       </div>
@@ -119,15 +120,16 @@ export function PhaseThinking() {
           <input
             type="checkbox"
             className="mt-1 h-4 w-4 shrink-0"
-            checked={ppt.phase4 === true}
+            checked={ppt.phase4 !== false}
             disabled={saving}
             onChange={(e) => void togglePerPhase('phase4', e.target.checked)}
           />
           <div className="space-y-1 text-sm">
             <div className="font-medium">Sharper quotes, jests and gore</div>
             <div className="text-xs text-muted-foreground">
-              Phase 4 · turns reasoning on. ~3× the extras output cost, but extras are small, so
-              pennies in practice. Worth trying when the quotes feel noisy.
+              Phase 4 · reasoning is on unless you untick this. Gemini then works out what each
+              moment was about, which on Gemini 4 can be most of what the quotes cost. Unticked, it
+              thinks much less.
             </div>
           </div>
         </label>
@@ -135,14 +137,14 @@ export function PhaseThinking() {
           <input
             type="checkbox"
             className="mt-1 h-4 w-4 shrink-0"
-            checked={ppt.phase6 === true}
+            checked={ppt.phase6 !== false}
             disabled={saving}
             onChange={(e) => void togglePerPhase('phase6', e.target.checked)}
           />
           <div className="space-y-1 text-sm">
             <div className="font-medium">Condense hits its target length</div>
             <div className="text-xs text-muted-foreground">
-              Phase 5 · turns reasoning on. Flash-tier models land the condense target far more
+              Phase 5 · reasoning is on unless you untick this. Flash-tier models land the condense target far more
               reliably — most of Pro's discipline at a fraction of its price.
             </div>
           </div>

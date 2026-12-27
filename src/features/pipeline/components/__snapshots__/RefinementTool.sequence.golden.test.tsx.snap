@@ -1,0 +1,425 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`RefinementTool resumed and failed runs (golden) > a provider failure part-way through runPhase1 > requests 1`] = `
+[
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/routing",
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/routing",
+  "GET /api/lore/documents",
+  "GET /api/settings",
+  "GET /api/glossary",
+  "GET /api/speakers",
+  "GET /api/routing",
+  "POST /api/diagnose/bundle",
+  "PUT /api/runs/run-1770120000000-i",
+  "GET /api/runs",
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/runs",
+  "GET /api/providers",
+  "GET /api/routing",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > a provider failure part-way through runPhase1 > saved run states 1`] = `
+[
+  "state phase1_ground phase=phase1_ground holds[]",
+  "state error phase=phase1_ground holds[]",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > a provider failure part-way through runPhase1 > toasts 1`] = `
+[
+  "warning: Pipeline failed at phase1 ground chunk 1 — run auto-paused. Your progress is saved. Click Resume in the banner to retry, or fix the underlying issue first. Error: provider said no",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > a provider failure part-way through runPhase4 > requests 1`] = `
+[
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/routing",
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/routing",
+  "GET /api/lore/documents",
+  "GET /api/settings",
+  "GET /api/glossary",
+  "GET /api/speakers",
+  "GET /api/settings",
+  "GET /api/chronicle-library/lengths",
+  "GET /api/settings",
+  "GET /api/chronicle-library/lengths",
+  "GET /api/settings",
+  "GET /api/lore/index",
+  "GET /api/routing",
+  "POST /api/diagnose/bundle",
+  "PUT /api/runs/run-1770120000000-i",
+  "GET /api/runs",
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/runs",
+  "GET /api/providers",
+  "GET /api/routing",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > a provider failure part-way through runPhase4 > saved run states 1`] = `
+[
+  "state phase1_ground phase=phase1_ground holds[]",
+  "state phase2_audit phase=phase2_audit holds[groundedTranscript]",
+  "state awaiting_dm phase=phase2_audit holds[groundedTranscript,dmQuestions]",
+  "state awaiting_outputs phase=phase2_audit holds[groundedTranscript,dmQuestions]",
+  "state phase3_chronicle phase=phase3_chronicle holds[groundedTranscript,dmQuestions]",
+  "state phase5_polish phase=phase5_polish holds[groundedTranscript,dmQuestions,chronicle]",
+  "state phase4_extras phase=phase4_extras holds[groundedTranscript,dmQuestions,chronicle]",
+  "state error phase=phase4_extras holds[groundedTranscript,dmQuestions,chronicle]",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > a provider failure part-way through runPhase4 > toasts 1`] = `
+[
+  "success: Phase 2 complete — 1 clarification surfaced.",
+  "warning: Pipeline failed at phase4 extras chunk 1 — run auto-paused. Your progress is saved. Click Resume in the banner to retry, or fix the underlying issue first. Error: provider said no",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes extras with the lists so far, then condenses > phase calls 1`] = `
+[
+  "call runPhase4 keys[allPhasesFast,callbacks,chunkSizeChars,cloudProvider,dmAnswers,funnyMoments,geminiPaidOnlyModels,geminiTier,groundedTranscript,kb,model,phaseTarget,priorExtras,reassembleQuotes,safetyMultiplier,startChunkIndex,thinkingOn] groundedTranscript="Grounded." dmAnswers={} thinkingOn=undefined startChunkIndex=2 priorExtras={"jests":["An early jest."],"gore":[],"quotes":[]} chunkSizeChars=30000 funnyMoments="The door joke." model="vendor-b/model-small"",
+  "call runPhase6 keys[aliasIndex,allPhasesFast,callbacks,campaign,chronicle,cloudProvider,dmAnswers,geminiPaidOnlyModels,geminiTier,kb,model,personaTemplates,phaseTarget,retrieveVaultKb,safetyMultiplier,sessionNumber,targetWordCount,thinkingOn] dmAnswers={} chronicle="word word word word word word word word… (20001 characters) thinkingOn=undefined targetWordCount=1600 campaign="Campaign-Paused" sessionNumber=7 model="gemini-2.5-pro"",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes extras with the lists so far, then condenses > requests 1`] = `
+[
+  "GET /api/runs/run-paused",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/settings",
+  "GET /api/speakers",
+  "GET /api/lore/index",
+  "GET /api/settings",
+  "GET /api/vault/pair",
+  "GET /api/lore/status",
+  "GET /api/settings",
+  "GET /api/vault/pair",
+  "GET /api/lore/status",
+  "POST /api/chronicle/save",
+  "DELETE /api/runs/run-paused",
+  "GET /api/routing",
+  "POST /api/chronicle/save",
+  "POST /api/chronicle-library",
+  "GET /api/chronicle-library",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes extras with the lists so far, then condenses > saved run states 1`] = `
+[
+  "state phase4_extras phase=phase4_extras holds[groundedTranscript,chronicle]",
+  "state phase6_condense phase=phase6_condense holds[groundedTranscript,chronicle,extras]",
+  "state done phase=null holds[groundedTranscript,chronicle,extras,condensed]",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes extras with the lists so far, then condenses > toasts 1`] = `
+[
+  "success: Resumed: Campaign-Paused #7 — continuing Phase 4 at chunk 3.",
+  "info: Resuming with current Active Provider (gemini / paid) instead of the paused-run's (openrouter). Chunk boundaries from the original run are preserved.",
+  "success: Text copy saved in Tomes’ own folder: chronicle.docx",
+  "warning: The short version came out at only 1 word, so the AI probably stopped early. The chronicle itself is safe. To try again, choose Write the short version again under More.",
+  "success: Refinement complete!",
+  "success: Text copy saved in Tomes’ own folder: chronicle.docx",
+  "success: Chronicle saved. Find it under Saved Chronicles, lower on this tab.",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes grounding at the saved chunk, then audits > phase calls 1`] = `
+[
+  "call runPhase1 keys[allPhasesFast,callbacks,chunkSizeChars,cloudProvider,disableThinkingOnGrounding,geminiPaidOnlyModels,geminiTier,inputSnapshot,kb,model,onInputSnapshot,phase1AliasHints,phaseTarget,priorPartial,rawTranscript,safetyMultiplier,startChunkIndex] rawTranscript="PC-Alpha: We reach Place-Delta.\\nDM: The gates stand open." startChunkIndex=2 priorPartial="Parts one and two." chunkSizeChars=15000 inputSnapshot={"phase1Chunks":["a","b","c","d"],"chunkSizeChars":10,"detachAttached":false,"speakersByMarker":{}} model="gemini-2.5-flash"",
+  "call runPhase2 keys[allPhasesFast,callbacks,cloudProvider,geminiPaidOnlyModels,geminiTier,groundedTranscript,kb,model,phaseTarget,rawTranscript,safetyMultiplier] rawTranscript="PC-Alpha: We reach Place-Delta.\\nDM: The gates stand open." groundedTranscript="Grounded: PC-Alpha reaches Place-Delta." model="gemini-2.5-flash"",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes grounding at the saved chunk, then audits > requests 1`] = `
+[
+  "GET /api/runs/run-paused",
+  "GET /api/settings",
+  "GET /api/glossary",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/settings",
+  "GET /api/speakers",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes grounding at the saved chunk, then audits > saved run states 1`] = `
+[
+  "state phase1_ground phase=phase1_ground holds[]",
+  "state phase2_audit phase=phase2_audit holds[groundedTranscript]",
+  "state awaiting_dm phase=phase2_audit holds[groundedTranscript,dmQuestions]",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes grounding at the saved chunk, then audits > toasts 1`] = `
+[
+  "warning: Glossary or alias-index has changed since this run was paused. Resume will use the chunk boundaries captured at pause time — glossary edits will NOT apply to chunks already dispatched.",
+  "success: Resumed: Campaign-Paused #7 — continuing Phase 1 at chunk 3.",
+  "info: Resuming with current Active Provider (gemini / paid) instead of the paused-run's (openrouter). Chunk boundaries from the original run are preserved.",
+  "success: Phase 2 complete — 1 clarification surfaced.",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes the chronicle at the saved chunk, then every chosen output > phase calls 1`] = `
+[
+  "call runPhase3 keys[aliasIndex,allPhasesFast,callbacks,campaign,chunkSizeChars,cloudProvider,dmAnswers,dmQuestions,geminiPaidOnlyModels,geminiTier,groundedTranscript,kb,model,personaTemplates,phaseTarget,priorPartial,retrieveVaultKb,safetyMultiplier,sessionLedger,sessionNumber,startChunkIndex] groundedTranscript="Grounded." dmAnswers={"q1":"NPC-Gamma."} startChunkIndex=2 priorPartial="Chapter one." chunkSizeChars=30000 campaign="Campaign-Paused" sessionNumber=7 model="vendor-a/model-large"",
+  "call runPhase5Polish keys[callbacks,chronicle,kb,personaTemplate,phaseTarget,safetyMultiplier] chronicle="The party reached Place-Delta at dusk."",
+  "call runPhase4 keys[allPhasesFast,callbacks,cloudProvider,dmAnswers,funnyMoments,geminiPaidOnlyModels,geminiTier,groundedTranscript,kb,model,phaseTarget,reassembleQuotes,safetyMultiplier,thinkingOn] groundedTranscript="Grounded." dmAnswers={"q1":"NPC-Gamma."} thinkingOn=undefined funnyMoments="The door joke." model="vendor-b/model-small"",
+  "call runPhase6 keys[aliasIndex,allPhasesFast,callbacks,campaign,chronicle,cloudProvider,dmAnswers,geminiPaidOnlyModels,geminiTier,kb,model,personaTemplates,phaseTarget,retrieveVaultKb,safetyMultiplier,sessionNumber,targetWordCount,thinkingOn] dmAnswers={"q1":"NPC-Gamma."} chronicle="The party reached Place-Delta at dusk. Polished." thinkingOn=undefined targetWordCount=3 campaign="Campaign-Paused" sessionNumber=7 model="gemini-2.5-pro"",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes the chronicle at the saved chunk, then every chosen output > requests 1`] = `
+[
+  "GET /api/runs/run-paused",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/settings",
+  "GET /api/speakers",
+  "GET /api/lore/index",
+  "GET /api/settings",
+  "GET /api/vault/pair",
+  "GET /api/lore/status",
+  "GET /api/settings",
+  "GET /api/vault/pair",
+  "GET /api/lore/status",
+  "POST /api/chronicle/save",
+  "DELETE /api/runs/run-paused",
+  "GET /api/routing",
+  "POST /api/chronicle/save",
+  "POST /api/chronicle-library",
+  "GET /api/chronicle-library",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes the chronicle at the saved chunk, then every chosen output > saved run states 1`] = `
+[
+  "state phase3_chronicle phase=phase3_chronicle holds[groundedTranscript,dmAnswers]",
+  "state phase5_polish phase=phase5_polish holds[groundedTranscript,dmAnswers,chronicle]",
+  "state phase4_extras phase=phase4_extras holds[groundedTranscript,dmAnswers,chronicle]",
+  "state phase6_condense phase=phase6_condense holds[groundedTranscript,dmAnswers,chronicle,extras]",
+  "state done phase=null holds[groundedTranscript,dmAnswers,chronicle,extras,condensed]",
+]
+`;
+
+exports[`RefinementTool resumed and failed runs (golden) > resumes the chronicle at the saved chunk, then every chosen output > toasts 1`] = `
+[
+  "success: Resumed: Campaign-Paused #7 — continuing Phase 3 at chunk 3.",
+  "info: Resuming with current Active Provider (gemini / paid) instead of the paused-run's (openrouter). Chunk boundaries from the original run are preserved.",
+  "success: Text copy saved in Tomes’ own folder: chronicle.docx",
+  "warning: The short version came out at only 1 word, so the AI probably stopped early. The chronicle itself is safe. To try again, choose Write the short version again under More.",
+  "success: Refinement complete!",
+  "success: Text copy saved in Tomes’ own folder: chronicle.docx",
+  "success: Chronicle saved. Find it under Saved Chronicles, lower on this tab.",
+]
+`;
+
+exports[`RefinementTool run sequence (golden) > Halt in the Chronicle step writes the checkpoint a resume reads > checkpoint 1`] = `
+{
+  "createdAt": "2026-02-03T12:00:00.000Z",
+  "pausedAt": "2026-02-03T12:00:00.000Z",
+  "pausedReason": "user",
+  "progress": {
+    "chunkIndex": 0,
+    "phase": 3,
+    "totalChunks": 1,
+  },
+  "refinementState": {
+    "campaign": "",
+    "chronicle": "",
+    "condensed": null,
+    "countdownMs": 0,
+    "currentChunkIndex": 0,
+    "currentPhase": "phase3_chronicle",
+    "dmAnswers": {},
+    "dmQuestions": [
+      {
+        "id": "q1",
+        "question": "Who guards Place-Delta?",
+      },
+    ],
+    "extras": null,
+    "funnyMoments": "",
+    "groundedTranscript": "Grounded: PC-Alpha reaches Place-Delta.",
+    "outputSelection": {
+      "chronicle": true,
+      "condensePercentage": 20,
+      "condensed": false,
+      "extras": true,
+      "quickRecap": false,
+    },
+    "partialOutput": "",
+    "rawTranscript": "PC-Alpha: We reach Place-Delta.
+DM: The gates stand open.",
+    "refusals": [],
+    "sessionNumber": 1,
+    "status": "phase3_chronicle",
+    "totalChunks": 1,
+    "updatedAt": "2026-02-03T12:00:00.000Z",
+  },
+  "routing": {
+    "geminiTier": "paid",
+    "lastSelectedProvider": "gemini",
+    "perPhase": {
+      "phase1": {
+        "cloudProvider": "gemini",
+        "geminiTier": "paid",
+        "modelId": "gemini-2.5-flash",
+        "target": "cloud",
+      },
+      "phase3": {
+        "cloudProvider": "openrouter",
+        "modelId": "vendor-a/model-large",
+        "target": "cloud",
+      },
+      "phase4": {
+        "cloudProvider": "openrouter",
+        "modelId": "vendor-b/model-small",
+        "target": "cloud",
+      },
+    },
+    "version": 3,
+  },
+  "runFingerprint": "71adf717cd9cec62",
+  "runId": "run-1770120000000-i",
+  "safetyMultiplier": 1,
+  "schemaVersion": 2,
+}
+`;
+
+exports[`RefinementTool run sequence (golden) > Halt in the Chronicle step writes the checkpoint a resume reads > phase calls 1`] = `
+[
+  "call runPhase1 keys[allPhasesFast,callbacks,cloudProvider,disableThinkingOnGrounding,geminiPaidOnlyModels,geminiTier,kb,model,onInputSnapshot,phase1AliasHints,phaseTarget,rawTranscript,safetyMultiplier] rawTranscript="PC-Alpha: We reach Place-Delta.\\nDM: The gates stand open."",
+  "call runPhase2 keys[allPhasesFast,callbacks,cloudProvider,geminiPaidOnlyModels,geminiTier,groundedTranscript,kb,model,phaseTarget,rawTranscript,safetyMultiplier] rawTranscript="PC-Alpha: We reach Place-Delta.\\nDM: The gates stand open." groundedTranscript="Grounded: PC-Alpha reaches Place-Delta."",
+  "call runPhase3 keys[aliasIndex,allPhasesFast,callbacks,campaign,cloudProvider,dmAnswers,dmQuestions,geminiPaidOnlyModels,geminiTier,groundedTranscript,kb,model,personaTemplates,phaseTarget,retrieveVaultKb,safetyMultiplier,sessionLedger,sessionNumber] groundedTranscript="Grounded: PC-Alpha reaches Place-Delta." dmAnswers={}",
+]
+`;
+
+exports[`RefinementTool run sequence (golden) > Halt in the Chronicle step writes the checkpoint a resume reads > requests 1`] = `
+[
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/routing",
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/routing",
+  "GET /api/lore/documents",
+  "GET /api/settings",
+  "GET /api/glossary",
+  "GET /api/speakers",
+  "GET /api/settings",
+  "GET /api/chronicle-library/lengths",
+  "GET /api/settings",
+  "GET /api/chronicle-library/lengths",
+  "GET /api/settings",
+  "GET /api/lore/index",
+  "GET /api/routing",
+  "PUT /api/runs/run-1770120000000-i",
+  "GET /api/runs",
+  "GET /api/input-folder",
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/settings",
+  "GET /api/chronicle-library/lengths",
+  "GET /api/runs",
+  "GET /api/input-folder",
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/settings",
+  "GET /api/chronicle-library/lengths",
+]
+`;
+
+exports[`RefinementTool run sequence (golden) > Halt in the Chronicle step writes the checkpoint a resume reads > saved run states 1`] = `
+[
+  "state phase1_ground phase=phase1_ground holds[]",
+  "state phase2_audit phase=phase2_audit holds[groundedTranscript]",
+  "state awaiting_dm phase=phase2_audit holds[groundedTranscript,dmQuestions]",
+  "state awaiting_outputs phase=phase2_audit holds[groundedTranscript,dmQuestions]",
+  "state phase3_chronicle phase=phase3_chronicle holds[groundedTranscript,dmQuestions]",
+  "state idle phase=phase3_chronicle holds[groundedTranscript,dmQuestions]",
+]
+`;
+
+exports[`RefinementTool run sequence (golden) > a full run: ground, audit, the DM question, every output, then save > phase calls 1`] = `
+[
+  "call runPhase1 keys[allPhasesFast,callbacks,cloudProvider,disableThinkingOnGrounding,geminiPaidOnlyModels,geminiTier,kb,model,onInputSnapshot,phase1AliasHints,phaseTarget,rawTranscript,safetyMultiplier] rawTranscript="PC-Alpha: We reach Place-Delta.\\nDM: The gates stand open."",
+  "call runPhase2 keys[allPhasesFast,callbacks,cloudProvider,geminiPaidOnlyModels,geminiTier,groundedTranscript,kb,model,phaseTarget,rawTranscript,safetyMultiplier] rawTranscript="PC-Alpha: We reach Place-Delta.\\nDM: The gates stand open." groundedTranscript="Grounded: PC-Alpha reaches Place-Delta."",
+  "call runPhase3 keys[aliasIndex,allPhasesFast,callbacks,campaign,cloudProvider,dmAnswers,dmQuestions,geminiPaidOnlyModels,geminiTier,groundedTranscript,kb,model,personaTemplates,phaseTarget,retrieveVaultKb,safetyMultiplier,sessionLedger,sessionNumber] groundedTranscript="Grounded: PC-Alpha reaches Place-Delta." dmAnswers={"q1":"NPC-Gamma."}",
+  "call runPhase5Polish keys[callbacks,chronicle,kb,personaTemplate,phaseTarget,safetyMultiplier] chronicle="The party reached Place-Delta at dusk."",
+  "call runPhase4 keys[allPhasesFast,callbacks,cloudProvider,dmAnswers,funnyMoments,geminiPaidOnlyModels,geminiTier,groundedTranscript,kb,model,phaseTarget,reassembleQuotes,safetyMultiplier,thinkingOn] groundedTranscript="Grounded: PC-Alpha reaches Place-Delta." dmAnswers={"q1":"NPC-Gamma."} thinkingOn=undefined",
+  "call runPhase6 keys[aliasIndex,allPhasesFast,callbacks,campaign,chronicle,cloudProvider,dmAnswers,geminiPaidOnlyModels,geminiTier,kb,model,personaTemplates,phaseTarget,retrieveVaultKb,safetyMultiplier,sessionNumber,targetWordCount,thinkingOn] dmAnswers={"q1":"NPC-Gamma."} chronicle="The party reached Place-Delta at dusk. Polished." thinkingOn=undefined targetWordCount=1",
+]
+`;
+
+exports[`RefinementTool run sequence (golden) > a full run: ground, audit, the DM question, every output, then save > requests 1`] = `
+[
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/routing",
+  "GET /api/providers",
+  "GET /api/routing",
+  "GET /api/profiles",
+  "GET /api/routing",
+  "GET /api/lore/documents",
+  "GET /api/settings",
+  "GET /api/glossary",
+  "GET /api/speakers",
+  "GET /api/settings",
+  "GET /api/chronicle-library/lengths",
+  "GET /api/settings",
+  "GET /api/chronicle-library/lengths",
+  "GET /api/settings",
+  "GET /api/lore/index",
+  "GET /api/settings",
+  "GET /api/vault/pair",
+  "GET /api/lore/status",
+  "GET /api/settings",
+  "GET /api/vault/pair",
+  "GET /api/lore/status",
+  "DELETE /api/runs/run-1770120000000-i",
+  "GET /api/routing",
+  "POST /api/chronicle-library",
+  "GET /api/chronicle-library",
+]
+`;
+
+exports[`RefinementTool run sequence (golden) > a full run: ground, audit, the DM question, every output, then save > saved run states 1`] = `
+[
+  "state phase1_ground phase=phase1_ground holds[]",
+  "state phase2_audit phase=phase2_audit holds[groundedTranscript]",
+  "state awaiting_dm phase=phase2_audit holds[groundedTranscript,dmQuestions]",
+  "state awaiting_outputs phase=phase2_audit holds[groundedTranscript,dmQuestions,dmAnswers]",
+  "state phase3_chronicle phase=phase3_chronicle holds[groundedTranscript,dmQuestions,dmAnswers]",
+  "state phase5_polish phase=phase5_polish holds[groundedTranscript,dmQuestions,dmAnswers,chronicle]",
+  "state phase4_extras phase=phase4_extras holds[groundedTranscript,dmQuestions,dmAnswers,chronicle]",
+  "state phase6_condense phase=phase6_condense holds[groundedTranscript,dmQuestions,dmAnswers,chronicle,extras]",
+  "state done phase=null holds[groundedTranscript,dmQuestions,dmAnswers,chronicle,extras,condensed]",
+]
+`;

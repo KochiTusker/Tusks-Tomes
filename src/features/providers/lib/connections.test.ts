@@ -87,6 +87,17 @@ describe('probeCodex', () => {
     const r = await probeCodex()
     expect(r.state).toBe('absent')
     expect(r.remedy).toContain('@openai/codex')
+    expect(r.remedy).toContain('press Sign in')
+  })
+  it('attention, with Sign in on the row, when installed but signed out', async () => {
+    mockFetchJson({ '/api/codex/status': { installed: true, version: '0.9.1', authenticated: false } })
+    const r = await probeCodex()
+    expect(r.state).toBe('attention')
+    expect(r.remedy).toBe('Open this row and press Sign in to Codex.')
+  })
+  it('needs only the sign-in where Sign in installs it (Docker), never an install by hand', async () => {
+    mockFetchJson({ '/api/codex/status': { installed: false, version: null, authenticated: false, installsOnSignIn: true } })
+    expect(await probeCodex()).toEqual({ state: 'attention', detail: 'Not signed in.', remedy: 'Open this row and press Sign in to Codex.' })
   })
   it('connected when genuinely installed and signed in', async () => {
     mockFetchJson({ '/api/codex/status': { installed: true, version: '0.9.1', authenticated: true } })

@@ -25,7 +25,7 @@
 // not a low score.
 
 import { declaredSizeB, isIndirectGrade, judgeAllPhases, PHASE_ORDER } from '../../routing/lib/phaseGrades'
-import type { OpenRouterModelInfo } from './openrouterModelsClient'
+import type { OpenRouterModelInfo } from '@shared/engine/providers/openrouterModelsClient'
 
 /**
  * Models at or below this many billion parameters are hidden by default.

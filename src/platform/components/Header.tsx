@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useLocalStorage } from '@/platform/hooks/useLocalStorage'
-import { LS_CAMPAIGN, LS_SESSION } from '@/features/providers'
-import { Input } from '@/platform/ui/input'
-import { Label } from '@/platform/ui/label'
 import { ArcaneCircle } from './ArcaneCircle'
+import { CampaignFields } from './CampaignFields'
 import { ProviderModelsLink } from '../../features/providers/components/ProviderModelsLink'
 import { TuskLogo } from './TuskLogo'
 import { IlluminatedTitle } from './IlluminatedTitle'
@@ -18,9 +15,6 @@ interface HeaderProps {
 }
 
 export function Header({ onSecretTap }: HeaderProps = {}) {
-  const [campaign, setCampaign] = useLocalStorage<string>(LS_CAMPAIGN, '')
-  const [sessionNumber, setSessionNumber] = useLocalStorage<number>(LS_SESSION, 1)
-
   // One-shot sparkle burst around the sigil on mount. Pairs with
   // IlluminatedTitle's per-character entrance so the brand reveal feels
   // like a small spell being cast. Burst lasts ~1.2s then clears itself.
@@ -81,40 +75,7 @@ export function Header({ onSecretTap }: HeaderProps = {}) {
           </div>
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="campaign" className="text-xs uppercase tracking-wider text-muted-foreground">
-              Campaign
-            </Label>
-            <Input
-              id="campaign"
-              placeholder="e.g. The Underdark Crusade"
-              value={campaign}
-              onChange={(e) => setCampaign(e.target.value)}
-              className="w-64"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="session" className="text-xs uppercase tracking-wider text-muted-foreground">
-              Session №
-            </Label>
-            <Input
-              id="session"
-              type="number"
-              min={1}
-              value={sessionNumber}
-              step={1}
-              max={9999}
-              onChange={(e) => {
-                // Math.max(1, …) already rejected zero and negatives, but
-                // 3.7 and 999999999 both survived — and the session number
-                // lands in the chronicle text and in export filenames.
-                const n = Math.floor(Number(e.target.value))
-                if (!Number.isFinite(n)) return
-                setSessionNumber(Math.min(9999, Math.max(1, n)))
-              }}
-              className="w-24"
-            />
-          </div>
+          <CampaignFields />
           <div className="flex min-w-0 max-w-full flex-wrap items-end gap-2 self-end">
             <ProviderModelsLink />
           </div>

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
-import { readJson, writeJson, writeJsonBackedUp } from './appData'
+import { readJson, writeFileAtomic, writeJson, writeJsonBackedUp } from './appData'
 
 let WORK: string
 
@@ -275,5 +275,57 @@ describe('readJson', () => {
     const target = path.join(WORK, 'bad.json')
     await fs.writeFile(target, '{not valid')
     await expect(readJson(target, {})).rejects.toThrow()
+  })
+})
+
+describe('writeFileAtomic', () => {
+  it('creates the folder and writes a string as UTF-8', async () => {
+    const target = path.join(WORK, 'a', 'b', 'note.md')
+    await writeFileAtomic(target, 'caf\u00e9')
+    expect(await fs.readFile(target, 'utf8')).toBe('caf\u00e9')
+    expect(await listTmpFiles(path.dirname(target))).toEqual([])
+  })
+
+  it('writes a Buffer byte for byte and replaces an existing file', async () => {
+    const target = path.join(WORK, 'blob.bin')
+    await writeFileAtomic(target, Buffer.from([0, 255, 1]))
+    await writeFileAtomic(target, Buffer.from([9, 128, 7, 0]))
+    expect([...(await fs.readFile(target))]).toEqual([9, 128, 7, 0])
+    expect(await listTmpFiles(WORK)).toEqual([])
+  })
+
+  it('honours an explicit encoding for a string', async () => {
+    const target = path.join(WORK, 'latin.txt')
+    await writeFileAtomic(target, '\u00e9', { encoding: 'latin1' })
+    expect([...(await fs.readFile(target))]).toEqual([0xe9])
+  })
+
+  it('removes the partial .tmp file and rethrows when the write fails (ENOSPC)', async () => {
+    const target = path.join(WORK, 'full.txt')
+    const real = fs.writeFile.bind(fs)
+    vi.spyOn(fs, 'writeFile').mockImplementationOnce(async (file, data, options) => {
+      await real(file, String(data).slice(0, 1), options) // a partial write lands first
+      throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' })
+    })
+    await expect(writeFileAtomic(target, 'content')).rejects.toThrow(/ENOSPC/)
+    expect(await listTmpFiles(WORK)).toEqual([])
+    await expect(fs.access(target)).rejects.toThrow()
+  })
+
+  it('removes the .tmp file, keeps the old file and rethrows when the rename is refused (EACCES)', async () => {
+    const target = path.join(WORK, 'kept.txt')
+    await writeFileAtomic(target, 'old')
+    vi.spyOn(fs, 'rename').mockImplementation(async () => {
+      throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+    })
+    await expect(writeFileAtomic(target, 'new')).rejects.toThrow(/EACCES/)
+    expect(await listTmpFiles(WORK)).toEqual([])
+    expect(await fs.readFile(target, 'utf8')).toBe('old')
+  })
+
+  it.skipIf(process.platform === 'win32')('applies the requested mode to the new file', async () => {
+    const target = path.join(WORK, 'secret.bin')
+    await writeFileAtomic(target, 'x', { mode: 0o600 })
+    expect((await fs.stat(target)).mode & 0o777).toBe(0o600)
   })
 })

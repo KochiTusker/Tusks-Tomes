@@ -128,10 +128,48 @@ describe('isRetryable / explainStatus', () => {
 })
 
 describe('word timings are required', () => {
-  it('refuses a model that answers with text but no word timings', async () => {
+  it('refuses a model that never sends them, after three tries', async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => ok({ text: 'hello there' }))
     await expect(
-      transcribePieceWithOpenRouter({ file, pieceMs: 1_000, key: 'k', model: 'vendor/plain-text', fetchImpl }),
+      transcribePieceWithOpenRouter({ file, pieceMs: 1_000, key: 'k', model: 'vendor/plain-text', fetchImpl, backoffBaseMs: 1 }),
     ).rejects.toThrow(/without word timings/)
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
+
+  it('asks again when one answer comes without them, and counts both charges', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(ok({ text: 'hello', usage: { cost: 0.001 } }))
+      .mockResolvedValueOnce(ok({ text: 'hello', words: [{ word: 'hello', start: 0.1, end: 0.5 }], usage: { cost: 0.002 } }))
+    const out = await transcribePieceWithOpenRouter({ file, pieceMs: 1_000, key: 'k', model: 'm', fetchImpl, backoffBaseMs: 1 })
+    expect(out.segments.map((s) => s.text)).toEqual(['hello'])
+    expect(out.costUsd).toBeCloseTo(0.003)
+  })
+
+  it('then asks the fastest provider, under the same privacy floor, and tells of every charge', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => ok({ text: 'hello there', usage: { cost: 0.001 } }))
+    const onCharge = vi.fn()
+    await expect(
+      transcribePieceWithOpenRouter({ file, pieceMs: 1_000, key: 'k', model: 'm', fetchImpl, backoffBaseMs: 1, onCharge }),
+    ).rejects.toThrow()
+    const routing = fetchImpl.mock.calls.map(([, init]) => JSON.parse(String((init?.body as FormData).get('provider'))))
+    expect(routing).toEqual([PIECE_ROUTING, { ...PRIVACY_FLOOR, sort: 'throughput' }, { ...PRIVACY_FLOOR, sort: 'throughput' }])
+    expect(onCharge.mock.calls).toEqual([[0.001], [0.001], [0.001]])
+  })
+
+  it('places a line by its own start and end when no provider times its words', async () => {
+    const segments = [{ start: 0.2, end: 0.9, text: 'I open the door slowly now.', no_speech_prob: 0.1, avg_logprob: -0.3 }]
+    const fetchImpl = vi.fn<typeof fetch>(async () => ok({ text: segments[0].text, segments, words: [] }))
+    const out = await transcribePieceWithOpenRouter({ file, pieceMs: 1_000, key: 'k', model: 'm', fetchImpl, backoffBaseMs: 1 })
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+    expect(out.segments).toEqual([{ startMs: 200, endMs: 900, text: segments[0].text, words: [], confidence: -0.3 }])
+  })
+
+  it('needs none for an answer whose only line is dropped as no speech', async () => {
+    const segments = [{ start: 0, end: 1, text: 'Thank you.', no_speech_prob: 0.9, avg_logprob: -1.4 }]
+    const fetchImpl = vi.fn<typeof fetch>(async () => ok({ text: 'Thank you.', segments, words: [] }))
+    const out = await transcribePieceWithOpenRouter({ file, pieceMs: 1_000, key: 'k', model: 'm', fetchImpl, backoffBaseMs: 1 })
+    expect(out.segments).toEqual([])
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 })

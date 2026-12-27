@@ -1,9 +1,10 @@
+import { transcriptToRead } from '@shared/contracts/transcriptMarkers'
 import { Card, CardContent, CardHeader, CardTitle } from '@/platform/ui/card'
 import { Progress } from '@/platform/ui/progress'
 import { Button } from '@/platform/ui/button'
 import { Download, Loader2, X } from 'lucide-react'
 import { formatDuration, useEta } from '@/platform/hooks/useEta'
-import type { PhaseId } from '@/features/pipeline/lib/types'
+import type { PhaseId } from '@shared/engine/pipeline/types'
 import { PhaseRail, type RailLiveState } from './PhaseRail'
 import type { RunSession } from '@/features/routing'
 
@@ -13,7 +14,7 @@ const PHASE_LABEL: Record<PhaseId, string> = {
   phase3_chronicle: 'Phase 3 — Generating chronicle',
   phase5_polish: 'Phase 3.5 — Polishing chronicle (final review)',
   phase4_extras: 'Phase 4 — Extracting jests, gore, and quotes',
-  phase6_condense: 'Phase 5 — Condensing chronicle and building recap',
+  phase6_condense: 'Phase 5 — Condensing the chronicle',
 }
 
 // Display order — Phase 5 polish runs between 3 and 4 in the pipeline so
@@ -153,7 +154,7 @@ export function PhaseProgress({
               Latest output (tail)
             </p>
             <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border bg-muted/50 p-3 text-xs">
-              {partial.slice(-1500)}
+              {transcriptToRead(partial.slice(-1500))}
             </pre>
           </div>
         )}

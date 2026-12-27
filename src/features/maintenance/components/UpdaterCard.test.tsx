@@ -159,9 +159,45 @@ describe('UpdaterCard — the Docker version updates outside the app', () => {
     render(<UpdaterCard />)
     const link = await screen.findByRole('link', { name: /how to update the docker version/i }, { timeout: 3000 })
     expect(link).toHaveAttribute('href', guideUrl)
+    // Nothing here pulls from git: no git wording, and no "Last fetch" that a check never moves.
+    expect(screen.queryByText(/git pull/i)).toBeNull()
+    expect(screen.getByText(/pulling the new image/i)).toBeInTheDocument()
+    expect(screen.queryByText('Last fetch')).toBeNull()
     expect(screen.queryByText(/update blocked/i)).toBeNull()
     expect(screen.queryByRole('button', { name: /apply/i })).toBeNull()
+    expect(screen.getByText('Press Check for updates to see whether a newer version is out.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /check/i }))
     expect(await screen.findByText(/update available: 2\.10\.0 \(you have v2\.9\.2\)/i)).toBeInTheDocument()
+  })
+
+  it('writes the line that updates it, with the folders this install uses', async () => {
+    const start = { startLine: 'docker compose up; docker logs', byLine: false, copyFolder: '', notesFolder: "/data/Zuri's notes", outputFolder: '/data/Tusks-Lore', savedFolder: '/data/Sessions' }
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ ...dockerStatus, updateGuide: { url: guideUrl, start } }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as unknown as typeof fetch
+    const { UpdaterCard } = await import('./UpdaterCard')
+    render(<UpdaterCard />)
+    const line = await screen.findByText(/docker compose up/)
+    expect(line).toHaveTextContent("TOMES_OBSIDIAN_VAULT='/data/Zuri'\\''s notes' TOMES_LORE_DIR='/data/Tusks-Lore' TOMES_SAVED_DIR='/data/Sessions'")
+    expect(screen.getByText(/without any script/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy the line' })).toBeInTheDocument()
+  })
+})
+
+describe('UpdaterCard — a git install says how it updates', () => {
+  let originalFetch: typeof fetch
+  beforeEach(() => {
+    originalFetch = globalThis.fetch
+    globalThis.fetch = vi.fn(
+      async () => new Response(JSON.stringify(baseStatus), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    ) as unknown as typeof fetch
+  })
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+  })
+
+  it('describes the git pull and shows when it last fetched', async () => {
+    const { UpdaterCard } = await import('./UpdaterCard')
+    render(<UpdaterCard />)
+    expect(await screen.findByText('Last fetch')).toBeInTheDocument()
+    expect(screen.getByText(/refuses to clobber uncommitted local edits/i)).toBeInTheDocument()
   })
 })

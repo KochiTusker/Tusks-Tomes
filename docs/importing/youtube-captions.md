@@ -1,5 +1,7 @@
 # Import YouTube captions
 
+<sub>Last edited 24 December 2026. Last checked for Tomes 3.0.0</sub>
+
 Upload the session recording to YouTube as unlisted, let Google's automatic
 captions transcribe it, and bring the result back as a narrative chronicle
 written in your world's own vocabulary. No GPU, no Python, no add-on to install
@@ -18,8 +20,8 @@ than buried.
 | | |
 |---|---|
 | **You start with** | A video or audio recording you can upload to YouTube |
-| **You end with** | A narrative chronicle, a condensed version, catch-up bullets, quotes, jests and combat highlights |
-| **You need** | Node.js (to run Tusk's Tomes), a YouTube account, and one way to reach an AI model. That is the whole list |
+| **You end with** | A narrative chronicle, a condensed version, an optional quick recap, quotes, jests and combat highlights |
+| **You need** | Tusk's Tomes ([Docker](../getting-started/docker.md) or [Node.js](../getting-started/installation.md)), a YouTube account, and one way to reach an AI model. That is the whole list |
 | **Time** | However long YouTube takes to caption, then the pipeline runs unattended |
 | **Cost** | [Your own API credit, by routing](../models/costs.md), or $0 extra on a subscription CLI |
 | **The catch** | Caption files carry no speaker labels at all — see below |
@@ -66,16 +68,16 @@ it. The captions appear under **Subtitles** in YouTube Studio once done.
 Two ways, and they land in the same place.
 
 **Copy the text.** Open the caption track, copy the transcript, and paste it
-straight into the **Raw transcript** box on the Chronicle tab. Quickest.
+straight into the **Raw transcript** box on the **Add a session** page. Quickest.
 
 **Download the `.sbv`.** In **Subtitles**, use the **⋮** menu on the caption
-track and choose **Download `.sbv`**. Open **Repair a caption file** on the
-**Chronicle** tab, choose that file, run **Repair captions**, then **Download corrected .sbv**.
-You can also load the `.sbv` straight into the **Raw transcript** box.
+track and choose **Download `.sbv`**. In Tomes, open
+**Library → Tidy a caption file**, choose that file, run **Repair captions**, then **Download corrected .sbv**.
+If the AI skips some captions, Tomes asks for those once more; any it still skips keep their own words, and the page says how many.
+Load that file on the **Add a session** page with **Load .txt / .sbv**. You can also load the first file there and skip the repair.
 
-The `.sbv` route keeps the timestamps, which helps the pipeline segment the
-session sensibly, and Caption Repair does a grounding pass over the cues before
-they reach the chronicle pipeline. Pasting plain text is faster. Either way you
+The `.sbv` route keeps one caption to a line, and the repair fixes names before
+the chronicle is written. The timestamps are taken out when you load the file. Pasting plain text is faster. Either way you
 end up in the same five-phase pipeline.
 
 ---
@@ -86,9 +88,9 @@ Identical to the audio route, and just as load-bearing here.
 
 Automatic captions have never heard of your setting, so unfamiliar names come out phonetically. Hand that to a general-purpose model and it will pick a plausible spelling and stay consistently wrong for the length of the write-up.
 
-![A transcript has two lines, "We reach hollow mirror" after a Music marker and "then Hollow Mear gate" after a Laughter marker. Before any model runs, with no AI and no cost, the markers are stripped and names are swapped using your glossary. Then a model pass, Phase 1, reads your lore, from the Tome of Lore or a vault, and corrects the names, so both misheard spellings become Hollowmere in the grounded transcript. The Audit, Phase 2, turns whatever it cannot settle into questions for you.](../assets/diagrams/how-names-get-corrected.svg)
+![A transcript has two lines, "We reach hollow mirror" after a Music marker and "then Hollow Mear gate" after a Laughter marker. Before any model runs, with no AI and no cost, the markers are stripped and names are swapped using your glossary. Then a model pass, Phase 1, reads your lore, from a folder of notes or a vault, and corrects the names, so both misheard spellings become Hollowmere in the grounded transcript. The Audit, Phase 2, turns whatever it cannot settle into questions for you.](../assets/diagrams/how-names-get-corrected.svg)
 
-Phase 1 corrects the transcript before any prose is written, against the **Tome of Lore** tab or an existing vault via the [Obsidian Vault lore](../extras/obsidian-vault.md). Phase 2 hands you what it could not resolve as questions.
+Phase 1 corrects the transcript before any prose is written, against the [Input folder](../extras/obsidian-vault.md) you chose under **Campaign**, an Obsidian vault included. Phase 2 hands you what it could not resolve as questions.
 
 Expect more questions on this route than on the audio one. That is the pipeline
 doing its job — see the next section for why.
@@ -144,5 +146,5 @@ best results per dollar.
 
 - [What you'll need first](../getting-started/requirements.md)
 - [Setup guide](../getting-started/installation.md)
-- [Caption repair in detail](README.md)
+- [All the ways in](README.md)
 - [The audio route](session-audio.md) — better output, more setup

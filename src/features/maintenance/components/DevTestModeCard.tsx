@@ -11,7 +11,7 @@
 // in settings.json — the pipeline reads the setting regardless, but
 // the surface is the safety rail.
 
-import { apiJson } from '@/platform/apiClient'
+import { apiJson } from '@shared/engine/platform/apiClient'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { FlaskConical, Loader2 } from 'lucide-react'
@@ -22,6 +22,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/platform/ui/card'
+import { saveSettings } from '@/platform/lib/saveSettings'
+import { placeName } from '@/platform/lib/look'
 
 type Settings = {
   devTestMode: { enabled: boolean; maxChars: number }
@@ -35,7 +37,7 @@ export function DevTestModeCard() {
   useEffect(() => {
     void (async () => {
       try {
-        const body = await apiJson<Settings>('/api/settings', { errorMode: 'http' })
+        const body = await apiJson<Settings>('/api/settings', { errorMode: 'json' })
         setSettings(body)
         setMaxCharsDraft(String(body.devTestMode.maxChars))
       } catch (err) {
@@ -49,7 +51,7 @@ export function DevTestModeCard() {
     setSaving(true)
     const merged = { ...settings.devTestMode, ...next }
     try {
-      const body = await apiJson<Settings>('/api/settings', { method: 'POST', body: { devTestMode: merged }, errorMode: 'http' })
+      const body = await saveSettings<Settings>({ devTestMode: merged })
       setSettings(body)
       setMaxCharsDraft(String(body.devTestMode.maxChars))
     } catch (err) {
@@ -113,7 +115,7 @@ export function DevTestModeCard() {
             </div>
             <div className="text-xs text-muted-foreground">
               Affects every <code className="rounded bg-muted px-1">Begin the Chronicle</code> run while
-              this is ON. Default <strong>OFF</strong>. A banner appears on the Chronicle tab during
+              this is ON. Default <strong>OFF</strong>. A banner appears on the {placeName('chronicle')} during
               each run so you can never accidentally process a truncated transcript thinking it was
               the whole thing.
             </div>

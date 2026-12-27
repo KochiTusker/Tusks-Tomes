@@ -11,16 +11,33 @@
 // never auto-applied — which also covers the case where a very long chronicle
 // would exceed the output cap and come back truncated.
 
-import { MAX_OUTPUT_TOKENS, getCloudProvider } from '@/features/providers'
-import { resolveRestoreTarget, restoreAvailable } from './restoreTarget'
-import { phase4Extras, restoreChronicleParts } from './prompts'
-import { normalizeQuotes } from './quotes'
-import type { ExtrasOutput } from '@/features/pipeline/lib/types'
+import { withoutNeverShown } from '@shared/lib/neverShown'
+import { stripTableLaughed } from '@shared/contracts/transcriptMarkers'
+import { savedHumourTaste } from '@shared/engine/pipeline/runSettings'
+import { MAX_OUTPUT_TOKENS } from '@shared/engine/providers/constants'
+import { getCloudProvider } from '@shared/engine/providers/providers/index'
+import { meetSpeakers } from '@shared/engine/providers/speakerNames'
+import { resolveRestoreTarget, restoreAvailable } from '@shared/engine/pipeline/restoreTarget'
+import { hasPaidGemini } from '@shared/engine/pipeline/readingPrice'
+import { phase4Extras, restoreChronicleParts } from '@shared/engine/pipeline/prompts'
+import { lineChecker, readMoments } from '@shared/engine/pipeline/momentLines'
+import { normalizeQuotes } from '@shared/engine/pipeline/quotes'
+import type { ExtrasOutput } from '@shared/engine/pipeline/types'
 
 /** True iff ANY configured provider can run the restore pass. Named for
  *  Gemini historically, when Gemini was the only one that could. */
 export function geminiAvailableForRestore(prefer: 'gemini' | 'openrouter' = 'gemini'): boolean {
   return restoreAvailable(prefer)
+}
+
+/** Which AI a restore goes to, and who charges for it. */
+export function restoreBy(): { name: string; pays: string } {
+  const router = resolveRestoreTarget('pass')?.provider === 'openrouter'
+  const charging = router ? 'OpenRouter charges your API key' : hasPaidGemini() && 'Google charges your paid key'
+  return {
+    name: router ? 'DeepSeek V4 Pro' : 'Gemini Pro',
+    pays: charging ? `${charging} for it, more than for the rest of the chronicle.` : 'No extra bill.',
+  }
 }
 
 export async function runChronicleRestore(args: {
@@ -33,8 +50,9 @@ export async function runChronicleRestore(args: {
   const target = resolveRestoreTarget('pass', args.prefer ?? 'gemini')
   if (!target) throw new Error('No provider configured that can run a restore pass.')
   const gem = getCloudProvider(target.provider, { geminiTier: 'auto' })
+  await meetSpeakers(args.groundedTranscript)
   const parts = restoreChronicleParts({
-    transcript: args.groundedTranscript,
+    transcript: stripTableLaughed(args.groundedTranscript),
     chronicle: args.chronicle,
   })
   const res = await gem.generate(
@@ -48,7 +66,7 @@ export async function runChronicleRestore(args: {
     },
     { signal: args.signal, contextLabel: `Restore — chronicle [${target.label}]` },
   )
-  return res.text
+  return withoutNeverShown(res.text)
 }
 
 export async function runExtrasRestore(args: {
@@ -63,9 +81,12 @@ export async function runExtrasRestore(args: {
   const target = resolveRestoreTarget('pass', args.prefer ?? 'gemini')
   if (!target) throw new Error('No provider configured that can run a restore pass.')
   const gem = getCloudProvider(target.provider, { geminiTier: 'auto' })
+  await meetSpeakers(args.groundedTranscript)
   // Re-extract from the whole transcript in one pass (Gemini's large context).
+  const humour = await savedHumourTaste()
   const userPrompt = phase4Extras({
-    groundedChunk: args.groundedTranscript,
+    humour,
+    groundedChunk: stripTableLaughed(args.groundedTranscript),
     dmAnswers: {},
     kbConcat: args.kbConcat ?? '',
     index: 0,
@@ -82,11 +103,13 @@ export async function runExtrasRestore(args: {
     },
     { signal: args.signal, contextLabel: `Restore — extras [${target.label}]` },
   )
-  return parseExtras(res.text)
+  return parseExtras(res.text, args.groundedTranscript)
 }
 
-/** Tolerant JSON-object parse → ExtrasOutput. Returns null if unusable. */
-export function parseExtras(raw: string): ExtrasOutput | null {
+/** Tolerant JSON-object parse → ExtrasOutput. Returns null if unusable.
+ *  `source` is the text the model read, which the spoken lines are checked
+ *  against. */
+export function parseExtras(raw: string, source: string): ExtrasOutput | null {
   const start = raw.indexOf('{')
   const end = raw.lastIndexOf('}')
   if (start < 0 || end <= start) return null
@@ -98,7 +121,5 @@ export function parseExtras(raw: string): ExtrasOutput | null {
   }
   if (!parsed || typeof parsed !== 'object') return null
   const p = parsed as Record<string, unknown>
-  const strArray = (v: unknown): string[] =>
-    Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
-  return { jests: strArray(p.jests), gore: strArray(p.gore), quotes: normalizeQuotes(p.quotes) }
+  return { ...readMoments(p, lineChecker(source)), quotes: normalizeQuotes(p.quotes) }
 }

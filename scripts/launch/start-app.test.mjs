@@ -54,6 +54,15 @@ describe('buildNeeded', () => {
     expect(await buildNeeded(root)).toMatch(/changed/)
   })
 
+  it('rebuilds when a newer version was unpacked over it with older file dates', async () => {
+    builtCheckout()
+    writeFileSync(path.join(root, 'package.json'), '{"version":"9.1.0"}')
+    utimesSync(path.join(root, 'package.json'), 1000, 1000)
+    expect(await buildNeeded(root)).toMatch(/another version/)
+    writeFileSync(path.join(root, BUILD_STAMP), '9.1.0\n')
+    expect(await buildNeeded(root)).toBeNull()
+  })
+
   it('rebuilds a build that never finished', async () => {
     builtCheckout()
     rmSync(path.join(root, BUILD_STAMP))

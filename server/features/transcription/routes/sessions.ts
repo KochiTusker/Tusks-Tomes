@@ -3,7 +3,8 @@
 // Whisper is grinding through a freshly-uploaded multitrack session so the
 // UI can stream the running SBV + observed speakers.
 
-import express, { type Router } from 'express'
+import express, { type Response, type Router } from 'express'
+import { withMeasuringStopped } from '../services/sessions/speechMeasure.js'
 import path from 'node:path'
 import { createReadStream } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
@@ -18,13 +19,20 @@ import {
 } from '../services/sessions/sessionManifest.js'
 import {
   getLiveSessionState,
+  NothingToRelabelError,
   refreshLiveSbv,
   throughputOf,
   type LiveState,
 } from '../services/sessions/liveSessionBridge.js'
+import type { SessionFiles } from '../../../../shared/contracts/multitrackUpload.js'
 import { rejectInvalidId, safeResolveInside } from '../../../platform/validators.js'
+import { findOriginal, findTrack, hasTracks, listOriginals } from '../services/upload/originals.js'
+import { rejectWhileAddingAudio } from '../services/upload/importLock.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import { laughsForChronicle, laughterAnswer, stopListening, tagTableLaughs } from '../services/reactions/laughter.js'
 import { sessionLoudness, tagLoudCues } from '../services/reactions/loudness.js'
+import { faultReply } from '../../../platform/diskFault.js'
+import { forLog } from '../services/logged.js'
 
 /** An implementation registered before the run state existed reports none. */
 function liveRunState(state: LiveState): LiveRunState {
@@ -59,21 +67,39 @@ function countSbvCues(sbv: string): number {
 // reaches us with `req.params.id === "../../etc"`. The assertValidSessionId
 // call inside sessionDir() is the defence-in-depth backstop.
 
+function sendRecording(res: Response, { dir, filename }: { dir: string; filename: string }): void {
+  res.download(filename, filename, { root: dir, dotfiles: 'allow' }, (err) => {
+    if (!err) return
+    // A broken download must look broken, never like a shorter file.
+    if (res.headersSent) return void res.destroy()
+    const status = (err as { status?: number }).status === 416 ? 416 : 500
+    res.status(status).json({ error: 'The original file could not be read.' })
+  })
+}
+
 export function sessionsRouter(): Router {
   const router = express.Router()
 
   router.get('/', asyncRoute('api/sessions GET', async (_req, res) => {
-    const sessions = await listSessions()
+    const sessions = await Promise.all(
+      (await listSessions()).map(async (manifest): Promise<SessionManifest & SessionFiles> => ({
+        ...manifest,
+        originals: await listOriginals(manifest.sessionId),
+        hasTracks: await hasTracks(manifest.sessionId),
+      })),
+    )
     res.json({ sessions })
   }))
 
   router.delete('/:id', async (req, res) => {
     if (rejectInvalidId(req.params.id, res)) return
+    if (rejectWhileAddingAudio(req.params.id, res)) return
     try {
-      await deleteSession(req.params.id)
+      await stopListening(req.params.id)
+      await withMeasuringStopped(req.params.id, () => deleteSession(req.params.id))
       res.json({ ok: true })
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 
@@ -88,6 +114,10 @@ export function sessionsRouter(): Router {
       const sessionId = req.params.id
       const state = getLiveSessionState(sessionId)
       const manifest = await readManifest(sessionId)
+      if (!manifest) {
+        res.status(404).json({ error: 'That recording is no longer in Tomes.' })
+        return
+      }
       // Read the on-disk SBV. For active sessions liveQueue keeps this
       // file fresh after every utterance, so it always reflects current
       // transcription progress. For sessions where state was already
@@ -156,10 +186,11 @@ export function sessionsRouter(): Router {
         engine: state ? (state.engine ?? null) : (progress?.engine ?? null),
         throughput: state ? throughputOf(state.completed ?? []) : (progress?.throughput ?? null),
         failure: state ? (state.failure ?? null) : (progress?.failure ?? null),
+        costUsd: state ? state.costUsd : progress?.costUsd,
       })
     } catch (err) {
-      console.error('[api/sessions/:id/live] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      console.error('[api/sessions/:id/live] failed:', forLog(err))
+      res.status(500).json(faultReply(err))
     }
   })
 
@@ -167,7 +198,8 @@ export function sessionsRouter(): Router {
    * Force a fresh SBV rewrite using the latest speakers.json mapping.
    * Used by the Upload panel after the user updates a participant's
    * player / character names — the cached cues get re-emitted with the
-   * new labels without re-running Whisper.
+   * new labels without re-running Whisper. 409 when the session has
+   * nothing transcribed to re-label.
    */
   router.post('/:id/live/refresh', async (req, res) => {
     if (rejectInvalidId(req.params.id, res)) return
@@ -175,9 +207,33 @@ export function sessionsRouter(): Router {
       await refreshLiveSbv(req.params.id)
       res.json({ ok: true })
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message })
+      const status = err instanceof NothingToRelabelError ? 409 : 500
+      res.status(status).json(faultReply(err))
     }
   })
+
+  // One of the recording zips this session was made from, as uploaded. Sent
+  // with ranges, so a browser can carry on a download of several GB.
+  router.get('/:id/original/:filename', asyncRoute('api/sessions original GET', async (req, res) => {
+    if (rejectInvalidId(req.params.id, res)) return
+    const kept = await findOriginal(req.params.id, req.params.filename)
+    if (!kept) return res.status(404).json({ error: 'That original file is no longer kept with this session.' })
+    sendRecording(res, kept)
+  }))
+
+  // One of the session's own audio files, for a session made from loose files:
+  // those are its original.
+  router.get('/:id/audio/:participant/:filename', asyncRoute('api/sessions audio GET', async (req, res) => {
+    if (rejectInvalidId(req.params.id, res)) return
+    const track = await findTrack(req.params.id, req.params.participant, req.params.filename)
+    if (!track) return res.status(404).json({ error: 'That audio file is no longer kept with this session.' })
+    sendRecording(res, track)
+  }))
+
+  router.get('/:id/laughter', asyncRoute('sessions laughter', async (req, res) => {
+    if (rejectInvalidId(req.params.id, res)) return
+    res.json(await laughterAnswer(req.params.id))
+  }))
 
   router.get('/:id/sbv', async (req, res) => {
     if (rejectInvalidId(req.params.id, res)) return
@@ -200,7 +256,8 @@ export function sessionsRouter(): Router {
       await stat(fullPath)
       // `?tag=loud` is the copy handed to the chronicle: cues a player said
       // well above their own normal level carry a short marker the extras
-      // step reads as a hint. The plain download stays the untouched file.
+      // step reads as a hint, and so does the line before the table laughed
+      // when listening for laughter is on. The plain download stays the untouched file.
       // Measuring never blocks the hand-off: on any failure the untagged
       // transcript is served.
       if (req.query.tag === 'loud') {
@@ -210,8 +267,9 @@ export function sessionsRouter(): Router {
           const report = await sessionLoudness(req.params.id)
           if (report) tagged = tagLoudCues(sbv, report.loud)
         } catch (err) {
-          console.warn(`[sessions] loudness pass failed for ${req.params.id}:`, (err as Error).message)
+          console.warn(`[sessions] loudness pass failed for ${req.params.id}:`, forLog((err as Error).message))
         }
+        tagged = tagTableLaughs(tagged, await laughsForChronicle(req.params.id))
         res.setHeader('Content-Type', 'text/plain; charset=utf-8')
         return res.send(tagged)
       }
@@ -226,7 +284,7 @@ export function sessionsRouter(): Router {
       )
       createReadStream(fullPath).pipe(res)
     } catch (err) {
-      res.status(404).json({ error: (err as Error).message })
+      res.status(404).json(faultReply(err))
     }
   })
 

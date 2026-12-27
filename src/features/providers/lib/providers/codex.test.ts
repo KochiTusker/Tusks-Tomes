@@ -5,10 +5,10 @@
 // pauses as 'quota' instead of 'error'.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GenerateRequest } from './llm'
+import type { GenerateRequest } from '@shared/engine/providers/providers/llm'
 
 const guard = vi.hoisted(() => ({ strictFraming: false }))
-vi.mock('../../../guardrails/lib/guardrails', () => ({
+vi.mock('@shared/engine/guardrails/guardrails', () => ({
   getGuardrails: () => ({
     harassment: false,
     hateSpeech: false,
@@ -18,7 +18,7 @@ vi.mock('../../../guardrails/lib/guardrails', () => ({
   }),
 }))
 
-import { CodexProvider } from './codex'
+import { CodexProvider } from '@shared/engine/providers/providers/codex'
 
 const baseReq: GenerateRequest = {
   systemPrompt: 'SYS',

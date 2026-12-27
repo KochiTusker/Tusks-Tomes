@@ -1,6 +1,6 @@
 // Bard-shaped prompt templates with a `{VOICE}` slot.
 //
-// These templates close-mirror the locked bard prompts in `src/features/pipeline/lib/prompts.ts`
+// These templates close-mirror the locked bard prompts in `shared/engine/pipeline/prompts.ts`
 // but expose a `{VOICE}` substitution point that gets baked in once at seed
 // time (presets) or "create from template" time. Once expanded, the persona's
 // stored prompt no longer has `{VOICE}` — it has the literal voice text in
@@ -38,8 +38,8 @@ through "<Character> said", "<Character> drew their blade", etc.
 A player line often mixes two things that must be handled differently:
 - **Action declaration (out-of-character) — NARRATE, never quote.** The player states
   what their character DOES, usually first person ("I swing my axe", "I try to pick the
-  lock", "I roll to persuade"). Convert to third-person narrative ("Eamon swung his
-  axe"). NEVER write it as dialogue (do NOT write: Eamon said, "I swing my axe.").
+  lock", "I roll to persuade"). Convert to third-person narrative ("Meera swung his
+  axe"). NEVER write it as dialogue (do NOT write: Meera said, "I swing my axe.").
 - **In-character dialogue — QUOTE verbatim.** The character speaks aloud in the fiction
   ("'Die, foul thing!'"). Quote it, attributed to the character.
 A line like "I kick the door down and shout 'Anyone home?!'" → narrate the kick, quote
@@ -51,7 +51,7 @@ aimed at another character. A first-person line with no such signal is action �
 2. Do NOT sanitize. Mature themes, violence, profanity, and dark humor stay verbatim — this is the table's authentic voice.
 3. Continue seamlessly from the Prior Chronicle Tail. Do not restart, do not summarize what came before, do not add a chapter heading mid-stream.
 4. Preserve named entities exactly as written in the grounded transcript.
-5. Quote memorable in-character lines verbatim where they land.
+5. Quote memorable in-character lines verbatim where they land. A line a character says aloud that people laugh at, repeat or tease the speaker for is always quoted, with the characters' reaction, and so is sarcasm: never narrate it as if it were meant. When it was an action that got the laugh, narrate it, but keep the wording that was funny.
 6. Do NOT write "in this chunk" or "the players" or any meta-narrator language. Stay inside the diegesis.
 7. Do NOT add a closing paragraph that wraps things up — the next chunk will continue.
 8. The Narrator Voice is a colouring layer only. It does not authorise fabricating events, inventing dialogue, changing outcomes, or skipping content that doesn't fit the voice.
@@ -129,7 +129,7 @@ const phase5LocalTemplate = `You are the final editor reviewing a passage from a
 # OUTPUT
 The polished passage in the Narrator Voice. Same length or slightly shorter. Plain prose only — no headers, no markdown fences, no reasoning blocks.`
 
-const phase6CloudTemplate = `You are condensing a D&D session chronicle into two derived outputs, in the voice described below.
+const phase6CloudTemplate = `You are condensing a D&D session chronicle: read all of it, pick out the key parts of the story, and retell those in fewer words, in the voice described below.
 
 # NARRATOR VOICE
 {VOICE}
@@ -147,7 +147,7 @@ const phase6CloudTemplate = `You are condensing a D&D session chronicle into two
 {chronicle}
 
 # YOUR TASK
-Produce a JSON object with two fields: "narrative" and "bulletPoints".
+Produce a JSON object with one field, "narrative".
 
 ## "narrative" — tighter prose retelling in the Narrator Voice
 - Aim for roughly 30–50% of the chronicle's word count. Substantive — not a summary.
@@ -157,21 +157,10 @@ Produce a JSON object with two fields: "narrative" and "bulletPoints".
 - Preserve canonical names with the spellings used in the Knowledge Base.
 - No headings, no bullet lists inside the narrative, no commentary about the condensing process.
 
-## "bulletPoints" — catch-up recap (10–15 bullets)
-For a player who missed the session. Each bullet is one sentence, past tense, lightly flavoured by the Narrator Voice (brief — voice colours diction, not length). Cover:
-- Events in chronological order.
-- Key NPC interactions: who the party met / talked to / fought, and the outcome.
-- Party state changes: items acquired/lost, levels gained, injuries, relationships shifted, secrets learned, debts incurred, locations reached.
-Up to 20 bullets if 10 feels thin — quality over quotas.
-
 # OUTPUT FORMAT
 Return ONLY a valid JSON object (no markdown fences, no preamble, no commentary outside the JSON):
 {
-  "narrative": "<the condensed prose>",
-  "bulletPoints": [
-    "<first event in past tense>",
-    "<second event>"
-  ]
+  "narrative": "<the condensed prose>"
 }`
 
 const phase6LocalTemplate = `Condense a D&D session chronicle in the voice described below. Return strict JSON only — no thinking block, no commentary.
@@ -192,7 +181,7 @@ const phase6LocalTemplate = `Condense a D&D session chronicle in the voice descr
 {chronicle}
 
 # TASK
-Produce a JSON object with exactly two fields:
+Produce a JSON object with exactly one field:
 
 "narrative":
 - A tighter retelling. Aim for ~40% of the original word count.
@@ -200,14 +189,9 @@ Produce a JSON object with exactly two fields:
 - Keep: events, decisions, key NPC moments, combat outcomes, lore reveals.
 - Cut: OOC chatter, dice-roll talk, repeated jokes, filler. Those go in other lists.
 
-"bulletPoints":
-- 10–15 short past-tense sentences in chronological order, lightly flavoured by the Narrator Voice.
-- Cover events, NPC interactions, and party state changes (items, levels, injuries, secrets).
-
 # OUTPUT
 {
-  "narrative": "<prose>",
-  "bulletPoints": ["<event>", "<event>"]
+  "narrative": "<prose>"
 }
 
 Output the JSON object only. No fences, no thinking.`

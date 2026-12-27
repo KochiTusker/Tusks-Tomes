@@ -5,15 +5,9 @@
 //   speaker text on one or more lines
 //   <blank line>
 
-export type SbvCue = {
-  startMs: number
-  endMs: number
-  /** Original timestamp strings — preserved verbatim for round-trip output. */
-  startStr: string
-  endStr: string
-  /** Cue body. May contain internal newlines if the original cue spanned lines. */
-  text: string
-}
+import type { SbvCue } from '@shared/contracts/captions'
+
+export type { SbvCue }
 
 const TIMESTAMP_LINE_RE =
   /^\s*(\d+:\d{2}:\d{2}\.\d{3})\s*,\s*(\d+:\d{2}:\d{2}\.\d{3})\s*$/

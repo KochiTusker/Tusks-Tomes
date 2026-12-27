@@ -6,48 +6,30 @@
 // connection-status + "bring your own subscription" guidance surface, mirror
 // of LocalLLMPanel's role for local runners.
 
-import { apiJson } from '@/platform/apiClient'
-import { useCallback, useEffect, useState } from 'react'
-import { CheckCircle2, RefreshCw, ShieldAlert, Terminal, XCircle } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { RefreshCw, ShieldAlert, Terminal } from 'lucide-react'
 import { Button } from '@/platform/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/platform/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/platform/ui/card'
 import {
   FAILSAFE_TARGETS,
   getClaudeFailsafeEnabled,
   getFailsafeTarget,
   setClaudeFailsafeEnabled,
+  saveContentChoices,
   setFailsafeTarget,
 } from '@/features/guardrails'
 import { geminiAvailableForRestore } from '@/features/pipeline'
-import { ClaudeCodeSignIn } from './ClaudeCodeSignIn'
+import { emitActiveProviderChanged } from '@/platform/lib/appEvents'
+import { useCliStatus } from '../lib/useCliStatus'
+import { CliSignInCard } from './CliSignInCard'
+import { SIGN_IN_WORDS } from './SubscriptionSignIn'
 
-type ClaudeCodeStatus = {
-  installed: boolean
-  version: string | null
-  authenticated: boolean
-  tokenFromEnvironment?: true
-  models: string[]
-}
-
-function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs ${
-        ok
-          ? 'bg-green-500/15 text-green-600 dark:text-green-400'
-          : 'bg-muted text-muted-foreground'
-      }`}
-    >
-      {ok ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
-      {label}
-    </span>
-  )
-}
+/** What an AI costs elsewhere on the page follows it. */
+const keepFailsafe = () => void saveContentChoices().then(emitActiveProviderChanged).catch((err: Error) => toast.error(err.message))
 
 export function ClaudeCodePanel() {
-  const [status, setStatus] = useState<ClaudeCodeStatus | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { status, loading, error, recheck } = useCliStatus('/api/claude-code', 'claudeCode')
   const [failsafeOn, setFailsafeOn] = useState(false)
   const [repairModel, setRepairModel] = useState(() => getFailsafeTarget().modelId)
   const [geminiOk, setGeminiOk] = useState(false)
@@ -56,22 +38,6 @@ export function ClaudeCodePanel() {
     setRepairModel(getFailsafeTarget().modelId)
     setGeminiOk(geminiAvailableForRestore())
   }, [])
-
-  const refresh = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      setStatus(await apiJson<ClaudeCodeStatus>('/api/claude-code/status', { errorMode: 'http' }))
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
 
   return (
     <Card>
@@ -82,12 +48,8 @@ export function ClaudeCodePanel() {
               <Terminal className="h-4 w-4" />
               Claude Code (your subscription)
             </CardTitle>
-            <CardDescription>
-              Uses your own locally-installed Claude Code subscription as the LLM — no API key.
-              Select it as the active provider (or per-phase) once it shows connected below.
-            </CardDescription>
           </div>
-          <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={loading}>
+          <Button variant="outline" size="sm" onClick={recheck} disabled={loading}>
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span className="ml-1">Recheck</span>
           </Button>
@@ -95,19 +57,8 @@ export function ClaudeCodePanel() {
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {error && (
-          <p className="text-destructive">Couldn't read CLI status: {error}</p>
+          <p className="text-destructive">Couldn't check Claude Code: {error}</p>
         )}
-
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge
-            ok={!!status?.installed}
-            label={status?.installed ? `CLI installed${status.version ? ` (${status.version})` : ''}` : 'CLI not found'}
-          />
-          <StatusBadge
-            ok={!!status?.authenticated}
-            label={status?.authenticated ? 'Logged in' : 'Login not detected'}
-          />
-        </div>
 
         {status?.tokenFromEnvironment ? (
           <p className="text-xs text-muted-foreground">
@@ -115,32 +66,8 @@ export function ClaudeCodePanel() {
             from here; remove it there to sign in or out from Settings.
           </p>
         ) : (
-          <ClaudeCodeSignIn signedIn={!!status?.authenticated} onChange={() => void refresh()} />
+          status && <CliSignInCard words={SIGN_IN_WORDS.claudeCode} status={status} onChange={recheck} />
         )}
-
-        {status && !status.installed && (
-          <p className="text-xs text-muted-foreground">
-            Claude Code isn't installed here yet. On a desktop install, install it from{' '}
-            <a className="underline" href="https://docs.claude.com/en/docs/claude-code" target="_blank" rel="noreferrer">
-              docs.claude.com/en/docs/claude-code
-            </a>{' '}
-            first. The Docker version downloads it for you when you press Sign in.
-          </p>
-        )}
-
-        {status?.installed && !status.authenticated && (
-          <p className="text-xs text-muted-foreground">
-            Couldn't confirm a signed-in session. On macOS the login may live in the Keychain, where it can't be
-            seen from here: if runs work, you can ignore this.
-          </p>
-        )}
-
-        <p className="text-xs text-muted-foreground">
-          Heads up: if <code className="rounded bg-muted px-1">ANTHROPIC_API_KEY</code> is set in
-          your environment it would override your subscription and bill the API. Tusk's Tomes
-          strips it from the CLI call, but it's cleanest to leave it unset. Each user brings their
-          own subscription, and Claude Code keeps its own login.
-        </p>
 
         {/* Explicit-content failsafe — off by default. */}
         <div className="rounded-md border border-border p-3">
@@ -152,6 +79,7 @@ export function ClaudeCodePanel() {
               onChange={(e) => {
                 setFailsafeOn(e.target.checked)
                 setClaudeFailsafeEnabled(e.target.checked)
+                keepFailsafe()
               }}
             />
             <span className="text-sm">
@@ -179,6 +107,7 @@ export function ClaudeCodePanel() {
                 onChange={(e) => {
                   setRepairModel(e.target.value)
                   setFailsafeTarget(e.target.value)
+                  keepFailsafe()
                 }}
                 className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
               >
@@ -200,7 +129,7 @@ export function ClaudeCodePanel() {
                 FAILSAFE_TARGETS.find((t) => t.modelId === repairModel)?.provider === 'gemini' && (
                   <p className="mt-1.5 text-amber-700 dark:text-amber-300">
                     ⚠ No Gemini key configured. Pick an OpenRouter option above, or add a Gemini key
-                    in Settings → API Keys.
+                    in Settings → AI and models.
                   </p>
                 )}
             </div>

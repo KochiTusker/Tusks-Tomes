@@ -16,7 +16,8 @@ from what is installed in it.
   environment. There is no PyTorch. On Intel and AMD PCs (`linux/amd64`) the
   NVIDIA libraries for graphics-card transcription are included. On Apple
   Silicon and other ARM machines (`linux/arm64`) there are no NVIDIA files.
-- **ffmpeg**, for reading audio and video files: the program that the
+- **ffmpeg**, for reading audio and video files and for making the Campaign
+  Wrapped video: the program that the
   `ffmpeg-static` npm package downloads when the image is built.
 - **Debian GNU/Linux** system packages (Python, git, certificates and the
   base system). Their licence texts are in `/usr/share/doc/<package>/copyright`
@@ -68,8 +69,8 @@ JavaScript wrapper, listed in `THIRD-PARTY-NOTICES.md`.
 
 Source offer: The ffmpeg program in this image is distributed under the GNU General Public License. You may ask for the complete corresponding source code of the exact build in this image. Write to the project through its repository's issue tracker and name the image version you have. This offer is valid for at least three years after this image was last offered for download.
 
-ffmpeg is only used to read audio and video files; plain text transcripts do not
-need it.
+ffmpeg is used to read audio and video files, and to make a Campaign Wrapped
+video when the user asks for one; plain text transcripts do not need it.
 
 ## Debian packages
 

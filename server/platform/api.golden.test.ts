@@ -259,6 +259,7 @@ describe('HTTP golden — ordered scenarios', () => {
       '/api/settings',
       '/api/personas',
       '/api/runs',
+      '/api/jobs',
       '/api/chronicle-library',
       '/api/sessions',
       '/api/addons',
@@ -267,7 +268,7 @@ describe('HTTP golden — ordered scenarios', () => {
       '/api/provider-keys',
       '/api/diagnostics/config',
       '/api/diagnostics/recent',
-      '/api/obsidian/status',
+      '/api/input-folder',
       '/api/whisper/status',
       '/api/whisper-cpp/status',
       '/api/local-llm/detect',
@@ -281,7 +282,6 @@ describe('HTTP golden — ordered scenarios', () => {
       '/api/sessions/no-such-session/live',
       '/api/sessions/no-such-session/sbv',
       '/api/sessions/no-such-session/transcribe/status',
-      '/api/docs/no-such-doc',
       '/api/no-such-route',
     ]) {
       await rec(rows, 'GET', p, p === '/api/no-such-route' ? { digestText: true } : {})
@@ -602,6 +602,7 @@ describe('HTTP golden — ordered scenarios', () => {
     await rec(rows, 'PUT', '/api/providers/gemini', { json: { key: '   ' } })
     await rec(rows, 'PUT', '/api/providers/gemini', { json: { key: 42 } })
     await rec(rows, 'POST', '/api/providers/gemini/test', { json: {}, label: 'no key stored yet' })
+    await rec(rows, 'POST', '/api/providers/openrouter/test', { json: { key: FIXTURE_KEY }, label: 'a key to try, not to save' })
     await rec(rows, 'POST', '/api/providers/openrouter/probe', { json: {}, label: 'no key stored yet' })
     await rec(rows, 'PUT', '/api/providers/gemini', { json: { key: `  ${FIXTURE_KEY}  ` } })
     await rec(rows, 'PUT', '/api/providers/geminiFree', { json: { key: `${FIXTURE_KEY}-free` } })
@@ -633,34 +634,12 @@ describe('HTTP golden — ordered scenarios', () => {
     await rec(rows, 'GET', '/api/lore/documents')
     await rec(rows, 'GET', '/api/lore/index')
 
-    const md = multipartBody('file', 'Note-Alpha.md', '# Place-Delta\n\nA fixture note.\n')
-    await rec(rows, 'POST', '/api/lore/documents', { rawBody: md.body, contentType: md.contentType })
-    await rec(rows, 'POST', '/api/lore/documents', { rawBody: md.body, contentType: md.contentType, label: 'duplicate' })
-    await rec(rows, 'POST', '/api/lore/documents?overwrite=1', { rawBody: md.body, contentType: md.contentType, label: 'overwrite' })
-    const bin = multipartBody('file', 'tool.exe', 'MZ', 'application/octet-stream')
-    await rec(rows, 'POST', '/api/lore/documents', { rawBody: bin.body, contentType: bin.contentType })
-    const noName = multipartBody('file', '..', 'x')
-    await rec(rows, 'POST', '/api/lore/documents', { rawBody: noName.body, contentType: noName.contentType })
-    await rec(rows, 'POST', '/api/lore/documents', { json: {} })
-    await rec(rows, 'POST', '/api/lore/documents', { json: { name: 'Migrated-Note.docx', text: 'migrated text' }, label: 'JSON migration path forces .txt' })
+    // Tomes no longer takes documents into the folder: what is in it is read.
+    await fs.writeFile(path.join(sandbox.paths.lore, 'Note-Alpha.md'), '# Place-Delta\n\nA fixture note.\n', 'utf8')
     await rec(rows, 'GET', '/api/lore/documents')
     await rec(rows, 'GET', '/api/lore/index')
 
-    await rec(rows, 'DELETE', '/api/lore/documents')
-    await rec(rows, 'DELETE', '/api/lore/documents?relPath=..%2F..%2Fescape.md')
-    await rec(rows, 'DELETE', '/api/lore/documents?relPath=tusks-lore.json')
-    await rec(rows, 'DELETE', '/api/lore/documents?relPath=missing.md')
-    await rec(rows, 'DELETE', '/api/lore/documents?relPath=Note-Alpha.md')
-    await rec(rows, 'DELETE', '/api/lore/documents?relPath=Migrated-Note.txt')
-    await rec(rows, 'GET', '/api/lore/documents')
-
-    await rec(rows, 'GET', '/api/lore/template', { statusOnly: true })
-    await rec(rows, 'POST', '/api/lore/migration/revert', { json: {} })
-    await rec(rows, 'POST', '/api/lore/migration/revert', { json: { relPath: '../../x.md' } })
-    await rec(rows, 'POST', '/api/lore/migration/revert', { json: { relPath: 'no-backup.md' } })
     await rec(rows, 'POST', '/api/lore/save-chronicle', { json: {} })
-    await rec(rows, 'POST', '/api/lore/convert-docx', { json: {} })
-    await rec(rows, 'POST', '/api/lore/remove-docx', { json: {} })
 
     // Choosing where the lore folder lives. TUSKS_LORE_DIR stays set here, so
     // the status keeps reporting the env folder even after a choice is saved.
@@ -674,7 +653,6 @@ describe('HTTP golden — ordered scenarios', () => {
     await rec(rows, 'PUT', '/api/lore/location', { json: { path: 'relative/dir' } })
     await rec(rows, 'PUT', '/api/lore/location', { json: { path: chosenParent }, label: 'creates Tusks-Lore inside' })
     await rec(rows, 'PUT', '/api/lore/location', { json: { path: chosenParent }, label: 'then uses it' })
-    await rec(rows, 'DELETE', '/api/lore/location')
     expect(rows).toMatchSnapshot()
   })
 
@@ -731,6 +709,9 @@ describe('HTTP golden — ordered scenarios', () => {
     await rec(rows, 'DELETE', '/api/sessions/no-such-session/upload-multitrack')
     await rec(rows, 'DELETE', '/api/sessions/no-such-session/audio')
     await rec(rows, 'DELETE', '/api/sessions/sess-alpha/audio', { label: 'fixture session' })
+    await rec(rows, 'GET', '/api/sessions/sess-alpha/original/none.zip')
+    await rec(rows, 'GET', '/api/sessions/sess-alpha/audio/nobody/none.wav')
+    await rec(rows, 'DELETE', '/api/sessions/sess-alpha/original')
     await rec(rows, 'DELETE', '/api/sessions/sess-alpha')
     await rec(rows, 'DELETE', '/api/sessions/sess-alpha', { label: 'second delete' })
     await rec(rows, 'GET', '/api/sessions')
@@ -808,39 +789,39 @@ describe('HTTP golden — ordered scenarios', () => {
     await rec(rows, 'GET', '/api/whisper-cpp/status')
     await rec(rows, 'POST', '/api/whisper-cpp/config', { json: {} })
 
-    // Obsidian read-only vault source.
+    // The Input folder: a vault (a folder holding .obsidian) or any folder,
+    // only ever read.
     const vault = path.join(sandbox.root, 'obsidian-vault')
-    await fs.mkdir(vault, { recursive: true })
+    await fs.mkdir(path.join(vault, '.obsidian'), { recursive: true })
     await fs.writeFile(path.join(vault, 'Place-Delta.md'), '---\naliases: [Delta-Place]\ntype: location\n---\n# Place-Delta\nA fixture place.\n', 'utf8')
-    await rec(rows, 'GET', '/api/obsidian/status')
-    await rec(rows, 'GET', '/api/obsidian/convertible')
-    await rec(rows, 'POST', '/api/obsidian/convert', { json: {} })
-    await rec(rows, 'POST', '/api/obsidian/reindex', { json: {} })
-    await rec(rows, 'GET', '/api/obsidian/readiness')
-    await rec(rows, 'GET', '/api/obsidian/preview')
-    await rec(rows, 'POST', '/api/obsidian/generate-claude-md', { json: {} })
-    // A vault read in the browser: each copy route refusing what it cannot take.
-    await rec(rows, 'POST', '/api/obsidian/copy/begin', { json: {} })
-    await rec(rows, 'POST', '/api/obsidian/copy/files', { json: { uploadId: 'no-such-upload', files: [] } })
-    await rec(rows, 'POST', '/api/obsidian/copy/finish', { json: { uploadId: 'no-such-upload' } })
-    await rec(rows, 'DELETE', '/api/obsidian/copy')
-    await rec(rows, 'POST', '/api/obsidian/config', { json: { enabled: true, vaultPath: '' } })
-    await rec(rows, 'POST', '/api/obsidian/config', { json: { enabled: true, vaultPath: 'relative/path' } })
-    await rec(rows, 'POST', '/api/obsidian/config', { json: { enabled: true, vaultPath: path.join(sandbox.root, 'missing-vault') } })
-    await rec(rows, 'POST', '/api/obsidian/config', { json: { enabled: true, vaultPath: vault, modeB: false, useClaudeMdContext: false } })
-    await rec(rows, 'GET', '/api/obsidian/status')
-    await rec(rows, 'GET', '/api/obsidian/convertible')
-    await rec(rows, 'POST', '/api/obsidian/convert', { json: {} })
-    await rec(rows, 'POST', '/api/obsidian/convert', { json: { paths: [] } })
-    await rec(rows, 'POST', '/api/obsidian/convert', { json: { paths: [1] } })
-    await rec(rows, 'POST', '/api/obsidian/reindex', { json: {} })
-    await rec(rows, 'GET', '/api/obsidian/readiness')
-    await rec(rows, 'GET', '/api/obsidian/preview?limit=1')
-    await rec(rows, 'GET', '/api/lore/documents', { label: 'obsidian source overrides the lore folder' })
-    await rec(rows, 'GET', '/api/lore/index', { label: 'obsidian source overrides the lore folder' })
-    await rec(rows, 'POST', '/api/obsidian/generate-claude-md', { json: {} })
-    await rec(rows, 'POST', '/api/obsidian/generate-claude-md', { json: {}, label: 'already exists' })
-    await rec(rows, 'POST', '/api/obsidian/config', { json: { enabled: false, vaultPath: '' }, label: 'switch the source off again' })
+    await rec(rows, 'GET', '/api/input-folder')
+    await rec(rows, 'POST', '/api/input-folder/refresh', { json: {} })
+    await rec(rows, 'GET', '/api/input-folder/vault-map')
+    // A folder read in the browser: each copy route refusing what it cannot take.
+    await rec(rows, 'POST', '/api/input-folder/copy/plan', { json: {} })
+    await rec(rows, 'POST', '/api/input-folder/copy/plan', { json: { name: 'Vault-Alpha', files: 'nope' } })
+    await rec(rows, 'POST', '/api/input-folder/copy/files', { json: { uploadId: 'no-such-upload', files: [] } })
+    await rec(rows, 'POST', '/api/input-folder/copy/finish', { json: { uploadId: 'no-such-upload' } })
+    await rec(rows, 'PUT', '/api/input-folder', { json: { path: '' } })
+    await rec(rows, 'PUT', '/api/input-folder', { json: { path: 'relative/path' } })
+    await rec(rows, 'PUT', '/api/input-folder', { json: { path: path.join(sandbox.root, 'missing-vault') } })
+    await rec(rows, 'PUT', '/api/input-folder', { json: { path: vault } })
+    await rec(rows, 'GET', '/api/input-folder')
+    await rec(rows, 'POST', '/api/input-folder/refresh', { json: {} })
+    await rec(rows, 'GET', '/api/input-folder/vault-map')
+    await rec(rows, 'PUT', '/api/input-folder/vault-map', { json: {} })
+    await rec(rows, 'GET', '/api/lore/documents', { label: 'the Input folder overrides the lore folder' })
+    await rec(rows, 'GET', '/api/lore/index', { label: 'the Input folder overrides the lore folder' })
+    const plainFolder = path.join(sandbox.root, 'plain-folder')
+    await fs.mkdir(plainFolder, { recursive: true })
+    await fs.writeFile(path.join(plainFolder, 'Faction-Echo.md'), '# Faction-Echo\nA fixture faction.\n', 'utf8')
+    await rec(rows, 'PUT', '/api/input-folder', { json: { path: plainFolder }, label: 'any folder of files' })
+    await rec(rows, 'GET', '/api/lore/documents', { label: 'a folder that is not a vault' })
+    await rec(rows, 'GET', '/api/lore/index', { label: 'a folder that is not a vault' })
+    await rec(rows, 'GET', '/api/input-folder/vault-map', { label: 'a folder that is not a vault has no map' })
+    // allowlist:dangerous-fs-rm
+    await fs.rm(plainFolder, { recursive: true, force: true })
+    await rec(rows, 'GET', '/api/input-folder', { label: 'the folder has gone' })
     await rec(rows, 'GET', '/api/lore/documents', { label: 'back on the lore folder' })
 
     // Vault pairing (TUSKS_VAULT_DIR fixture).
@@ -895,9 +876,14 @@ describe('HTTP golden — ordered scenarios', () => {
         ['POST', '/api/codex/generate'],
         ['GET', '/api/whisper-cpp/status'],
         ['GET', '/api/local-llm/unsloth-config'],
-        ['GET', '/api/obsidian/status'],
+        ['GET', '/api/input-folder'],
         ['GET', '/api/personas'],
         ['GET', '/api/sessions'],
+        ['GET', '/api/jobs'],
+        ['GET', '/api/jobs/job-alpha'],
+        ['POST', '/api/jobs'],
+        ['POST', '/api/jobs/job-alpha/resume'],
+        ['DELETE', '/api/jobs/job-alpha'],
       ] as const) {
         await rec(rows, m, p, { ...o, json: m === 'GET' ? undefined : {}, statusOnly: p === '/api/system/info' })
       }
@@ -914,6 +900,8 @@ describe('HTTP golden — ordered scenarios', () => {
       await rec(rows, 'POST', '/api/settings', { ...o, json: {}, label: 'LAN writes on' })
       await rec(rows, 'POST', '/api/claude-code/generate', { ...o, json: { prompt: 'p' }, label: 'LAN writes on' })
       await rec(rows, 'POST', '/api/codex/generate', { ...o, json: { prompt: 'p' }, label: 'LAN writes on' })
+      await rec(rows, 'GET', '/api/jobs', { ...o, label: 'LAN writes on' })
+      await rec(rows, 'POST', '/api/jobs', { ...o, json: {}, label: 'LAN writes on' })
     } finally {
       await lanOn.close()
     }
@@ -927,6 +915,27 @@ describe('HTTP golden — ordered scenarios', () => {
     await rec(rows, 'POST', '/api/chronicle/save', { json: {}, headers: { Origin: 'http://127.0.0.1:5173' } })
     await rec(rows, 'POST', '/api/chronicle/save', { json: {}, headers: { Origin: 'not a url' } })
     await rec(rows, 'GET', '/api/health', { headers: { Origin: 'http://evil.example' }, label: 'GET is never origin-checked' })
+    expect(rows).toMatchSnapshot()
+  })
+
+  // -------------------------------------------------------------------------
+  // What a run does once it is on is in server/features/server-runs/.
+  it('13b runs on the server: refused when switched off, and ids that name no run', async () => {
+    const rows: Row[] = []
+    await rec(rows, 'POST', '/api/settings', { json: { serverRuns: false } })
+    const start = { transcript: 'PC-Alpha speaks.', campaign: 'Campaign-Alpha', sessionNumber: 1 }
+    await rec(rows, 'POST', '/api/jobs', { json: start })
+    await rec(rows, 'POST', '/api/jobs', { json: { ...start, transcript: ' ' } })
+    await rec(rows, 'POST', '/api/jobs', { json: { transcript: 'PC-Alpha speaks.' } })
+    await rec(rows, 'GET', '/api/jobs')
+    for (const id of ['job-alpha', '..%2F..%2Fsettings']) {
+      await rec(rows, 'GET', `/api/jobs/${id}`)
+      for (const act of ['answers', 'outputs', 'pause', 'stop', 'resume']) {
+        await rec(rows, 'POST', `/api/jobs/${id}/${act}`, { json: {} })
+      }
+      await rec(rows, 'DELETE', `/api/jobs/${id}`)
+    }
+    await rec(rows, 'POST', '/api/settings', { json: { serverRuns: true } })
     expect(rows).toMatchSnapshot()
   })
 
@@ -972,17 +981,14 @@ describe('HTTP golden — routes deliberately not exercised', () => {
     'POST /api/updater/check': 'runs git fetch against the real checkout',
     'POST /api/updater/apply': 'pulls and restarts the app',
     'POST /api/lore/index/rebuild': 'rebuilds from the real alias-index manager state',
-    'GET /api/lore/migration/preview': 'spawns node on scripts/lore/extract-aliases.mjs',
-    'POST /api/lore/migration/apply': 'spawns node on scripts/lore/extract-aliases.mjs',
     'GET /api/lore/status | documents before the lore folder exists': 'detection falls back to scanning real sibling folders and probe-writes into them',
-    'POST /api/obsidian/pick-folder': 'opens a native folder dialog',
+    'POST /api/input-folder/pick': 'opens a native folder dialog',
     'POST /api/lore/location/pick': 'opens a native folder dialog',
-    'POST /api/obsidian/graphify-build': 'spawns the graphify CLI',
     'POST /api/sessions/:id/transcribe (valid id)': 'starts the Whisper worker; only the invalid-id guard is pinned',
     'POST /api/sessions/upload-multitrack (with files)': 'extracts audio with ffmpeg; only the no-files error is pinned',
     'POST /api/sessions/:id/append-multitrack (with files)': 'extracts audio with ffmpeg; only the no-files error is pinned',
     'POST /api/parse/docx (with a file)': 'parser output is library-version dependent',
-    'GET /api/docs (content), GET /api/docs/:slug (known slug)': 'enumerates the repo docs/ tree, which changes with every documentation edit; only the shape and the 404 are pinned',
+    'GET /api/docs (content)': 'holds every guide, which changes with every documentation edit; only the shape is pinned',
     'GET /api/system/info (values)': 'host hardware; only the shape is pinned',
   }
   it('lists the skipped routes', () => {

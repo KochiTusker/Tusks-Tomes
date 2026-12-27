@@ -1,0 +1,266 @@
+{
+  "outputs": {
+    "grounded": "6ab0e4aad40b",
+    "questions": "0047e859e9f0",
+    "chronicle": "db57b20b78f5",
+    "polished": "db57b20b78f5",
+    "extras": "b27138a4957c",
+    "condensed": "e42d6c93f91f",
+    "events": "a57e95d6a014"
+  },
+  "calls": [
+    {
+      "n": 1,
+      "method": "GET",
+      "url": "/api/provider-keys",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 2,
+      "method": "GET",
+      "url": "/api/settings",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 3,
+      "method": "GET",
+      "url": "/api/profiles",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 4,
+      "method": "GET",
+      "url": "/api/routing",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 5,
+      "method": "PUT",
+      "url": "/api/routing",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 64,
+        "sha256": "28cd37fc572ef2fa77e85f704d5936806e8840e9d3a138c9a54489e125d25f56",
+        "start": "{\"version\":3,\"lastSelectedProvider\":\"codex\",\"geminiTier\":\"paid\"}"
+      }
+    },
+    {
+      "n": 6,
+      "method": "GET",
+      "url": "/api/providers/availability",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 7,
+      "method": "GET",
+      "url": "/api/glossary",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 8,
+      "method": "GET",
+      "url": "/api/speakers",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 9,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 19504,
+        "sha256": "b07995d3ada413ca8578f4cb413a9e288e14ee34f3693eb249c3641f35a52dc7",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    },
+    {
+      "n": 10,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 16684,
+        "sha256": "fa2813e9411727a84c6338c681caf4a7e9a6fa1f7f551618e14451965e442708",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    },
+    {
+      "n": 11,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 15209,
+        "sha256": "55c8d75d7b5a607e1fbb48823dd6b1960cc82af226126bbadaccd789c166fe3e",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    },
+    {
+      "n": 12,
+      "method": "GET",
+      "url": "/api/sessions",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 13,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 33717,
+        "sha256": "6130eca8bb25ab62ec3d24e753844daeebd4831dccfe331ea7bc554409b5caaf",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    },
+    {
+      "n": 14,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 27962,
+        "sha256": "2fc92ae9b8090a6239d49695fca839faa9aa286b134fef10692a5c6d9636146f",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    },
+    {
+      "n": 15,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 24839,
+        "sha256": "9d211d73eb308fedd83b5e52bef580a4e7cad652636a8ea176c9d49414d7c806",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    },
+    {
+      "n": 16,
+      "method": "GET",
+      "url": "/api/personas",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 17,
+      "method": "GET",
+      "url": "/api/lore/index",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 18,
+      "method": "GET",
+      "url": "/api/openrouter/models",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 19,
+      "method": "GET",
+      "url": "/api/sessions",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 20,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 38197,
+        "sha256": "2de0a764559689d5d180f8d7f5826db5ac2e1fc6c84e7903bb837221b5a7533c",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    },
+    {
+      "n": 21,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 24917,
+        "sha256": "61637f47eb349b208d5003e3b840b4699c2403eddd53f43a0d53888a6900c259",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    },
+    {
+      "n": 22,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 44204,
+        "sha256": "25ac694b4928dc24fae38a4eb4aef5e8aa8f71a478684e1598a51eeb9e7e08f5",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    },
+    {
+      "n": 23,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 38210,
+        "sha256": "92ac8b8bf7bb949a7f8d0ce1576084eed8b0b5e8c6c5235759c7114f2a75d232",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    },
+    {
+      "n": 24,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 3845,
+        "sha256": "1269c121e1db7f7197578cf7f8c52526a5823cfe8cc2b75a6baf97ad5870a397",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    },
+    {
+      "n": 25,
+      "method": "POST",
+      "url": "/api/codex/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 13174,
+        "sha256": "1604230256f7d998f9eebd477270509585b8c445a87e8e4b7ac260d9cecd5652",
+        "start": "{\"model\":\"gpt-5.5\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chro"
+      }
+    }
+  ]
+}

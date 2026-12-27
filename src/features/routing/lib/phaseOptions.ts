@@ -14,6 +14,7 @@ import type { CloudKeyOption, AvailabilityCache } from '@/features/providers'
 import {
   availableModelsFor,
   handlesMatureContent,
+  isTextPipelineModel,
   type OpenRouterModelInfo,
   buildLiveRateResolver,
   type LiveRateResolver,
@@ -28,6 +29,8 @@ import {
   lineageMeasurement,
   phaseCost,
 } from './phaseGrades'
+import type { PhaseRouteEntry } from '@shared/engine/routing/routing'
+import { isSpecialtyGeminiModel } from '@shared/models/geminiTier'
 import { type DeveloperPick, pickFor, pickRank, vendorLabel, vendorOf } from './developerPicks'
 
 /**
@@ -474,3 +477,29 @@ export function foldersHolding(options: PhaseOption[], selectedKey: string | nul
   if (selected.connection === 'openrouter') open.add(vendorFolder(selected.vendor))
   return open
 }
+
+/** Is this a saved choice that cannot write text for a step? The list no
+ *  longer offers it, but it stays as saved, so its row has to say why. */
+export function cannotWrite(provider: string | undefined, modelId: string, catalogue: OpenRouterModelInfo[]): boolean {
+  if (provider === 'gemini') return isSpecialtyGeminiModel(modelId)
+  if (provider !== 'openrouter') return false
+  const listed = catalogue.find((m) => m.id === modelId)
+  return listed !== undefined && !isTextPipelineModel(listed)
+}
+
+/** The key or plan a saved choice is reached by, where that is connected. */
+export const connectionOf = (entry: PhaseRouteEntry, cloudKeyOptions: CloudKeyOption[]): CloudKeyOption | undefined =>
+  entry.target === 'cloud'
+    ? cloudKeyOptions.find((c) => c.provider === entry.cloudProvider && (c.provider !== 'gemini' || !entry.geminiTier || entry.geminiTier === 'auto' || c.geminiTier === entry.geminiTier))
+    : undefined
+
+/** What is saved when this one is picked: a Gemini model on the key it was listed under. */
+export function entryFor(o: PhaseOption, cloudKeyOptions: CloudKeyOption[]): PhaseRouteEntry {
+  if (o.provider === 'local') return { target: 'local', modelId: o.modelId, baseUrl: o.baseUrl }
+  const tier = cloudKeyOptions.find((c) => o.key === `cloud:${c.id}:${o.modelId}`)?.geminiTier
+  return { target: 'cloud', cloudProvider: o.provider, geminiTier: o.provider === 'gemini' ? (tier ?? 'auto') : undefined, modelId: o.modelId }
+}
+
+/** The one a saved choice is, in the list it was picked from. */
+export const optionFor = (entry: PhaseRouteEntry, options: PhaseOption[], cloudKeyOptions: CloudKeyOption[]): PhaseOption | undefined =>
+  options.find((o) => o.key === (entry.target === 'local' ? `local:${entry.baseUrl}:${entry.modelId}` : `cloud:${connectionOf(entry, cloudKeyOptions)?.id}:${entry.modelId}`))

@@ -9,8 +9,12 @@ import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/platform/ui/card'
 import { Button } from '@/platform/ui/button'
 import { PlayCircle, Trash2, History } from 'lucide-react'
-import { deleteRun, listRuns } from '@/features/pipeline/lib/runStorage'
-import { CHECKPOINT_SCHEMA_VERSION, type RunCheckpointSummary } from '@/features/pipeline/lib/runCheckpoint'
+import { Button as DeskButton, Card as DeskCard } from '@/platform/desk'
+import { DESK } from '@/platform/lib/look'
+import { formatAgo } from '@/platform/lib/relativeTime'
+import { STEP_NAMES } from '../lib/steps'
+import { deleteRun, listRuns } from '@shared/engine/pipeline/runStorage'
+import { CHECKPOINT_SCHEMA_VERSION, type RunCheckpointSummary } from '@shared/engine/pipeline/runCheckpoint'
 
 const PHASE_LABEL: Record<number, string> = {
   1: 'Phase 1 — Grounding',
@@ -18,6 +22,15 @@ const PHASE_LABEL: Record<number, string> = {
   3: 'Phase 3 — Chronicle',
   4: 'Phase 4 — Extras',
   6: 'Phase 5 — Condense',
+}
+
+/** A checkpoint numbers its steps; the page names them. */
+const STEP: Record<number, string> = {
+  1: STEP_NAMES.phase1_ground,
+  2: STEP_NAMES.phase2_audit,
+  3: STEP_NAMES.phase3_chronicle,
+  4: STEP_NAMES.phase4_extras,
+  6: STEP_NAMES.phase6_condense,
 }
 
 function fmtRelative(iso: string): string {
@@ -35,9 +48,11 @@ function fmtRelative(iso: string): string {
 
 type Props = {
   onResume: (runId: string) => void
+  /** Another run is being started just now. */
+  disabled?: boolean
 }
 
-export function ResumeRunBanner({ onResume }: Props) {
+export function ResumeRunBanner({ onResume, disabled = false }: Props) {
   const [runs, setRuns] = useState<RunCheckpointSummary[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -67,6 +82,40 @@ export function ResumeRunBanner({ onResume }: Props) {
     } catch (err) {
       toast.error(`Delete failed: ${(err as Error).message}`)
     }
+  }
+
+  if (DESK) {
+    return (
+      <DeskCard title="Paused earlier">
+        <ul className="w-full divide-y">
+          {runs.map((run) => {
+            const tooOld = run.schemaVersion !== CHECKPOINT_SCHEMA_VERSION
+            const { phase, chunkIndex, totalChunks } = run.progress
+            return (
+              <li key={run.runId} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3">
+                <div className="min-w-[min(100%,16rem)] flex-1">
+                  <p className="font-semibold">
+                    {run.campaign?.trim() ? `${run.campaign.trim()}, session ${run.sessionNumber}` : `Session ${run.sessionNumber}`}
+                  </p>
+                  <p className="desk-quiet">
+                    {STEP[phase] ?? 'Under way'}
+                    {totalChunks > 0 && `, part ${Math.min(chunkIndex + 1, totalChunks)} of ${totalChunks}`}. Paused {formatAgo(run.pausedAt)}
+                    {run.pausedReason === 'quota' && ', when your allowance was used up'}.
+                  </p>
+                  {tooOld && <p className="desk-quiet">An older version of Tomes saved this, so it can&apos;t be carried on. Start the session again.</p>}
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <DeskButton go={!tooOld} disabled={tooOld || disabled} onClick={() => onResume(run.runId)}>
+                    Resume
+                  </DeskButton>
+                  <DeskButton onClick={() => void handleDelete(run.runId)}>Delete</DeskButton>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      </DeskCard>
+    )
   }
 
   return (
@@ -106,7 +155,7 @@ export function ResumeRunBanner({ onResume }: Props) {
                 <Button
                   size="sm"
                   variant="default"
-                  disabled={incompatible}
+                  disabled={incompatible || disabled}
                   onClick={() => onResume(run.runId)}
                 >
                   <PlayCircle className="mr-1 h-4 w-4" />

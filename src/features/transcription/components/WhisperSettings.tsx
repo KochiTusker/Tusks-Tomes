@@ -1,4 +1,4 @@
-import { apiJson } from '@/platform/apiClient'
+import { apiJson } from '@shared/engine/platform/apiClient'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { BookOpen, CheckCircle2, Mic, MicOff, Trash2 } from 'lucide-react'
@@ -6,9 +6,13 @@ import { Button } from '@/platform/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/platform/ui/card'
 import { openHelpDoc } from '@/features/help'
 import { readInstallEvents } from '@/features/transcription/lib/addonInstallStream'
+import { WHISPER_BUILT_IN_NOTE } from '@/features/transcription/lib/builtInWhisper'
+import { placeName } from '@/platform/lib/look'
 
 type WhisperStatus = {
   ready: boolean
+  /** False on a read-only install (built into an image): no Uninstall. */
+  removable?: boolean
   error?: string
 }
 
@@ -23,7 +27,7 @@ export function WhisperSettings() {
 
   async function fetchStatus() {
     try {
-      setStatus(await apiJson<WhisperStatus>('/api/whisper/status', { errorMode: 'http' }))
+      setStatus(await apiJson<WhisperStatus>('/api/whisper/status', { errorMode: 'json' }))
     } catch (err) {
       setStatus({ ready: false, error: (err as Error).message })
     }
@@ -106,8 +110,8 @@ export function WhisperSettings() {
         </CardTitle>
         <CardDescription>
           {isReady
-            ? 'Whisper is ready. Upload Craig recordings from the Sessions tab and transcribe them locally.'
-            : 'Optional — enables local audio transcription from Craig recordings. Without it, paste a transcript directly into the Chronicle tab. Requires Python 3.10–3.12 on your PATH.'}
+            ? `Whisper is ready. Upload Craig recordings from the ${placeName('upload')} and transcribe them locally.`
+            : 'Optional — enables local audio transcription from Craig recordings. Without it, paste a transcript directly into the ' + placeName('chronicle') + '. Requires Python 3.10–3.12 on your PATH.'}
         </CardDescription>
         <button
           type="button"
@@ -135,7 +139,10 @@ export function WhisperSettings() {
               {installing ? 'Installing…' : 'Install Whisper'}
             </Button>
           )}
-          {isReady && (
+          {isReady && status?.removable === false && (
+            <p className="text-xs text-muted-foreground">{WHISPER_BUILT_IN_NOTE}</p>
+          )}
+          {isReady && status?.removable !== false && (
             <Button
               variant="ghost"
               size="sm"

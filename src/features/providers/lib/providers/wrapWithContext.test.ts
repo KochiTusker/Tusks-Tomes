@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { wrapWithContext } from './gemini'
+import { wrapWithContext } from '@shared/engine/providers/providers/gemini'
 
 describe('wrapWithContext — diagnostic annotation preservation', () => {
   it('returns the base error unchanged when no contextLabel is provided', () => {
@@ -47,7 +47,7 @@ describe('wrapWithContext — diagnostic annotation preservation', () => {
   })
 })
 
-import { wrapWithContext as wrapPlain } from './shared'
+import { wrapWithContext as wrapPlain } from '@shared/engine/providers/providers/shared'
 
 describe('shared wrapWithContext without carryFlags', () => {
   it('keeps the cause but not the original error flags', () => {

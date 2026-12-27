@@ -14,7 +14,7 @@
 //   - privacy disclosure   (which upstream serves it, and on what data policy)
 //
 // Prices in the raw feed are USD per token as decimal STRINGS. Everything here
-// converts to USD per MILLION tokens to match src/features/providers/lib/pricing.ts.
+// converts to USD per MILLION tokens to match shared/engine/providers/pricing.ts.
 //
 // NOTE: do NOT reuse this shape for speech-to-text pricing. On the STT models
 // the pricing.prompt field is not unit-normalised across providers — the same

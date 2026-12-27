@@ -16,8 +16,8 @@ import {
   hasUnverified,
   optgroupLabel,
 } from './availableModels'
-import type { CloudKeyOption } from './cloudKeys'
-import { STATIC_PROVIDER_MODELS } from './cloudKeys'
+import type { CloudKeyOption } from '@shared/engine/providers/cloudKeys'
+import { STATIC_PROVIDER_MODELS } from '@shared/engine/providers/cloudKeys'
 
 const geminiPaidOpt: CloudKeyOption = {
   id: 'gemini-paid',

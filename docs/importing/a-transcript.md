@@ -1,5 +1,7 @@
 # Import a transcript
 
+<sub>Last edited 23 December 2026. Last checked for Tomes 3.0.0</sub>
+
 The simplest route in: you already have the text, and Tomes turns it into a
 chronicle. Nothing to install, no GPU, no Python.
 
@@ -9,7 +11,8 @@ a transcript someone else produced.
 
 ## The short version
 
-1. Open the **Chronicle** tab.
+1. On **Home**, press **Add a session**. On a new install,
+   [connect an AI](../getting-started/quickstart.md#step-2--configure-once) first.
 2. Paste your transcript into the **Raw transcript** box.
 3. Set a campaign name and session number, then **Begin the Chronicle**.
 
@@ -21,11 +24,10 @@ other two routes feed.
 The pipeline works from whatever it's given, but it works better with some
 structure:
 
-- **Speaker labels help enormously.** A line like `[Kaziel] I open the door` is
+- **Speaker labels help enormously.** A line like `[Quillfeather] I open the door` is
   far easier to attribute than a bare stream of prose. If your source has them
   in any form, keep them.
-- **Timestamps are optional.** They give the chunker better segmentation
-  boundaries, but plain text is perfectly workable.
+- **Timestamps are not needed.** Loading an `.sbv` file takes them out.
 - **Length is not a problem.** The chunker sizes input to whichever model each
   phase is routed to; a three-hour session is ordinary.
 
@@ -33,7 +35,7 @@ structure:
 > **A glossary matters more than the transcript's polish.** Phase 1 grounds
 > names against your glossary and lore, so a transcript riddled with misheard
 > fantasy names still comes out right — provided the correct spellings are in
-> the [Tome of Lore](../settings/configuration.md). Fix a name once and it
+> your [lore folder](../extras/obsidian-vault.md). Fix a name once and it
 > stays fixed for every future session.
 
 ## On an AMD or Intel GPU? Read this before you go hunting

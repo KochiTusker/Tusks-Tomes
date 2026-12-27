@@ -116,6 +116,7 @@ export async function createSandbox(prefix = 'tt-golden-'): Promise<Sandbox> {
 
 const ISO_RE = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
+const CAMPAIGN_ID_RE = /campaign-[0-9a-f]{16}/g
 const MASKED_KEYS = new Set(['uptimeMs', 'serverNow', 'ts'])
 
 function pathVariants(p: string): string[] {
@@ -146,7 +147,7 @@ export function makeNormaliser(
       }
     }
     if (touched) out = out.split('\\').join('/')
-    out = (maskIso ? out.replace(ISO_RE, '<ISO>') : out).replace(UUID_RE, '<UUID>')
+    out = (maskIso ? out.replace(ISO_RE, '<ISO>') : out).replace(UUID_RE, '<UUID>').replace(CAMPAIGN_ID_RE, '<CAMPAIGN>')
     if (digestOver > 0 && out.length > digestOver) {
       // Long prose (seed prompts, templates) is pinned by length + hash so the
       // snapshot stays reviewable while any change still fails the test.
@@ -395,6 +396,12 @@ function makeChild(rec: SpawnRecord, outcome: SpawnOutcome) {
 }
 
 function fakeSpawn(command: string, args: readonly string[] = [], options: Record<string, unknown> = {}) {
+  if (command === 'taskkill') {
+    // How a CLI is stopped on Windows. Shown as the stop it is, not as another
+    // process, so a recording reads the same on every machine.
+    for (const rec of state().records) rec.killed = true
+    return new EventEmitter()
+  }
   const rec: SpawnRecord = {
     command,
     args: [...args],

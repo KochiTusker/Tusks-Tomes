@@ -10,8 +10,8 @@ describe('inferDocType', () => {
   it('matches Characters.md → characters/character', () => {
     expect(inferDocType('Characters.md')).toEqual({ docType: 'characters', entityType: 'character' })
   })
-  it('matches Countries-Caelovar.md → countries/country', () => {
-    expect(inferDocType('Countries-Caelovar.md')).toEqual({ docType: 'countries', entityType: 'country' })
+  it('matches Countries-Rimecrown.md → countries/country', () => {
+    expect(inferDocType('Countries-Rimecrown.md')).toEqual({ docType: 'countries', entityType: 'country' })
   })
   it('falls back to other/other for unrecognised names', () => {
     expect(inferDocType('Random Notes.md')).toEqual({ docType: 'other', entityType: 'other' })
@@ -24,27 +24,27 @@ describe('extractEntities', () => {
 
 This is an intro.
 
-# Durgin Ironheart
+# Brontar Flintmantle
 
-- Character Name: Durgin Ironheart
-- Character Alias: Durgin Stonecrown, The Granite Vanguard
+- Character Name: Brontar Flintmantle
+- Character Alias: Brontar Slatebrow, The Basalt Warden
 - Race: Dwarf
 
 Background prose here.
 
-# Fimble Bronzebolt
+# Pindlewick Copperspoon
 
-- Character Name: Fimble Bronzebolt
-- Character Alias: The Tinkerer
+- Character Name: Pindlewick Copperspoon
+- Character Alias: The Clockmender
 - Race: Gnome
 `
     const result = extractEntities(md, 'Characters.md')
     expect(result.docType).toBe('characters')
     expect(result.entities).toHaveLength(2)
-    expect(result.entities[0].name).toBe('Durgin Ironheart')
-    expect(result.entities[0].aliases).toEqual(['Durgin Stonecrown', 'The Granite Vanguard'])
-    expect(result.entities[1].name).toBe('Fimble Bronzebolt')
-    expect(result.entities[1].aliases).toEqual(['The Tinkerer'])
+    expect(result.entities[0].name).toBe('Brontar Flintmantle')
+    expect(result.entities[0].aliases).toEqual(['Brontar Slatebrow', 'The Basalt Warden'])
+    expect(result.entities[1].name).toBe('Pindlewick Copperspoon')
+    expect(result.entities[1].aliases).toEqual(['The Clockmender'])
   })
 
   it('filters SESSION-marker H1s out', () => {
@@ -60,7 +60,7 @@ Session 23 content here.
 
 Session 22 content here.
 `
-    const result = extractEntities(md, 'Too Many Bruisers - Session Logs.md')
+    const result = extractEntities(md, 'The Lantern Road - Session Logs.md')
     expect(result.entities).toEqual([])
   })
 
@@ -69,48 +69,48 @@ Session 22 content here.
 
 Intro.
 
-# Astriara
+# Lumenna
 
 A goddess.
 
-# Bhargo
+# Grondak
 
 Another goddess.
 `
     const result = extractEntities(md, 'Deities.md')
     const names = result.entities.map((e) => e.name)
-    expect(names).toEqual(['Astriara', 'Bhargo'])
+    expect(names).toEqual(['Lumenna', 'Grondak'])
   })
 
   it('promotes paragraph-style headings when the file has no # markers', () => {
-    const md = `Caelovar Overview
+    const md = `Rimecrown Overview
 
-Caelovar is the Western continent in the world, defined by its mountains and fractured nations after the collapse of Manus Titanum.
+Rimecrown is a chain of islands joined by rope bridges, where every harbour keeps its own calendar and nobody agrees on the date.
 
-The Badlands
+The Alderwhistle
 
-The Badlands refers to two ungoverned regions of Caelovar with long histories of conflict and a strong criminal presence.
+The Alderwhistle are tidal flats that vanish twice a day, crossed only by the bell-ringers who sell safe passage to travellers.
 
-Caelum Ardens
+Harrow Spire
 
-Caelum Ardens is a city-state that emerged out of the Hundred Years War after the collapse of the dwarven empire of Manus Titanum.
+Harrow Spire is a lighthouse town built inside a hollow cliff, famous for its glass gardens and its very poor soup.
 `
-    const result = extractEntities(md, 'Countries-Caelovar.md')
+    const result = extractEntities(md, 'Countries-Rimecrown.md')
     expect(result.promotedHeadings).toBe(true)
     const names = result.entities.map((e) => e.name)
-    expect(names).toContain('The Badlands')
-    expect(names).toContain('Caelum Ardens')
+    expect(names).toContain('The Alderwhistle')
+    expect(names).toContain('Harrow Spire')
   })
 
   it('promotes when followed by Capital: structural-key line', () => {
-    const md = `Sylvarum Libertas
+    const md = `Fernhollow Reach
 
 Capital: None
 
-Location: East of Caelovar
+Location: East of Rimecrown
 `
-    const result = extractEntities(md, 'Countries-Virelia.md')
-    expect(result.entities.some((e) => e.name === 'Sylvarum Libertas')).toBe(true)
+    const result = extractEntities(md, 'Countries-Ostermoor.md')
+    expect(result.entities.some((e) => e.name === 'Fernhollow Reach')).toBe(true)
   })
 
   it('parses bold-style **Alias**: format (Patrons.md style)', () => {
@@ -118,17 +118,17 @@ Location: East of Caelovar
 
 Intro.
 
-# Esochrein
+# Umbrelith
 
-**Alias**: Scribe of the Waning Hour
+**Alias**: Keeper of the Ninth Candle
 
 **Symbol**: A quill
 
 Mythology prose follows.
 `
     const result = extractEntities(md, 'Patrons.md')
-    expect(result.entities[0].name).toBe('Esochrein')
-    expect(result.entities[0].aliases).toEqual(['Scribe of the Waning Hour'])
+    expect(result.entities[0].name).toBe('Umbrelith')
+    expect(result.entities[0].aliases).toEqual(['Keeper of the Ninth Candle'])
   })
 })
 
@@ -138,21 +138,21 @@ describe('renderFrontmatter', () => {
       docType: 'characters',
       entities: [
         {
-          name: 'Durgin Ironheart',
+          name: 'Brontar Flintmantle',
           type: 'character',
-          aliases: ['Durgin Stonecrown', 'The Granite Vanguard'],
+          aliases: ['Brontar Slatebrow', 'The Basalt Warden'],
           affiliations: [],
-          section: 'Durgin Ironheart',
+          section: 'Brontar Flintmantle',
         },
       ],
       promotedHeadings: false,
     })
     expect(yaml).toMatch(/^---\nschema: 1\n/)
     expect(yaml).toContain('docType: characters')
-    expect(yaml).toContain('  - name: Durgin Ironheart')
+    expect(yaml).toContain('  - name: Brontar Flintmantle')
     expect(yaml).toContain('    type: character')
-    expect(yaml).toContain('    aliases: [Durgin Stonecrown, The Granite Vanguard]')
-    expect(yaml).toContain('    section: "Durgin Ironheart"')
+    expect(yaml).toContain('    aliases: [Brontar Slatebrow, The Basalt Warden]')
+    expect(yaml).toContain('    section: "Brontar Flintmantle"')
     expect(yaml).toMatch(/---\n$/)
   })
 
@@ -172,9 +172,9 @@ describe('autoApplyFrontmatter', () => {
 
 Intro.
 
-# Durgin Ironheart
+# Brontar Flintmantle
 
-- Character Alias: Granite Vanguard
+- Character Alias: Basalt Warden
 
 Prose.
 `
@@ -182,7 +182,7 @@ Prose.
     expect(out.skipped).toBe(false)
     expect(out.result.entities).toHaveLength(1)
     expect(out.markdown.startsWith('---')).toBe(true)
-    expect(out.markdown).toContain('# Durgin Ironheart')
+    expect(out.markdown).toContain('# Brontar Flintmantle')
   })
 
   it('is a no-op when the file already has frontmatter (idempotent)', () => {

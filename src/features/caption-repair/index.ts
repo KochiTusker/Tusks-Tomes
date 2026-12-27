@@ -4,5 +4,4 @@
 // they use; an import that would loop back through here stays deep and is
 // listed, with its reason, in engineering/tests/boundaries.allowlist.json.
 export { CaptionRepair } from './components/CaptionRepair'
-export { isSbv, sbvToText } from './lib/sbv'
-export type { SbvCue } from './lib/sbv'
+export { isSbv, parseSbv, sbvToText } from './lib/sbv'

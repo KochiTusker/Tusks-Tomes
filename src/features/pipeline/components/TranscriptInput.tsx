@@ -5,19 +5,23 @@ import { Button } from '@/platform/ui/button'
 import { Textarea } from '@/platform/ui/textarea'
 import { Label } from '@/platform/ui/label'
 import { isSbv, sbvToText } from '@/features/caption-repair'
+import { minutesInCaptions } from '@shared/contracts/captions'
+import { readPlayed, type Played } from '@shared/contracts/playedSession'
 import { looksLikeText } from '@/features/pipeline/lib/textFile'
 
 type Props = {
   value: string
-  onChange: (next: string) => void
+  /** `played`: what a caption file says about the session. */
+  onChange: (next: string, played?: Played) => void
   onRun: () => void
   disabled?: boolean
   /** The three-step Chronicle layout renders its own Run button in step 3,
    *  beside the rail and the estimate — hide the built-in one there. */
   hideRunButton?: boolean
+  rows?: number
 }
 
-export function TranscriptInput({ value, onChange, onRun, disabled, hideRunButton }: Props) {
+export function TranscriptInput({ value, onChange, onRun, disabled, hideRunButton, rows = 14 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [loading, setLoading] = useState(false)
 
@@ -37,7 +41,7 @@ export function TranscriptInput({ value, onChange, onRun, disabled, hideRunButto
         return
       }
       const cleaned = isSbv(raw) ? sbvToText(raw) : raw
-      onChange(cleaned)
+      onChange(cleaned, isSbv(raw) ? readPlayed({ recordedMinutes: minutesInCaptions(raw) }) : undefined)
       toast.success(
         isSbv(raw)
           ? `Loaded SBV (${cleaned.length.toLocaleString()} chars after timestamp strip)`
@@ -45,8 +49,9 @@ export function TranscriptInput({ value, onChange, onRun, disabled, hideRunButto
       )
     } catch (err) {
       toast.error(`Failed to read file: ${(err as Error).message}`)
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   return (
@@ -78,7 +83,7 @@ export function TranscriptInput({ value, onChange, onRun, disabled, hideRunButto
       </div>
       <Textarea
         id="transcript"
-        rows={14}
+        rows={rows}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Paste your raw transcript here, or load a .sbv / .txt file…"

@@ -6,7 +6,8 @@
 // (the CLI status endpoints, the local-runner detector, the whisper.cpp
 // status route); none of them invents a new source of truth.
 
-import { apiJson } from '@/platform/apiClient'
+import type { CliStatus } from './useCliStatus'
+import { apiJson } from '@shared/engine/platform/apiClient'
 import { detectLocalBackends } from './localLLM'
 
 export type ConnectionState =
@@ -14,6 +15,8 @@ export type ConnectionState =
   | 'connected'
   /** Present but needs one more step (e.g. installed, not signed in). */
   | 'attention'
+  /** This install cannot run it, whatever the user does. */
+  | 'unavailable'
   /** Not found — the row shows how to get it. */
   | 'absent'
   /** The check itself could not run. Distinct from 'absent' on purpose:
@@ -31,68 +34,35 @@ export type ConnectionProbeResult = {
 }
 
 function getJson<T>(url: string): Promise<T> {
-  return apiJson<T>(url, { errorMode: 'http' })
+  return apiJson<T>(url, { errorMode: 'json' })
 }
 
-type CliStatus = {
-  installed: boolean
-  version: string | null
-  authenticated: boolean
-  /** Set when the probe could not run at all — see server/features/providers/routes/claudeCode.ts. */
-  probeFailed?: string
-}
-
-export async function probeClaudeCode(): Promise<ConnectionProbeResult> {
-  const s = await getJson<CliStatus>('/api/claude-code/status')
+/** Claude Code and Codex answer the same way: signed in, or press Sign in. */
+async function probeCli(api: string, tool: string, install: string): Promise<ConnectionProbeResult> {
+  const s = await getJson<CliStatus>(`${api}/status`)
   if (s.probeFailed) {
     return {
       state: 'unknown',
-      detail: `Could not check for the claude CLI — ${s.probeFailed}.`,
+      detail: `Could not check for ${tool} — ${s.probeFailed}.`,
       remedy: 'This says nothing about whether it is installed. Try the refresh arrow.',
     }
   }
+  const signIn = `Open this row and press Sign in to ${tool}.`
+  if (!s.installed && s.installsOnSignIn) return { state: 'attention', detail: 'Not signed in.', remedy: signIn }
   if (!s.installed) {
     return {
       state: 'absent',
-      detail: 'The claude CLI was not found on this machine.',
-      remedy: 'Install Claude Code, then open this row and press Sign in. The Docker version installs it when you press Sign in.',
+      detail: `${tool} was not found on this computer.`,
+      remedy: `${install}, then open this row and press Sign in.`,
     }
   }
-  if (!s.authenticated) {
-    return {
-      state: 'attention',
-      detail: `CLI ${s.version ?? 'installed'} — no signed-in session found.`,
-      remedy: 'Open this row and press Sign in to Claude Code.',
-    }
-  }
-  return { state: 'connected', detail: `CLI ${s.version ?? 'installed'}, signed in.` }
+  const version = s.version ?? 'installed'
+  if (!s.authenticated) return { state: 'attention', detail: `${version}, not signed in.`, remedy: signIn }
+  return { state: 'connected', detail: `${version}, signed in.` }
 }
 
-export async function probeCodex(): Promise<ConnectionProbeResult> {
-  const s = await getJson<CliStatus>('/api/codex/status')
-  if (s.probeFailed) {
-    return {
-      state: 'unknown',
-      detail: `Could not check for the codex CLI — ${s.probeFailed}.`,
-      remedy: 'This says nothing about whether it is installed. Try the refresh arrow.',
-    }
-  }
-  if (!s.installed) {
-    return {
-      state: 'absent',
-      detail: 'The codex CLI was not found on this machine.',
-      remedy: 'Install it (npm i -g @openai/codex), run `codex login`, then check again.',
-    }
-  }
-  if (!s.authenticated) {
-    return {
-      state: 'attention',
-      detail: `CLI ${s.version ?? 'installed'} — no signed-in session found.`,
-      remedy: 'Run `codex login` in a terminal, then check again.',
-    }
-  }
-  return { state: 'connected', detail: `CLI ${s.version ?? 'installed'}, signed in.` }
-}
+export const probeClaudeCode = () => probeCli('/api/claude-code', 'Claude Code', 'Install it from docs.claude.com')
+export const probeCodex = () => probeCli('/api/codex', 'Codex', 'Install it (npm install -g @openai/codex)')
 
 export async function probeLocalRunners(): Promise<ConnectionProbeResult> {
   const backends = await detectLocalBackends()
@@ -117,10 +87,14 @@ type WhisperCppStatus = {
   binaryOk?: boolean
   modelOk?: boolean
   summary?: string
+  unavailable?: boolean
 }
 
 export async function probeWhisperCpp(): Promise<ConnectionProbeResult> {
   const s = await getJson<WhisperCppStatus>('/api/whisper-cpp/status')
+  if (s.unavailable) {
+    return { state: 'unavailable', detail: s.summary ?? 'This install cannot run it.' }
+  }
   if (!s.configured) {
     return {
       state: 'absent',

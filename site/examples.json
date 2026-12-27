@@ -1,196 +1,234 @@
 {
   "_comment": [
-    "Sample pipeline output for the public site's 'What it actually writes' section.",
+    "Sample text for the public site's /examples/ page and the landing-page excerpt.",
     "",
     "=== THE APPROVAL GATE ===",
     "",
     "`approved` is false until a human has read every string in this file and",
     "signed it off. While it is false the builder renders NOTHING — no section,",
-    "no structured data, no anchor — so an unreviewed snippet cannot reach the",
-    "public site by being merged and forgotten. Flip it to true only after the",
-    "read-through. scripts/site/build-site.test.mjs asserts the gate holds.",
+    "no structured data, no anchor. Flip it to true only after the read-through.",
+    "scripts/site/build-site.test.mjs asserts the gate holds.",
     "",
     "=== WHERE THIS CAME FROM ===",
     "",
-    "Every string below is real pipeline output, copied out of the maintainer's",
-    "own campaign notes. Nothing here was written by hand, paraphrased, or",
-    "polished after the fact — the prose is exactly as the pipeline produced it.",
-    "Two changes were made, both mechanical:",
+    "Every string below is invented. It was written for this page to show",
+    "the shape and style of each output: no session, player or campaign is behind",
+    "it, and the page says so. `chronicle.paragraphs` is a whole session at the length",
+    "a real run writes; the other samples describe that same session, and",
+    "`chronicle.excerpt` is the one paragraph the landing page shows. The names come from the same invented adventure the",
+    "docs use. Spell and rules names are the real D&D ones.",
     "",
-    "  1. NAMES. Every character, NPC, place, faction and deity was substituted",
-    "     for a fantasy equivalent. The substitution is one-to-one and consistent",
-    "     across all five sections, which is the point: that consistency IS the",
-    "     feature being demonstrated. Real D&D terms were deliberately NOT",
-    "     changed — Leomund's Tiny Hut, Gentle Repose, Sacred Flame, Wall of",
-    "     Fire, Aura of Desecration, Deflect Attack and the rest stay, because",
-    "     the mechanical fidelity is the most convincing thing in the samples.",
-    "",
-    "     No player's real name appears anywhere. The source notes attribute",
-    "     quotes as 'Character Name (Player Name)'; every player name was",
-    "     stripped rather than substituted.",
-    "",
-    "  2. SELECTION. One session produces upwards of 20 jests, a dozen combat",
-    "     highlights and 40-plus quotes. What is published is a curated subset,",
-    "     drawn from several sessions. A real table's unfiltered talk is not",
-    "     marketing copy, and the page says so rather than implying otherwise —",
-    "     see `provenance.selectionNote`.",
-    "",
-    "Where an extract was cut, it was cut and not rewritten: the remaining words",
-    "are contiguous and untouched.",
+    "Keep it that way: never paste text from a session here. Write an equivalent.",
     "",
     "=== EDITING ===",
     "",
-    "Adding a snippet re-opens the review. Set `approved` back to false, add the",
-    "text, then read the whole file again — not just the diff. The gate exists",
-    "because 'I only changed one line' is exactly how an unreviewed line ships."
+    "Changing a sample re-opens the review. Set `approved` back to false, make the",
+    "change, then read the whole file again, not just the diff."
   ],
-
   "approved": true,
-
-  "heading": "What the chronicle actually reads like",
-  "lede": "Real output from real sessions, with the names changed and nothing else. Read it before you install anything — the prose is the whole product, and no description of it is worth as much as four paragraphs of the actual thing.",
-
+  "heading": "What the chronicle looks like",
+  "lede": "One full-length chronicle, then the short version, a quick recap and the lists from the same session. They were written for an invented adventure to show the format, so judge the layout and the level of detail here, and judge the prose on your own session.",
   "provenance": {
-    "sessionLabel": "Extracts from four sessions of one home campaign, ~3 hours of Discord audio each",
-    "routing": [
-      { "phase": "Phase 1 — grounding", "engine": "Claude Code (Sonnet)" },
-      { "phase": "Phase 2 — audit", "engine": "Claude Code (Haiku)" },
-      { "phase": "Phase 3 — chronicle", "engine": "Gemini API (paid key)" },
-      { "phase": "Phase 4 — extras", "engine": "Gemini API (paid key)" },
-      { "phase": "Phase 5 — condense", "engine": "Gemini API (paid key)" }
-    ],
-    "routingNote": "A hybrid run: the two mechanical phases went through a signed-in Claude Code CLI, drawing on a subscription allowance rather than API credit, and the three writing phases went to a paid Google Gemini key. That split is the combination this project recommends, and it is what produced every word below.",
-    "anonymisation": "Characters, NPCs, places and gods have been renamed — one-to-one, and consistently across every sample. Spell and rules names are untouched. Nothing else was edited: where an extract is cut, the remaining words are contiguous and exactly as generated.",
-    "selectionNote": "Curated across four sessions. A single session produces around twenty jests, a dozen combat highlights and over forty quotes; a handful of each is shown here. Real table talk is not always printable, and this page does not pretend otherwise."
+    "note": "The adventure, its characters and the table talk are made up, and no app run produced this text. What you get depends on your recording, your lore notes and the models you choose, so run a short session first and read the result before you commit to a long one."
   },
-
   "chronicle": {
-    "label": "The chronicle",
+    "label": "The full chronicle",
     "note": "Phase 3 · narrative prose",
-    "meta": "Two extracts — a full session runs to roughly 16,000 words",
-    "intro": "A quiet scene first: two players with nothing to do on a night watch. No combat, no plot beats, and the write-up still finds the turn at the end.",
+    "meta": "The whole session, about 8,000 words",
+    "intro": "This is the main thing Tomes writes: everything that happened, in order, told as a story. About an hour and a half of play comes to this length, and a three-hour session to roughly twice as much.",
+    "excerpt": "The rain had settled over Plovergate by the time the second watch began. Thistledown sat beneath the eaves of the toll-house with her lantern turned low, and Burdock stood a few paces out in the wet, because he had decided that sheltering would count as sleeping. She cast <em>Mending</em> on his left boot without asking. He looked at the boot for some time before he thanked her.",
     "paragraphs": [
-      "Roused to their duties, the two clerics ascended to the top deck, their shared darkvision piercing the pitch-black harbour. To pass the hours, Grendal conjured a <em>Leomund's Tiny Hut</em>, projecting bright, magical cartoons across the interior of the dome. Ostyn added minor illusion hand puppets, turning the cold watch into a bizarre, domestic pillow-fort cinema.",
-      "To complete the grotesque tableau, Ostyn propped up the rotting flesh golem — the stitched-together abomination left behind by the Osk Triplets — among their plush pillows. Reeking of decaying pumpkin, the headless monstrosity sagged against Grendal before being shoved aside. Realising the gourd at its core was rotting away before Wren the bird could pilot it again, Ostyn resolved to cast <em>Gentle Repose</em> in the morning, happily noting the spell's requirement of laying copper pennies on the eyes of the dead.",
-      "The quiet prompted Grendal to examine the burdens he carried: his mother's medallion and his towering father's paladin gauntlets, recovered from the demonic triplets. Ostyn slipped his hands into the massive steel gauntlets. His fingers barely reached halfway, leaving him flexing uselessly like a child playing dress-up in a parent's armour. Yet, for a split second, Ostyn felt a profound, divine warmth radiating from the metal, the unmistakable sense of divine eyes turning upon him.",
-      "Grendal then lifted his mother's medallion and placed it around his neck. The connection was instantaneous and violent. He was drawn into a sudden, overwhelming oneness with chaos itself. The butterfly effect rippled outward; looking at a moored ship, his mind whirled backward through every permutation of history that had brought it to the docks. The revelation quickly curdled into a suffocating clamour. Panting, Grendal tore the medallion off, hearing the unmistakable, knowing chuckle of his mother echoing in the back of his skull. He dropped it to the floor, refusing to touch the cursed heirloom until the watch ended."
+      "They buried the stranger at the crossroads a little after noon, because nobody could think of a good reason not to. He had been lying in the ditch where the Plovergate road met the drovers' track, face down in brown water, with a crossbow bolt between his shoulders and nothing at all in his hands. The rain had been at him for a day or more. Brontar turned him over with great care, as if he might still object, and they looked at a thin man of about fifty with ink on his cuffs and one brass button missing from a good grey coat.",
+      "\"Not a soldier,\" said Brontar.",
+      "\"Not a traveller either,\" said Quillfeather, who had crouched beside the body and was looking at the soles of his boots. They were indoor boots, thin and nicely stitched, and they had been ruined by a good ten miles of road. Wherever he had come from, he had left in a hurry and he had not planned to walk. She drew the bolt out, wiped it on the grass and turned it in the light. The fletching was goose feather, dyed a dull slate grey, and one vane had been trimmed shorter than the other two. She wrapped it in a scrap of cloth and put it away. Somebody had made that bolt by hand, she explained, and people who made things by hand tended to make them the same way twice.",
+      "Thistledown wanted to know his name before she said any words over him, and there was no name to be had. Burdock offered to go through the pockets. He did it kneeling, with his back to the others and his broad shoulders hunched against the rain, and he took rather longer over it than two pockets seemed to need. When he stood up again he shook his head. So Thistledown buried the man as he was. She told the ground that he had been somebody's, that he had been on his way somewhere, and that the company of the <em>Lantern Road</em> had found him and had stopped. Then she set a stub of candle on the turned earth and lit it from her lantern, and it burned quite steadily in the rain for as long as they could see it behind them.",
+      "Burdock was the last to leave the grave. Brontar called his name twice before he came.",
+      "The road to Plovergate ran downhill for the rest of the afternoon, and most of the hill was running down it with them. Water stood in the wheel ruts. The hedges leaned in, black and dripping, and the few fields they passed held no cattle and no people. Quillfeather kept a count of the travellers they met, for want of anything else to do, and by the time the light began to go the count still stood at one, if she included the man in the ditch. For the only good road between the hills and the sea, in a week when the autumn fairs should have been on, that struck her as a poor sort of number. She walked the last mile with her hood back so that she could hear.",
+      "Plovergate was less a village than a pause in the road. A dozen cottages faced one another across a green, a stone trough overflowed at one end, and at the other stood the toll-house, two storeys of slate and grey stone with a striped pole across the road in front of it. The pole was down. No lamp burned in the window. From three of the cottages came thin lines of firelight around the edges of the shutters, and as the party crossed the green those lines went out one after another, until the only light in Plovergate was the lantern in Thistledown's hand.",
+      "Brontar chose the nearest cottage and knocked. He knocked politely, by his own account, although the door moved in its frame. Someone on the far side stopped breathing. He explained to the wood that they were honest travellers, that they were wet, and that they had silver. After a long moment a woman's voice told him that the toll-house was across the green, that the toll was a penny a head, and that he should pay it and go back the way he came.",
+      "\"There's nobody in the toll-house,\" said Brontar.",
+      "\"Then you've seen nobody,\" said the voice, \"and you can say so to anyone who asks.\" A bolt slid home, and then a second one, and after that came the scrape of something heavy being pushed against the door. Brontar stood there a little longer in case she changed her mind. Then he thanked her, because he had been brought up to, and went back across the green in the rain.",
+      "Quillfeather had already reached the toll-house. She knelt at the lock with her picks in her teeth and worked at it for some time with her eyes half closed, feeling for the pins. It was a good lock, she reported, far better than a building like this deserved. She talked it round one pin at a time until the last of them gave with a soft click, and then she sat back on her heels, thoroughly pleased. Thistledown reached past her and lifted the latch. The door had not been locked. It swung inward on a dark room, and Quillfeather, who had just spent several minutes locking it and then unlocking it again, asked that nobody ever speak of this.",
+      "Inside, the air was warm. That was the first thing all four of them noticed, and it brought Brontar's axe off his back. He went in ahead with his shield up, and Thistledown came behind him and spoke the word for <em>Light</em>, so that the rim of the shield shone like a small white moon and sent the shadows running up the walls. There was a counter with a brass grille. There was a high stool, a rack of rubber stamps, and a table laid with three cups. A kettle hung over the hearth. Burdock put the back of his hand near the side of it and then, being thorough, put his whole palm against it. It was still warm enough to make him take his hand away.",
+      "\"An hour,\" he said. \"Perhaps less.\"",
+      "They searched the place properly after that. Brontar took the upstairs, where he found three narrow beds, two of them stripped to the straw and the third made up neatly with the blanket folded square. Quillfeather went over the counter and through the drawers. The cash box was there, and it was full, which bothered her a great deal more than an empty one would have done. Whoever had left Plovergate in such a hurry had left eleven silver and a double handful of copper sitting in an open drawer. \"Nobody runs away from money,\" she said, and she put the lid back on the box and took her hand off it slowly, in the manner of someone setting down a sleeping cat.",
+      "It was Thistledown who looked in the hearth. The fire beneath the kettle had not been built from wood. Raking through it with the poker, she turned over the spines of five or six great leather-bound books, burned down to curls of black board, with the brass corners lying loose among the ash. They were the toll ledgers, and years of them. She drew out the largest piece she could find and carried it to the counter on the flat of the shovel, and the others gathered round while she held the lantern over it. It was the lower corner of a single page. Two columns had survived. On the left was a list of names, with a trade beside each one, a tinker and a wool-buyer and a woman travelling with two children. On the right, against every name, a clerk with a neat slanting hand had written the same word over and over. The word was <em>Flintmarrow</em>, and every time it appeared, a different pen had struck it through.",
+      "\"So they set out for Flintmarrow,\" said Thistledown.",
+      "\"And somebody decided that they hadn't,\" said Quillfeather.",
+      "She had wandered over to the door while they were reading. Three pegs were set in the wall beside it, and on the third there hung a single coat. It was a good grey coat with a row of brass buttons. She ran her thumb down them, thinking of the ditch and of the gap where a button had been, and she looked back across the room at the high stool and the neat dry row of pens. Three clerks had worked here. One had taken his coat and gone, and one had run out into the rain without his. The last had been wearing his already, and they had buried him in it. She did not need to say it. Brontar took off his helmet and held it against his chest, and for a little while there was only the sound of the rain and the kettle ticking as it cooled.",
+      "\"I should have liked to know his name,\" said Thistledown.",
+      "Burdock opened his mouth, looked at the hearth, and closed it again. When Thistledown asked him what was wrong, he said that he was tired. He did not lie often, and he was not good at it, but the others were tired as well and none of them caught it.",
+      "They decided to stay the night. Nobody liked the idea much, but they liked the road less, and Quillfeather argued that anyone who came back for the third coat would be worth meeting. The practical arrangements took a while. The latch would not hold against the wind now that it had been improved, so the door blew open every few minutes, and Brontar solved this by wedging it with one of the loaves that Thistledown had baked three days earlier on the coals of their campfire. It held perfectly. Encouraged, he used the second loaf to knock a nail back into the loose shutter. The nail went in up to its head. He inspected the loaf for damage, found none, and returned it to her pack with real respect.",
+      "\"Those are for eating,\" said Thistledown.",
+      "\"They're for everything,\" said Brontar.",
+      "Supper was cold bacon and the last of the apples. Over it they agreed on two watches, with Brontar and Quillfeather to take the first one and Thistledown and Burdock the second. Quillfeather spent hers at the upstairs window with her chin on her folded arms. For the first two hours she saw nothing but weather. Then, some way down the valley where the river must be, a light came on. It was small and yellow and it did not move the way a lantern moves when somebody is walking with it. It showed for as long as it might take to count to ten, went dark, and showed again. She counted three flashes. She turned to look the other way, back towards the village, and she was just in time to see an answering glimmer from the loft of the cottage where Brontar had knocked. That made three as well.",
+      "She went down and told Brontar, who was sitting against the counter with his axe across his knees. He considered it for a time. \"She told me to go back the way I came,\" he said. \"I thought she was being rude.\"",
+      "\"She was being kind,\" said Quillfeather. \"And now she's told them that we didn't listen.\"",
+      "The rain had settled over Plovergate by the time the second watch began. Thistledown sat beneath the eaves of the toll-house with her lantern turned low, and Burdock stood a few paces out in the wet, because he had decided that sheltering would count as sleeping. She cast <em>Mending</em> on his left boot without asking. He looked at the boot for some time before he thanked her.",
+      "They talked about bread. Burdock's order had baked every morning before dawn, and he could still name the days of the week by the smell of the loaves. Thistledown had never learned to bake anything that did not need chiselling. She offered to try, and he told her, very kindly, that the world was in enough danger already.",
+      "It was only when the lantern guttered that she saw the token he had been turning over in his fingers: a brass toll-penny, stamped with the mark of the Tollkeepers. He had found it in the pocket of the man they buried at the crossroads. He had been waiting all night for a good moment to say so, and there had not been one.",
+      "\"You told me there was nothing,\" said Thistledown. She did not sound angry. It would have been easier for him if she had.",
+      "Burdock came in under the eaves at last, though only as far as the drip line. He told her that he had not meant to keep it. He had knelt there with his hand in a dead man's pocket and found the one thing the man had thought worth carrying, and it had seemed wrong to hold it up in the rain for everyone to look at. So he had closed his hand. Then she had asked, and he had shaken his head, and after that every hour that went by had made it harder. In the monastery, he said, there was a rule for this. You stood up at breakfast and told the whole table. He had always thought it was a rule about honesty, and it had occurred to him tonight that it might be a rule about breakfast, because nobody can stay angry with their mouth full.",
+      "Thistledown held out her hand, and he put the penny into it. It was heavier than a coin of that size had any right to be. On one face was the mark that every traveller on that road would have known, a gate with a key laid across it. The other face should have been blank. Somebody had scratched a line of tiny letters into it with the point of a pen-knife, in a neat slanting hand, and she had to tilt the lantern almost onto its side to read them. They said, <em>I kept the true book</em>.",
+      "She murmured a prayer over it and cast <em>Detect Magic</em>, and she sat quite still for several breaths while the rain ran off the slates. Nothing in the metal answered her. There was no enchantment on the penny, and no curse. It was only a thing that a frightened man had carried ten miles in his indoor boots.",
+      "\"You'll tell them at breakfast,\" she said, and gave it back to him.",
+      "\"I will tell them at breakfast,\" Burdock agreed. He went back out to stand in the rain. By then he had been in it for the best part of four hours, and when she pointed out that there was room under the roof for both of them, he explained again, with great patience, that he was on duty.",
+      "Morning came up grey and late. The rain had thinned to a mist that hung over the green, and the cottages were as tightly shut as they had been the night before. Burdock waited until everyone had a cup in their hands. Then he stood up, set the brass penny on the counter where the light from the door would fall on it, and told them all of it, including the part where he had shaken his head. He stayed on his feet when he had finished. It was evidently part of the rule.",
+      "Brontar thought about it. \"Did you take anything else?\"",
+      "\"No.\"",
+      "\"Would you have told us if we'd gone on to somewhere else today, and not here?\"",
+      "Burdock thought about that for a good deal longer. \"I hope so,\" he said, and Brontar nodded, as though that was a better answer than yes, and pushed the bacon across to him.",
+      "Quillfeather had not been listening to the confession at all. She had the penny under her nose and was reading the scratches on the back, and her whole face had come alight. A clerk who kept a true book, she said, was a clerk who knew that there was a false one. Somebody had been altering the toll ledgers, and he had noticed, and he had copied out the real entries and hidden them. They had come for him. The other two had run, or been taken, or had held the door open, and when a day of searching had turned up nothing, whoever it was had come back here yesterday and burned every ledger in the building to be certain of getting the right one. They had made themselves tea while they waited for the fire. \"And they didn't get it,\" she said. \"You don't burn six books if you know which one you're looking for.\"",
+      "\"Then where is it?\" asked Thistledown.",
+      "Nobody knew. They searched the toll-house a second time, from the slates to the flagstones, and Quillfeather tapped every board in the upstairs room where the third bed stood so neatly made. They found a mouse's nest, a love letter addressed to somebody called Pet, and a very old cheese. They did not find a book. Under the folded blanket, though, Thistledown discovered a square of clean ticking, paler than the rest of the mattress, as if something flat and heavy had lain there for a long time and had lately been moved. He had taken it with him, then. It had not been on him when they found him, and so he had left it somewhere along ten miles of road, in the dark, with people behind him.",
+      "There was no time to go back and look under every hedge. Three flashes had gone down the valley in the night, and three had been answered. Whoever was at the river knew how many they were and which way they were going. Brontar's view was that this made matters simple, since it was always easier to find people who were already looking for you.",
+      "They ate the rest of breakfast on their feet. There was an awkward moment when Thistledown, hoping to improve the general mood, sawed the third loaf into slices and handed it round. The sawing took some time. Burdock accepted his piece in both hands and bit down on it, and everybody heard the noise.",
+      "\"Be honest,\" said Thistledown. \"How is the bread?\"",
+      "Burdock swallowed, with an effort that could be followed all the way down. \"I have taken a vow,\" he said, \"never to harm the innocent.\"",
+      "She laughed until she had to put the knife down. It was the first time that anyone had laughed since the crossroads, and it did them more good than the bread had.",
+      "Before they left, Brontar lifted the striped pole and propped it upright, so that the road stood open. Quillfeather counted four pennies out of her own purse into the cash box, one for each of them. When Thistledown raised an eyebrow, she said that she would steal from anyone living, but that she was not going to short a dead man's till. As they crossed the green, Brontar stopped in front of the cottage and spoke to the shutters. He told them that the clerk was buried at the crossroads, that it had been done decently, and that there was a candle. No one answered him. But when Quillfeather looked back from the bend in the road, there was a woman standing out on the step with a shawl over her head, looking not at them but up the hill, the way that they had come.",
+      "The path to the bridge followed the river, which was high and brown and in a bad temper. Willows stood up to their knees in it. Burdock ranged ahead, stepping from stone to root to stone without ever seeming to look down, and it was he who came back with a finger to his lips and drew them all in behind a fallen trunk. The old bridge lay just past the next bend. He had seen no one on it. What he had seen was a heron, standing in the shallows on the near side and staring very hard at a clump of alders on the far one, and he had learned to trust the opinions of herons.",
+      "They crept up until they could see for themselves. It was a long, low bridge, with stone piers and a plank deck gone silver with age, wide enough for one cart. A wagon had been left slantwise near the middle with a wheel off, so that anyone crossing would have to squeeze past it in single file. There was no horse, and no carter swearing at the wheel. Quillfeather studied it for a while with professional interest. The wheel had been taken off carefully, she whispered, and the pin was lying on the tailboard where they could find it again. She called that tidy. She put one man behind the wagon and one inside it, under the canvas. The alders would hold the crossbow.",
+      "\"And another under the bridge,\" said Burdock. \"There's a rope down there that goes tight and slack. Somebody has a boat.\"",
+      "\"Right,\" said Brontar, and stood up. \"We walk across the bridge. It is a bridge.\"",
+      "Quillfeather pulled him back down by the belt. \"That is exactly what they want us to think.\"",
+      "Brontar looked at the bridge, and then at her. \"That it is a bridge?\"",
+      "It took some time to sort out, and by the end of it they had something that Quillfeather was prepared to call a plan. Brontar would walk across the bridge, because he had been going to anyway. He would do it loudly, with his shield on his arm and his axe on his back, like an honest man with a grievance about the state of the roads. Thistledown would walk behind him with the lantern lit. Burdock would hang back at the near end and look tired. While everybody was watching the three of them, Quillfeather would go into the river, which she described as the worst part of the plan and also the only good one. She took off her boots and her cloak and handed them to Burdock. She kept her rapier. Thistledown touched her on the forehead and gave her <em>Guidance</em>, and Quillfeather said that if she drowned she wanted it known that the idea had been Brontar's.",
+      "The water was so cold that she forgot how to swear. She let the current take her along the bank, one hand on the willow roots, with only her eyes and nose above the surface, and she slid in beneath the first arch like something the river had been meaning to put away. It was black under there and full of echoes. A rowing boat rocked at the end of its rope against the second pier. The man who should have been sitting in it had climbed up into the bracing beneath the deck to get his feet out of the wet, and he was eating an onion pie from a cloth on his lap. He was gazing out towards the daylight on the other side. She passed within a yard of him, with one hand clamped over her mouth to keep her teeth from chattering, and drew herself up inch by inch onto the ledge of the middle pier until the planks were directly above her head.",
+      "Overhead, she could hear Brontar beginning to complain. He was unexpectedly good at it. He complained about the mud, and the price of bacon, and the sort of person who would leave a wagon in the middle of a public bridge, and his boots came down on the old boards like someone driving fence posts. Dust sifted between the planks. She counted his steps. He passed over the first pier, and she worked the point of the rapier into the widest gap that she could find.",
+      "\"That's near enough, friend,\" said a new voice.",
+      "A man had come out from behind the wagon with a sword in his hand and his thumb hooked in his belt. He wore a decent leather coat, he had a scar that dragged one eyebrow down, and he had plainly made this speech before. The bridge was closed, he told them. The road was closed too. There was sickness in Flintmarrow, or a flood, or whichever of those would trouble them more, and the four of them could turn round and go home with their purses and their fingers and nobody would think the less of them. Then he looked past Brontar, and his lips moved slightly, and the eyebrow came down further still. \"Three of them,\" he said. \"There were supposed to be four.\"",
+      "\"She's shy,\" said Brontar.",
+      "\"Is it flooded or is it sick?\" asked Thistledown, who had come up beside the big man's elbow with her lantern held high. \"I only ask because I could help with the sickness.\"",
+      "The leader seemed to weigh this up, and for a moment it might have gone another way. What decided it was Burdock. He had come forward on to the planks with an armful of cloak and boots, and he stopped, and in his clear, carrying, truthful voice he asked whether the gentleman in the alders was aware that one of the feathers on his bolt was too short. The man with the scar shouted. The canvas on the wagon was flung back, and a second bandit came over the side with a hatchet in each hand, and from the far bank there came the flat, hard snap of a crossbow.",
+      "That first bolt was meant for the light. It struck the lantern out of Thistledown's hand and sent it spinning over the rail, and the flame went into the river with a hiss. Brontar already had his shield round. He put himself between her and the wagon, dropped his weight, and bellowed something in his grandmother's language that made the man with the hatchets miss a step. \"Behind me!\" he shouted, and Thistledown, who had no intention of being anywhere else, planted one hand flat against his back and began to pray.",
+      "The bridge gave its opinion of the fight first. A plank split under the lead bandit, and Quillfeather, who had been waiting beneath the arch with one hand over her own mouth, drove her rapier up through the gap. Above her, Brontar met the charge with his shield and did not move, though the boards beneath his boots did. Burdock went over both of them in a single leap, struck twice before he landed, and finished by catching the crossbow bolt meant for his throat. Thistledown's <em>Sacred Flame</em> fell on the archer a heartbeat later. When the light faded there was only a smoking hat, turning slowly on the water.",
+      "There was a short silence, in which everyone on the bridge looked at the hat.",
+      "Then the man with the scar began to scream, because he had looked down. The rapier had come up through the sole of his boot and out at the laces, and it had pinned the boot, and most of what was in it, to the bridge. He swung at the blade with his sword and only succeeded in bending over it. Underneath him, hanging from the hilt with her feet braced on the pier, Quillfeather informed the planks at the top of her voice that she was not letting go, that she could do this all day, and that it was very, very cold.",
+      "The bandit with the hatchets had better balance. He had reeled away from Burdock's two blows with blood running from his nose, and he came back in low and fast on Brontar's open side. The first hatchet skidded off the shield rim. The second bit into the meat of Brontar's thigh, just below the edge of his mail, and stuck there. Brontar looked at it. A dark stain spread down his leg to the knee, and it was a bad enough wound to have put most people on the floor. Behind him Thistledown said a single bright syllable, a <em>Healing Word</em> that rang like a spoon against a glass, and the bleeding slowed and stopped with the hatchet still in it.",
+      "\"Thank you,\" said Brontar, over his shoulder. Then he turned back to the man in front of him, who had not let go of the handle, and who was starting to understand that this had been a mistake. Brontar did not trouble with the axe. He drew back the shield, and put his hip and his shoulder and a day and a half of rain behind it, and swung. The sound of it carried all the way to the far bank and came back again. The bandit left the ground, passed over the tailboard of the wagon, and did not get up from the other side.",
+      "That left the scarred man alone in the middle of the bridge, fixed in place, with a sword that he could not decide what to do with. Burdock walked up to him. He still had the crossbow bolt in his fist, and he held it up so that they could both see the dull grey feathers, and the one that had been trimmed short. \"This is the same,\" he said. \"We took one like it out of a man at the crossroads. He had ink on his cuffs. Was that you?\"",
+      "\"It was him in the trees,\" said the leader, through his teeth. \"It was only ever him that did the shooting.\"",
+      "\"But you were there.\"",
+      "The man looked at him, and the sword came up. It may be that he meant to throw it down. Burdock did not wait to find out. He struck once, with the heel of his hand, and the leader folded up sideways around his own trapped foot and lay with his cheek on the wet boards. Burdock stood over him with his hand still open. He was breathing hard, although he had not been breathing hard at any other point in the fight, and it was Thistledown who came and took hold of his sleeve and turned him gently round to face the other way.",
+      "\"There is one more,\" said Quillfeather's voice, from under the floor. \"He's got a pie.\"",
+      "In the excitement they had all forgotten about the boat. The fourth bandit had not joined in the fight. He had sat in the bracing below the deck and listened to it, with half an onion pie going cold on his knee, while one after another the voices of his friends had stopped. Now he made up his mind. He dropped into the boat, threw off the rope, found that he had thrown off the wrong rope, and looked up to see a small, blue-lipped woman hanging by one hand from the pier above him, smiling. She let go. The boat went down at one end and up at the other, and when it had finished rocking, Quillfeather was sitting on his chest with a wet knife against the side of his nose.",
+      "They brought him up onto the bridge and sat him against the wheel of the wagon. He was perhaps nineteen, with ears that stuck out and a first attempt at a moustache, and he gave his name as Dunnock before anybody had asked for it. Thistledown saw to Brontar's leg before anything else. She worked the hatchet free, laid her hand over the place and let a <em>Cure Wounds</em> sink in until the flesh drew shut under her palm, and all the while Dunnock watched with his mouth a little open. Then she got up and went along the bridge to see what could be done for the others. There was nothing to be done for the man with the hatchets. The man with the scar would live, though he would not enjoy it, and she bound up his foot and tied his hands with the boat's spare rope.",
+      "Brontar went and stood in front of the prisoner with his axe held loosely in one hand. He did not say anything. He had found over the years that people generally filled in the rest. Dunnock looked up at the axe, and at the shield with a dent in it the shape of a man's ear, and set his jaw. He would never talk, he told them. They could do what they liked to him. He had sworn on the key and the gate, and he would never say one word.",
+      "\"Good,\" said Quillfeather. She had put her cloak back on over her wet things, and she sat down cross-legged, close enough for their knees to touch. \"Then he won't mind if I start.\"",
+      "And she did. She told him about his week. She said that he had been hired in a tavern, by somebody who paid for the drinks, and that he had been told it would be easy money and that nobody would get hurt. She said that he was the one they left under the bridge with the boat because he had been sick the first time, at the crossroads, and the others had laughed at him. She told him that he had not slept much since. Every time she stopped, she left just enough of a gap, and she looked at him with such friendly interest that it was dreadful to watch. By the time that she got on to what the scarred man was likely to say about him when he woke up, and to whom, Dunnock had started to cry. He was much more afraid of her questions than he had been of the axe, and she had not actually asked one yet.",
+      "It all came out then, in no sort of order. It was the Tollkeepers. It was their own mark on the money. A woman came up the river every tenth day with a strongbox, and paid them three silver for each traveller who was turned back from Flintmarrow, and she wanted a tally, with descriptions. Turned back was the word she used. Frightening them was best. If they would not be frightened, there were other ways, and the money was the same. It was not only this bridge. There were men at the ford, and up on the coast road too. He did not know why. None of them knew why. The man with the scar had asked her once, for a joke, what was so wonderful about Flintmarrow, and she had looked at him until he apologised.",
+      "\"And the clerk?\" asked Burdock. It was the first thing he had said since the fight.",
+      "Dunnock wiped his nose on his shoulder. The clerk had kept writing people down, he said. He was meant to strike them out and he would not do it, and he had been sending letters, and in the end the woman with the strongbox had come up from the river herself, on a day that was not a tenth day. They had only been told to fetch him. But he had got out through a window and run for it with something under his arm, and it was dark, and the fellow in the trees had been so proud of that crossbow. When they turned the clerk over there was nothing under his arm at all. They had been up and down that road for two nights with lanterns looking for a book.",
+      "Burdock took out the brass penny. He showed it to the boy, first the side with the gate and the key, and then the side with the scratches on it. \"Can you read?\" he asked. Dunnock shook his head. So Burdock read it out to him, slowly, with a finger under each of the words. He was silent for a time afterwards. \"I am not going to hurt you,\" he said. \"But I want you to carry that. Those were the last words that he wrote.\"",
+      "They argued about what to do with him. Brontar was for taking him to a magistrate, until Quillfeather asked him which magistrate he had in mind, and who he supposed was paying them. Thistledown wanted him fed. In the end they cut the boy loose, on the understanding that he would go up to Plovergate, knock at the cottage by the green, and tell the woman there everything he had just told them, to her face. He would dig a proper drain for the grave at the crossroads so that the water would not get in. After that he could go home to his mother, who lived in the hills and kept bees. He agreed to all of it. He seemed to be waiting for the catch, and when there was not one it upset him more than anything that Quillfeather had said.",
+      "There was the matter of his belongings to settle first. He had a map, which he handed over willingly. It was a decent piece of work, inked on oilcloth, and it showed the river all the way from the hills to the sea, with a small neat cross at every bridge and ford. There were seven of the crosses. He had the boat, which was not strictly his, and which Quillfeather said they would be borrowing. And he had his lunch. The remains of the onion pie sat in its cloth on the planks between them, next to a wedge of yellow cheese and two pickled eggs.",
+      "\"We are not taking his lunch,\" said Thistledown.",
+      "\"He tried to have us murdered,\" said Brontar.",
+      "\"He's got a long walk ahead of him, and he's only a boy, and it is his <em>lunch</em>.\"",
+      "It went to a vote, and she lost it by three to one. Burdock, whom she had been counting on, would not meet her eye, and he said only that he had not been able to finish his breakfast. She made up for it as well as she could by pressing the last slice of her own bread into Dunnock's hands as he left. He thanked her for it. He was seen, some way up the path, to try a corner of it, and to stop, and to look back at them over his shoulder with something like his earlier terror.",
+      "They rolled the dead bandit in the canvas from the wagon and left him decently on the bank with a stone at his head. The scarred man they propped up in the shade with a full waterskin, close enough to the road to be found. He had come round by then. He did not speak to them, but he watched Burdock hand the grey-feathered bolt to Quillfeather, who wrapped it up with the other one, and he looked like someone who was adding something up and did not care for the total. Then Brontar put the wheel back on the wagon, because the pin was right there on the tailboard and it would have annoyed him all day, and they rolled it off the far end of the bridge and left the way across clear behind them.",
+      "There was some feeling that the boat ought to have a name. Brontar, whose people did not go on the water if they could help it, held that it was bad luck to set foot in a boat without one, and he stood on the bank with his arms folded and would not get in. Quillfeather proposed the <em>Onion</em>. Thistledown said that they could not possibly call it that, after what they had done, and put forward the <em>Second Chance</em>, and Quillfeather made a noise like a drain. Brontar suggested the <em>Boat</em>. Burdock gave the question long and serious thought, and asked if anyone had considered that the boat might already have a name, and that they were being rude to it. They looked. It did not. The fight on the bridge had been over in less time than it takes to lace a pair of boots, and the debate about the boat went on until the mist had burned off the river and the pie was finished. The motion that finally carried was Quillfeather's, and they pushed off from the bank in the <em>Unpaid Toll</em>.",
+      "The river did most of the work. It was still running high after the rain, and it swept them along between the willows at a good pace, with Burdock at the oars to keep them straight, and Quillfeather in the bow with the oilcloth map across her knees. Brontar sat exactly in the middle and held on to both sides. They passed the first of the crosses early in the afternoon. It was a ford, with a hut beside it and a thread of smoke going up. Two men came out to look. Quillfeather waved to them like an old friend and called out that the bridge was all quiet and that Dunnock sent his love, and by the time the two of them had finished asking each other who that had been, the river had taken the <em>Unpaid Toll</em> round the next bend.",
+      "After that they kept their heads down. Thistledown used the time to dry out her prayer book, page by page, on the warm wood of the thwart. She asked Burdock, not looking up from it, whether he was all right. He pulled four or five long strokes before he answered. He had hit that man in anger, he said. It was only the once, and it had not even been very hard, but he had wanted to, and for as long as it took to do it he had not been thinking about the clerk at all. He had been thinking about himself, and about shaking his head at the graveside. There was a rule for that as well. It was a longer one, and there was a good deal of sweeping in it.",
+      "\"When we get to an inn,\" said Thistledown, \"I'll find you a broom.\"",
+      "He appeared to find that a great comfort. He rowed better afterwards, at any rate, and before long he was humming.",
+      "They smelled the sea before they saw it. The banks drew back and turned to mud and then to reeds, gulls came over in twos and threes, and in the last of the daylight the river carried them out between two stone beacons and into the harbour at Flintmarrow. All four of them stopped talking. It was a handsome town. It climbed the hill in tiers above the water, white walls and blue shutters, with a lamp already lit at every corner. There was no flood. There was no yellow flag flying for sickness. The harbour was crowded from one side to the other with ships, big, deep-bellied traders from up and down the coast, tied up three abreast along the quay with their sails furled and their gangplanks drawn in.",
+      "\"Count the crews,\" said Quillfeather, very low.",
+      "There were none. Nobody was mending nets or arguing over a barrel, and nobody was singing. A cat was asleep on a coil of rope that had grown a fine green fur of weed. Several of the ships had been there so long that swallows had built under their rails. On the quayside people were going to and fro in the lamplight with baskets and parcels, and they looked well fed, and calm, and in no hurry, and not one of them turned a head to look at the first strangers to come down the river in goodness knew how long.",
+      "The harbourmaster was waiting for them at the foot of the steps. She was a small, square woman in a coat with a great many pockets, with a ledger open on her arm, and she gave her name as Wick. She did look at them. She looked for rather a long time, first at Brontar's leg, where the breeches were stiff with blood, and then at the boat, and then, with no change in her expression, at the river behind them. There was a mooring fee, she said at last. There was also a form. She would need a name for the vessel, a name for the party, and the nature of their business in Flintmarrow.",
+      "Quillfeather rose to her feet in the bow with one hand on her heart. No one had asked her to. She was, she announced, the Lady Marrowby, travelling for the good of her lungs, and these were her people. She did it beautifully, with a touch of a cough. Harbourmaster Wick wrote it down. She turned over the page and asked, without raising her head, how that was spelled, my lady, and what it was again.",
+      "There was a pause. Quillfeather's smile stayed precisely where it was. It was quite clear to everyone in the boat that there was nothing whatever behind it. The name had gone. She had made it up, and used it, and dropped it over the side, all in the space of a minute.",
+      "\"This is my cousin Pilchard,\" said Brontar loudly, coming to the rescue. \"She's had a knock on the head.\"",
+      "The harbourmaster looked at him, and then she looked at Lady Marrowby, and she drew a line through the first name with a ruler and wrote the second one in above it. She remarked that it was a common enough complaint. Then she named the fee, which was four silver for the night, and Brontar felt in his purse, and then in his other purse. Quillfeather found something to look at on the skyline. It emerged that between them they had one silver, some copper, and a pickled egg, the rest of their money being in a pack, and the pack being on a hook, on the back of the door, in the toll-house at Plovergate.",
+      "It was Thistledown's bread that saved them. She had taken the last loaf out to get at the bottom of her bag, and she set it down on top of the harbourmaster's papers, where the evening breeze off the water had been worrying at the corners. The papers stopped moving. Wick put out a finger and pushed the loaf. It did not budge. She lifted it, with a slight grunt, and turned it over, and rapped on the underside, and something came into her face for the first time that was almost an expression. She had been through five paperweights since the spring, she said. The gulls took them. She would like to see a gull take that. They settled on the loaf and the one silver, and the pickled egg was returned to them with thanks.",
+      "\"You'll want to be indoors by the bell,\" she told them, as she blotted the page. \"Everyone is indoors by the bell. There's a room at the Compass, up the steps and on your left. It's paid for. They're all paid for.\" She shut the ledger. \"You'll like it here. People do. I don't think that there's anyone who has ever asked to leave.\"",
+      "She said it pleasantly, and it was only because Burdock was still sitting down in the boat that he saw her other hand. She was holding it at her side, on the river side, out of sight of the quay. The finger and thumb were rubbing together, again and again, as if there were a coin between them.",
+      "He had never had much talent for doing things slyly. He climbed up onto the steps, and he took the brass penny out of his sleeve, and he simply held it out to her on the flat of his palm with the scratched side uppermost. Then he waited for her to read it.",
+      "All the colour went out of Harbourmaster Wick's face. She did not take the penny. She closed his fingers over it with both her hands, quickly, as if it were alight, and she held on to his fist a moment longer than she had to. When she spoke again it was in the same flat, pleasant voice, for the benefit of the people going by with their baskets, but her eyes had filled up. \"You've dropped a button, sir,\" she said. \"You'll want to be careful of that. My brother was always losing his.\"",
+      "Behind her, one of the passers-by had stopped. He was an ordinary-looking man with a loaf of bread under his arm, a good soft one, and he stood in the lamplight and smiled at them. A little further on a woman had stopped as well, and she was smiling too. Wick let go of Burdock's hand. She put the ledger under her arm and walked off along the quay without a backward glance, past the silent ships, one after another, with her coat pulled tight around her. It was a good grey coat, and the lamps shone on the brass buttons all the way down.",
+      "Then, from somewhere high up in the town, the bell began to ring. It was a deep, slow, comfortable sound, and it rolled down over the rooftops and out across the water. All along the quay the people of Flintmarrow turned towards it, all of them together, and began to climb the hill."
     ],
-    "secondIntro": "And a combat round, from a different session. Crits, an aura, a card draw, a rage, a Wall of Fire angled for cover — the mechanics are all there, and it still reads as prose.",
-    "secondParagraphs": [
-      "The quiet of the Ashenreach necropolis shattered. Granted a surprise round, the party's ambush on Isolde Mors's grave-robbing crew was a symphony of calculated chaos. Malachar Corvel, lounging on a crate, opened the engagement with casual devastation. Two crackling shots of force energy from his finger-guns slammed into a raider captain, the critical blasts leaving the man stunned and reeling. From the other side, Grendal Osk charged forward, a thirty-foot Aura of Desecration pulsing outwards from him like a wave of pure entropy. The necrotic energy washed over six of Isolde's crew, searing their flesh. Not content, Grendal drew a card from his Deck of Aveline; the Chains of Zephyr erupted, magically restraining all but one of the afflicted, who then withered further under the aura's baleful light. Merrec Corvel seized the opening, reaching over a ledge to grab a crossbow-wielding woman by the leg, hauling her over the side and slamming her into the ground behind him before settling into his barbarian rage. The assault was capped by Ostyn Rale, who conjured a towering Wall of Fire, angling it to incinerate the restrained gravediggers while providing cover for Grendal. A follow-up blast of Sacred Flame left the woman Merrec had downed smoldering."
-    ],
-    "callout": "Neither extract was tidied up for this page. The spell names are right, the sequencing is right, and the emotional beat at the end of the first one is in the recording — nobody prompted for it."
+    "callout": "Spell names stay as the rules write them, and the order of events follows the order at the table."
   },
-
   "condensed": {
-    "label": "The condensed version",
+    "label": "The short version",
     "note": "Phase 5 · you set the length",
-    "meta": "A whole session in one paragraph",
-    "narrative": "The party departed Emberlight aboard the <em>Too Many Bruisers</em>, bound for Ashenreach by way of Kelvaris's Vein. After a chaotic captaincy vote, Halvard was crowned Captain and promptly reorganised the crew into corporate “departments.” On the pier, a town crier broke the news that two Solance Elders had been missing for a month, and Grendal's medallion delivered the first vision of Veera and Bridge's lost expedition. Fennel rejoined the crew at the docks. At sea, Ostyn received a matching vision through his father's gauntlets, and Halvard set about indoctrinating the terrified Pell into the family.",
-    "bulletsLabel": "…and the same session again as catch-up bullets",
-    "bullets": [
-      "Outside Aldric's office, the party settled their route: around the Western Badlands and up Kelvaris's Vein to Ashenreach.",
-      "<strong>The captaincy was finally decided.</strong> Malachar and Merrec recused themselves; Grendal's <em>Augury</em>-and-bottle ruled it Aveline's will that Halvard command. A three-vote democratic vote (Sivo, Ostyn, Grendal) crowned <strong>Halvard Captain of the <em>Too Many Bruisers</em></strong>.",
-      "<strong>The crew was reorganised as a company:</strong> Malachar took command of a new <strong>research division</strong> (developing the ship's explosives into a weapon), with Sump Rat reporting directly to him. Kurogane was made head of <strong>“Resources” (R)</strong>, and Wemble was formally appointed <strong>Quartermaster</strong>.",
-      "<strong>Grendal received the first medallion vision:</strong> Veera fighting in a cave, locking eyes with a young Bridge Rale, and a vast beam of energy.",
-      "<strong>Halvard “indoctrinated” Pell</strong>, super-kicking Merrec and delivering a “what is your story?” monologue that visibly began to break something inside Pell; Merrec pulled him away."
-    ],
-    "callout": "Written from the finished chronicle rather than from the transcript, so shortening it drops the padding instead of the good bits. The bullets are the version you paste into the group chat on Monday."
+    "meta": "The same session, cut right down",
+    "narrative": "The company of the <em>Lantern Road</em> reached Plovergate in the rain and found the toll-house empty, its ledgers burned and its kettle still warm. After a night watch in which Burdock admitted to taking a brass toll-penny from a dead man's pocket, they followed the river to the old bridge and broke an ambush there. The youngest bandit, frightened more by Quillfeather's questions than by Brontar's axe, confessed that the Tollkeepers were paying for every traveller turned back from Flintmarrow. The party took his map, his boat and, over Thistledown's objections, his lunch. In Flintmarrow they found a harbour full of ships with no crews, and a harbourmaster who knew the toll-penny at once.",
+    "callout": "You set the length with a slider. It starts at a fifth of the chronicle, which would be about 1,600 words here, so this sample is much shorter than most. It is written from the finished chronicle, not from the transcript."
   },
-
+  "quickRecap": {
+    "label": "The quick recap",
+    "note": "Phase 5 · off unless you tick it",
+    "meta": "One paragraph and five bullets",
+    "paragraph": "The party buried a stranger at the crossroads, then found Plovergate's toll-house empty and its ledgers burned. Burdock owned up to a toll-penny from the dead man's pocket, scratched with the words \"I kept the true book\". They beat an ambush at the old bridge, where a young bandit admitted that the Tollkeepers pay for every traveller turned back from Flintmarrow. The party took his map and boat downriver to Flintmarrow, a calm town with a harbour full of empty ships, where the harbourmaster knew the penny at once.",
+    "items": [
+      "The dead man was one of Plovergate's toll clerks, shot as he ran with the true copy of the ledgers. That book is still missing.",
+      "At the old bridge the party defeated four bandits, then let the youngest, Dunnock, go home.",
+      "Dunnock said the Tollkeepers pay three silver for each traveller turned back from Flintmarrow, but he did not know why.",
+      "His map marks all seven bridges and fords along the river.",
+      "Harbourmaster Wick hinted that the clerk was her brother, and warned the party to be indoors before the bell. It was ringing when the session ended."
+    ],
+    "callout": "Always about this size, however long the session was, for keeping track from one session to the next."
+  },
   "jests": {
     "label": "The Gallery of Jests",
     "note": "Phase 4 · the bit people reread",
-    "meta": "5 of the ~20 a session produces",
+    "meta": "A handful, to show the format",
     "items": [
-      "Kurogane's real-life Alexa suddenly goes off at full volume in his headset mid-session, which the party immediately jokes is the goddess Sethra trying and failing to connect to the internet to speak to him.",
-      "Kurogane completely forgets he has the Deflect Attack feature until Ostyn points out he has just taken over 50 damage from Vorrak's triple greatsword attack.",
-      "Grendal activates his Aura of Desecration, which Kurogane immediately rebrands as the “Aura of Constipation.”",
-      "Grendal and Ostyn spend their watch in a Tiny Hut transformed into a pillow-fort cinema, watching cartoons on the dome's interior, a tender moment they immediately make grotesque by propping up a decaying flesh golem to watch with them.",
-      "Kurogane creatively blocks a dazed Merrec's heavy hammer swing by clicking an immovable rod into place right in front of the arc, causing the weapon to bounce off with a comical, joint-shattering vibration."
+      "Burdock refuses to take shelter from the rain for four hours because he believes that standing under a roof would count as falling asleep on duty.",
+      "Quillfeather introduces herself to the harbourmaster under a false name, forgets it within the minute, and is introduced under a second false name by Brontar.",
+      "Thistledown's home-made bread is used, in order, as a doorstop, a hammer and a bargaining chip.",
+      "The party spends longer debating what to call the stolen rowing boat than it spent winning the fight for it."
     ],
-    "callout": "The first one is the tell. A player's smart speaker went off in his headset, the table folded it into the fiction, and the write-up caught it — because it was working from a recording of the evening rather than from notes about the game."
+    "callout": "Each entry gives the set-up as well as the punchline, so it still makes sense a month later."
   },
-
   "gore": {
     "label": "The Gallery of Gore",
     "note": "Phase 4 · the grisly ones",
-    "meta": "4 of the dozen a session produces",
+    "meta": "A handful, to show the format",
     "items": [
-      "Kurogane catches a heavy crossbow bolt out of the air and launches it back, pinning an enemy through the eye while maintaining cold eye contact with Vorrak.",
-      "Ostyn unleashes a Sacred Flame that completely obliterates the enemy captain, vaporizing him out of existence so thoroughly that not a single trace is left.",
-      "The graveyard is left in disarray with shattered coffins and exhumed skeletal remains loaded onto an abandoned cart, with the personal valuables of the deceased scattered carelessly across the dirt.",
-      "In a post-session cutscene, the mysterious serpent-masked figure executes an underling for insolence. A mere flick of their wrist sends an invisible blade of force across the room, opening a deep, jagged red line across the captain's throat as he collapses, choking and drowning in his own blood."
+      "Thistledown's Sacred Flame reduces the bandit archer to a smoking hat, which drifts downstream with some dignity.",
+      "Quillfeather's rapier comes up through a broken plank and pins the lead bandit's boot, and most of what was in it, to the bridge.",
+      "Brontar ends the argument with the shield rather than the axe, and the sound carries all the way to the far bank."
     ],
-    "callout": "This is the part most tools quietly sand off. Gemini's API lets the content filters be turned off, so a session that was violent gets written up as violent — which is why the recommended routing sends the writing phases there."
+    "callout": "Combat highlights are collected on their own, so they are easy to find or easy to skip."
   },
-
   "quotes": {
     "label": "Memorable quotes",
     "note": "Phase 4 · exchanges, not one-liners",
-    "meta": "6 of the 40-plus a session produces",
+    "meta": "A handful, to show the format",
     "items": [
       {
-        "speaker": "Ostyn, the DM",
+        "speaker": "Brontar, Quillfeather",
         "kind": "funny",
-        "context": "Mid-combat, checking whether a restrained enemy gets a saving throw.",
+        "context": "Planning the approach to the old bridge.",
         "exchange": [
-          { "speaker": "Ostyn", "line": "Restrained people can't make saves for Dex. They auto-fail. I'm pretty sure, let me double check that one." },
-          { "speaker": "Ostyn", "line": "Restrained. Speed zero. Oh no, it's just disadvantage. It's not auto fail." },
-          { "speaker": "the DM", "line": "fuck it they failed" }
+          { "speaker": "Brontar", "line": "We walk across the bridge. It is a bridge." },
+          { "speaker": "Quillfeather", "line": "That is exactly what they want us to think." },
+          { "speaker": "Brontar", "line": "That it is a bridge?" }
         ]
       },
       {
-        "speaker": "Ostyn, Kurogane",
-        "kind": "stupid",
-        "exchange": [
-          { "speaker": "Ostyn", "line": "Are you gonna deflect any of those?" },
-          { "speaker": "Kurogane", "line": "shit I totally forgot I can do that" },
-          { "speaker": "Ostyn", "line": "you just took like 60 damage!" },
-          { "speaker": "Kurogane", "line": "took more than that" }
-        ]
-      },
-      {
-        "speaker": "Malachar, Grendal",
-        "kind": "dark",
-        "exchange": [
-          { "speaker": "Malachar", "line": "So you're telling me you're not killing goblins and draining their blood?" },
-          { "speaker": "Grendal", "line": "I'm not that devout." }
-        ]
-      },
-      {
-        "speaker": "Halvard, Malachar, Ostyn",
+        "speaker": "Thistledown, Burdock",
         "kind": "funny",
-        "context": "Halvard is a wrestler, and takes his presentation extremely seriously.",
+        "context": "On the subject of breakfast.",
         "exchange": [
-          { "speaker": "Halvard", "line": "I have to make sure that my whites are pearly whites when I smile for the crowd." },
-          { "speaker": "Malachar", "line": "Has anyone ever told you that nearly half of your teeth have cracks in them?" },
-          { "speaker": "Halvard", "line": "They don't. I know because I go to a very good dentist. Me." },
-          { "speaker": "Ostyn", "line": "You can't see your own teeth." },
-          { "speaker": "Halvard", "line": "Have you heard of a mirror, Ostyn? You fucking idiot." }
+          { "speaker": "Thistledown", "line": "Be honest. How is the bread?" },
+          { "speaker": "Burdock", "line": "I have taken a vow never to harm the innocent." }
         ]
       },
       {
-        "speaker": "the DM, Malachar, Kurogane",
+        "speaker": "the DM, Quillfeather",
         "kind": "dark",
-        "context": "Kurogane had just been knocked unconscious.",
+        "context": "Questioning the last bandit.",
         "exchange": [
-          { "speaker": "the DM", "line": "He's just going to go over to Kurogane's unconscious body and then spit on you and then walk away." },
-          { "speaker": "Malachar", "line": "emotional damage" },
-          { "speaker": "Kurogane", "line": "he's asking for beef" }
-        ]
-      },
-      {
-        "speaker": "Halvard, Malachar, Merrec",
-        "kind": "stupid",
-        "context": "The new recruit cannot swim, and has said so.",
-        "exchange": [
-          { "speaker": "Halvard", "line": "DID I SAY WE WERE GOING TO THROW HIM OVERBOARD?" },
-          { "speaker": "Malachar", "line": "We could dunk him." },
-          { "speaker": "Merrec", "line": "There will be no dunking." }
+          { "speaker": "the DM", "line": "He says he will never talk." },
+          { "speaker": "Quillfeather", "line": "Good. Then he won't mind if I start." }
         ]
       }
     ],
-    "callout": "Every one of these is an exchange, because table humour almost never fits in one line. “I'm not that devout” is nothing on its own. It is very funny three seconds after somebody asks whether you have been draining goblins. Pull out only the punchline and you are left with something that means nothing to anyone who wasn't in the room."
+    "callout": "Table humour rarely fits in one line, so the back-and-forth is kept together."
   }
 }

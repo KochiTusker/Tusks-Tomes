@@ -3,16 +3,16 @@
 // These pin the wording and the request shape so the modules can share one
 // client without either moving.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getProfiles, putProfiles } from '@/features/providers/lib/profiles'
-import { getRouting } from '@/features/routing/lib/routing'
-import { getLoreStatus, resetLoreLocation, saveChronicleToLore } from '@/features/lore/lib/lore'
+import { getProfiles, putProfiles } from '@shared/engine/providers/profiles'
+import { getRouting } from '@shared/engine/routing/routing'
+import { getLoreStatus, saveChronicleToLore } from '@/features/lore/lib/lore'
 import { exportChronicleToVault, getVaultPairStatus } from '@/features/lore/lib/vault'
 import {
   deleteProviderKey,
   getAvailabilityCache,
   getProvidersSummary,
   putProviderKey,
-} from '@/features/providers/lib/providerSettings'
+} from '@shared/engine/providers/providerSettings'
 import {
   deleteChronicle,
   getChronicle,
@@ -20,7 +20,7 @@ import {
   saveChronicle,
   updateChronicle,
 } from '@/features/library/lib/chronicleLibrary'
-import { deleteRun, listRuns } from '@/features/pipeline/lib/runStorage'
+import { deleteRun, listRuns } from '@shared/engine/pipeline/runStorage'
 import {
   checkForUpdates,
   getUpdaterStatus,
@@ -65,7 +65,6 @@ const CASES: Case[] = [
   },
   { name: 'getRouting', call: () => getRouting(), url: '/api/routing', message: 'GET /api/routing failed: HTTP 503' },
   { name: 'getLoreStatus', call: () => getLoreStatus(), url: '/api/lore/status', message: 'GET /api/lore/status failed: HTTP 503. nope' },
-  { name: 'resetLoreLocation', call: () => resetLoreLocation(), url: '/api/lore/location', init: { method: 'DELETE' }, message: 'HTTP 503' },
   {
     name: 'saveChronicleToLore',
     call: () => saveChronicleToLore({ chronicle: 'c' } as never),
@@ -145,7 +144,8 @@ const CASES: Case[] = [
     call: () => switchToPublicRemote(),
     url: '/api/settings',
     init: { method: 'POST', headers: JSON_HEADERS, body: '{"updaterRemote":"origin"}' },
-    message: 'HTTP 503: nope',
+    // Saved like every other setting: the server's own words, else the status.
+    message: 'HTTP 503',
   },
   { name: 'lockDevMode', call: () => lockDevMode(), url: '/api/settings/dev-auth/lock', init: { method: 'POST' }, message: 'HTTP 503: nope' },
   { name: 'detectLocalBackends', call: () => detectLocalBackends(), url: '/api/local-llm/detect', message: 'detect failed: HTTP 503' },
@@ -220,10 +220,8 @@ describe('error text and request shape, module by module', () => {
     vi.mocked(fetch).mockImplementation(
       async () => new Response(JSON.stringify({ error: 'Vault is read-only' }), { status: 403 }),
     )
-    await expect(resetLoreLocation()).rejects.toThrow(new Error('Vault is read-only'))
-    await expect(exportChronicleToVault({ campaign: 'c' } as never)).rejects.toThrow(
-      new Error('Vault is read-only'),
-    )
+    await expect(saveChronicleToLore({ chronicle: 'c' } as never)).rejects.toThrow('Vault is read-only')
+    await expect(exportChronicleToVault({ campaign: 'c' } as never)).rejects.toThrow('Vault is read-only')
   })
 
   it('text-mode errors keep only as much of the body as they did', async () => {

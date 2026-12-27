@@ -10,7 +10,8 @@
 
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import type { PhaseId } from '@/features/pipeline/lib/types'
+import { DESK } from '@/platform/lib/look'
+import type { PhaseId } from '@shared/engine/pipeline/types'
 
 export type RetryState = {
   phase: PhaseId
@@ -57,6 +58,15 @@ export function RetryBanner({ state }: { state: RetryState }) {
     return () => clearInterval(id)
   }, [state.resumeAt])
 
+  if (DESK) {
+    return (
+      <p role="status" aria-live="polite" className="desk-notice">
+        The AI is busy or didn&apos;t answer. Trying again {secondsLeft > 0 ? `in ${secondsLeft} seconds` : 'now'} (try {state.attempt} of{' '}
+        {state.maxAttempts}). Nothing is lost.
+      </p>
+    )
+  }
+
   return (
     <div
       role="status"
@@ -67,9 +77,9 @@ export function RetryBanner({ state }: { state: RetryState }) {
       <span>
         <strong>{phaseLabel(state.phase)}</strong> hit a transient error.
         Retrying in <strong>{secondsLeft}s</strong> (attempt {state.attempt}/
-        {state.maxAttempts}). The pipeline is not hung — Gemini, Claude, and
-        OpenAI all return 5xx / rate-limit responses occasionally and the
-        provider waits a few seconds before trying again.
+        {state.maxAttempts}). The pipeline is not hung — every AI
+        service is busy or refuses a request now and then, and Tomes waits a
+        few seconds before trying again.
       </span>
     </div>
   )

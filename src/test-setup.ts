@@ -7,3 +7,6 @@
 // don't use the matchers. The import has no side effects beyond
 // extending expect, so it's safe across both environments.
 import '@testing-library/jest-dom/vitest'
+// The run code has no ports until the page installs them. A test that resets
+// the module registry and then loads run code imports this again itself.
+import './platform/lib/pageRunPorts'

@@ -5,112 +5,95 @@
 // survives reloads, dev-server restarts, and browser-cache clears. Lives in
 // the Tome of Lore tab as its own section, separate from the grounding KB.
 
-import { useCallback, useEffect, useState } from 'react'
+import { transcriptToRead } from '@shared/contracts/transcriptMarkers'
+import { useCallback, useEffect, useState, type ReactNode, useRef } from 'react'
 import { toast } from 'sonner'
 import { BookOpen, ChevronDown, ChevronRight, Download, Pencil, RefreshCw, Trash2, Wand2 } from 'lucide-react'
 import { Button } from '@/platform/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/platform/ui/card'
-import {
-  CHRONICLE_LIBRARY_EVENT,
-  deleteChronicle,
-  getChronicle,
-  listChronicles,
-  updateChronicle,
-  type ChronicleSummary,
-  type SavedChronicle,
-} from '@/features/library/lib/chronicleLibrary'
-import { downloadChronicleDocx } from '@/features/library/lib/exportDocx'
-import { buildMarkdown } from '@/features/library/lib/exportMarkdown'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/platform/ui/tabs'
+import { playedWords } from '@/features/library/lib/playedWords'
+import { hasCondensedVersion } from '@/features/pipeline'
+import { useRecordToShare } from '../hooks/useReadyToShare'
+import { useOpenSession, useSavedSessions } from '../hooks/useSavedSessions'
+import type { OpenAt } from '../lib/summary'
+import { launchReforge, reforgeHint } from '../lib/reforgeLaunch'
+import { copyText as copy, saveData, saveMarkdown, saveWord } from '../lib/saveAs'
 import { ChronicleEditor } from './ChronicleEditor'
+import { ExtrasList, QuotesView } from './ExtrasViews'
+import { PlayedLine } from './PlayedLine'
 
-function download(name: string, text: string): void {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(a.href)
+/** Text of a session, read in place. */
+const PAGE = 'max-h-96 overflow-auto whitespace-pre-wrap rounded bg-muted/40 p-3 text-sm'
+
+type Props = {
+  /** A tab another feature adds to a session, after the ones of its own. */
+  extraTab?: (chronicleId: string) => { value: string; label: string; content: ReactNode } | null
+  /** A button another feature adds beside a session's own. */
+  extraAction?: (chronicleId: string) => ReactNode
+  openAt?: OpenAt
 }
 
-function fileBase(c: { campaign: string; sessionNumber: number }): string {
-  const camp = (c.campaign || 'chronicle').replace(/[^\w.-]+/g, '_')
-  return `${camp}-session-${c.sessionNumber}`
+function StoryAndPoints({ narrative, bulletPoints }: { narrative: string; bulletPoints: readonly string[] }) {
+  return (
+    <>
+      <div className={PAGE}>{narrative}</div>
+      <ul className="mt-2 list-disc space-y-1 pl-6 text-sm">
+        {bulletPoints.map((b, i) => (
+          <li key={i}>{b}</li>
+        ))}
+      </ul>
+    </>
+  )
 }
 
-/** Hand this record to the Reforge panel and scroll it into view. The panel
- *  loads the full record itself — the list only carries summaries, and the
- *  transcript is far too large to keep in every row. */
-function launchReforge(id: string): void {
-  window.dispatchEvent(new CustomEvent('sbts:reforge-chronicle', { detail: { id } }))
-  document.querySelector('[data-reforge-panel]')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
+const scrollTo = (id: string) =>
+  document.querySelector(`[data-saved-session="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
-export function SavedChroniclesPanel() {
-  const [items, setItems] = useState<ChronicleSummary[]>([])
-  const [loading, setLoading] = useState(false)
-  const [openId, setOpenId] = useState<string | null>(null)
-  const [openRecord, setOpenRecord] = useState<SavedChronicle | null>(null)
-  const [openLoading, setOpenLoading] = useState(false)
+export function SavedChroniclesPanel({ extraTab, extraAction, openAt }: Props) {
+  const { items: saved, loading, refresh } = useSavedSessions()
+  const items = saved ?? []
+  const { openId, record: savedRecord, open, close, savePlayed, saveText, remove } = useOpenSession()
+  const openRecord = useRecordToShare(savedRecord)
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const [tab, setTab] = useState('chronicle')
 
-  const refresh = useCallback(async () => {
-    setLoading(true)
-    try {
-      setItems(await listChronicles())
-    } catch (err) {
-      toast.error(`Couldn't load saved chronicles: ${(err as Error).message}`)
-    } finally {
-      setLoading(false)
-    }
+  const openSession = useCallback(
+    (id: string, at = 'chronicle') => {
+      setEditing(false)
+      setTab(at)
+      return open(id)
+    },
+    [open],
+  )
+
+  // The session with an edit that is not saved: opening another would drop it.
+  const editedId = useRef<string | null>(null)
+  editedId.current = editing ? openId : null
+  const holdsAnEdit = useCallback(() => {
+    if (!editedId.current) return false
+    toast.info('Save or cancel the edit you have open first.')
+    scrollTo(editedId.current)
+    return true
   }, [])
 
+  const toggleOpen = (id: string) => {
+    if (holdsAnEdit()) return
+    if (openId !== id) return void openSession(id)
+    close()
+  }
+
   useEffect(() => {
-    void refresh()
-    const handler = () => void refresh()
-    window.addEventListener(CHRONICLE_LIBRARY_EVENT, handler)
-    return () => window.removeEventListener(CHRONICLE_LIBRARY_EVENT, handler)
-  }, [refresh])
+    const id = openAt?.chronicleId
+    if (!id || holdsAnEdit()) return
+    void openSession(id, openAt.tab).then(() => scrollTo(id))
+  }, [openAt, openSession, holdsAnEdit])
 
-  const toggleOpen = useCallback(
-    async (id: string) => {
-      setEditing(false)
-      if (openId === id) {
-        setOpenId(null)
-        setOpenRecord(null)
-        return
-      }
-      setOpenId(id)
-      setOpenRecord(null)
-      setOpenLoading(true)
-      try {
-        setOpenRecord(await getChronicle(id))
-      } catch (err) {
-        toast.error(`Couldn't open chronicle: ${(err as Error).message}`)
-        setOpenId(null)
-      } finally {
-        setOpenLoading(false)
-      }
-    },
-    [openId],
-  )
-
-  const remove = useCallback(
-    async (id: string) => {
-      try {
-        await deleteChronicle(id)
-        if (openId === id) {
-          setOpenId(null)
-          setOpenRecord(null)
-        }
-        setConfirmId(null)
-        toast.success('Chronicle deleted.')
-        await refresh()
-      } catch (err) {
-        toast.error(`Couldn't delete chronicle: ${(err as Error).message}`)
-      }
-    },
-    [openId, refresh],
-  )
+  const added = openRecord && extraTab ? extraTab(openRecord.id) : null
+  // The tab asked for, unless this session has none such (any more).
+  const there = [hasCondensedVersion(openRecord?.condensed) && 'short', openRecord?.condensed?.quickRecap && 'recap', openRecord?.extras && 'quotes', openRecord?.groundedTranscript?.trim() && 'transcript', added?.value]
+  const shownTab = there.includes(tab) ? tab : 'chronicle'
 
   return (
     <Card>
@@ -140,20 +123,15 @@ export function SavedChroniclesPanel() {
           </p>
         )}
 
-        {/* A record holding neither the prose nor the Phase 1 output can be
-            neither read nor reforged, so it is not offered. Listing a row whose
-            every action is disabled reads as a bug rather than as a record. */}
-        {items
-          .filter((it) => it.hasChronicle || it.hasGroundedTranscript)
-          .map((it) => {
+        {items.map((it) => {
           const isOpen = openId === it.id
           return (
-            <div key={it.id} className="rounded-md border border-border">
+            <div key={it.id} className="rounded-md border border-border" data-saved-session={it.id}>
               <div className="flex items-center justify-between gap-2 p-2">
                 <button
                   type="button"
                   className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                  onClick={() => void toggleOpen(it.id)}
+                  onClick={() => toggleOpen(it.id)}
                 >
                   {isOpen ? (
                     <ChevronDown className="h-4 w-4 shrink-0" />
@@ -165,6 +143,7 @@ export function SavedChroniclesPanel() {
                       {it.campaign || 'Untitled campaign'} — Session {it.sessionNumber}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
+                      {playedWords(it) ? `Played ${playedWords(it)} · saved ` : ''}
                       {new Date(it.createdAt).toLocaleString()} · {it.wordCount.toLocaleString()} words
                       {it.provider ? ` · ${it.provider}` : ''}
                       {it.hasExtras ? ' · extras' : ''}
@@ -192,7 +171,7 @@ export function SavedChroniclesPanel() {
                 )}
                 {confirmId === it.id ? (
                   <span className="flex shrink-0 items-center gap-1">
-                    <Button variant="destructive" size="sm" onClick={() => void remove(it.id)}>
+                    <Button variant="destructive" size="sm" onClick={() => void remove(it.id).then((gone) => gone && setConfirmId(null))}>
                       Confirm
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => setConfirmId(null)}>
@@ -214,7 +193,7 @@ export function SavedChroniclesPanel() {
 
               {isOpen && (
                 <div className="space-y-2 border-t border-border p-3">
-                  {openLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+                  {!openRecord && <p className="text-sm text-muted-foreground">Loading…</p>}
                   {openRecord && (
                     <>
                       {/* Stated before the buttons, not after the run: a reforge
@@ -229,39 +208,24 @@ export function SavedChroniclesPanel() {
                           })}
                         </p>
                       )}
+                      <PlayedLine
+                        key={openRecord.id}
+                        played={openRecord}
+                        onSave={(change) => savePlayed(openRecord.id, change)}
+                      />
                       <div className="flex flex-wrap gap-2">
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() =>
-                            download(
-                              `${fileBase(openRecord)}.md`,
-                              buildMarkdown({
-                                campaign: openRecord.campaign,
-                                sessionNumber: openRecord.sessionNumber,
-                                chronicle: openRecord.chronicle,
-                                extras: openRecord.extras ?? null,
-                                condensed: openRecord.condensed ?? null,
-                              }),
-                            )
-                          }
+                          onClick={() => saveMarkdown(openRecord)}
                         >
                           <Download className="mr-1 h-3.5 w-3.5" /> Chronicle (.md)
                         </Button>
                         <Button
                           variant="outline"
                           size="sm"
-                          title="Formatted Word document: chronicle, condensed version, recap, jests, gore, and quotes (whatever was generated)."
-                          onClick={() => {
-                            void downloadChronicleDocx({
-                              campaign: openRecord.campaign,
-                              sessionNumber: openRecord.sessionNumber,
-                              chronicle: openRecord.chronicle,
-                              extras: openRecord.extras ?? null,
-                              condensed: openRecord.condensed ?? null,
-                              mode: 'full',
-                            }).catch((err) => toast.error(`Download failed: ${(err as Error).message}`))
-                          }}
+                          title="Formatted Word document: chronicle, condensed version, quick recap, jests, gore, and quotes (whatever was generated)."
+                          onClick={() => saveWord(openRecord, 'full')}
                         >
                           <Download className="mr-1 h-3.5 w-3.5" /> Full (.docx)
                         </Button>
@@ -276,85 +240,101 @@ export function SavedChroniclesPanel() {
                         >
                           <Wand2 className="mr-1 h-3.5 w-3.5" /> Reforge
                         </Button>
-                        {!editing && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setEditing(true)}
-                            disabled={!openRecord.chronicle?.trim()}
-                          >
-                            <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
-                          </Button>
-                        )}
+                        {extraAction?.(openRecord.id)}
                         {openRecord.extras != null && (
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() =>
-                              download(
-                                `${fileBase(openRecord)}-extras.json`,
-                                JSON.stringify(openRecord.extras, null, 2),
-                              )
-                            }
+                            onClick={() => saveData(openRecord, 'extras')}
                           >
                             <Download className="mr-1 h-3.5 w-3.5" /> Extras (.json)
                           </Button>
                         )}
-                        {openRecord.condensed != null && (
+                        {hasCondensedVersion(openRecord.condensed) && (
                           <>
                             <Button
                               variant="outline"
                               size="sm"
-                              title="Formatted Word document: condensed narrative + recap + extras."
-                              onClick={() => {
-                                void downloadChronicleDocx({
-                                  campaign: openRecord.campaign,
-                                  sessionNumber: openRecord.sessionNumber,
-                                  chronicle: openRecord.chronicle,
-                                  extras: openRecord.extras ?? null,
-                                  condensed: openRecord.condensed ?? null,
-                                  mode: 'condensed',
-                                }).catch((err) => toast.error(`Download failed: ${(err as Error).message}`))
-                              }}
+                              title="Formatted Word document: condensed narrative + quick recap + extras."
+                              onClick={() => saveWord(openRecord, 'condensed')}
                             >
                               <Download className="mr-1 h-3.5 w-3.5" /> Condensed (.docx)
                             </Button>
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() =>
-                                download(
-                                  `${fileBase(openRecord)}-condensed.json`,
-                                  JSON.stringify(openRecord.condensed, null, 2),
-                                )
-                              }
+                              onClick={() => saveData(openRecord, 'condensed')}
                             >
                               <Download className="mr-1 h-3.5 w-3.5" /> Condensed (.json)
                             </Button>
                           </>
                         )}
                       </div>
-                      {editing ? (
-                        <ChronicleEditor
-                          value={openRecord.chronicle}
-                          onCancel={() => setEditing(false)}
-                          onSave={async (text) => {
-                            try {
-                              const updated = await updateChronicle(openRecord.id, { chronicle: text })
-                              setOpenRecord(updated)
-                              setEditing(false)
-                              toast.success('Chronicle edit saved.')
-                            } catch (err) {
-                              toast.error(`Couldn't save the edit: ${(err as Error).message}`)
-                              throw err
-                            }
-                          }}
-                        />
-                      ) : (
-                        <div className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-muted/40 p-3 text-sm">
-                          {openRecord.chronicle}
-                        </div>
-                      )}
+                      <Tabs value={shownTab} onValueChange={setTab}>
+                        <TabsList>
+                          <TabsTrigger value="chronicle">Chronicle</TabsTrigger>
+                          {hasCondensedVersion(openRecord.condensed) && <TabsTrigger value="short">Short version</TabsTrigger>}
+                          {openRecord.condensed?.quickRecap && <TabsTrigger value="recap">Quick recap</TabsTrigger>}
+                          {openRecord.extras && <TabsTrigger value="quotes">Quotes</TabsTrigger>}
+                          {openRecord.groundedTranscript?.trim() && <TabsTrigger value="transcript">Transcript</TabsTrigger>}
+                          {added && <TabsTrigger value={added.value}>{added.label}</TabsTrigger>}
+                        </TabsList>
+                        <TabsContent
+                          value="chronicle"
+                          // Half an edit is kept while another tab is looked at.
+                          forceMount={editing}
+                        >
+                          {editing && savedRecord ? (
+                            <ChronicleEditor
+                              value={savedRecord.chronicle}
+                              onCancel={() => setEditing(false)}
+                              onSave={(text) => saveText(openRecord.id, text).then(() => setEditing(false))}
+                            />
+                          ) : (
+                            <div className="space-y-2">
+                              <Button variant="outline" size="sm" onClick={() => setEditing(true)} disabled={!openRecord.chronicle?.trim()}>
+                                <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+                              </Button>
+                              <div className={PAGE}>{openRecord.chronicle}</div>
+                            </div>
+                          )}
+                        </TabsContent>
+                        {openRecord.condensed && hasCondensedVersion(openRecord.condensed) && (
+                          <TabsContent value="short">
+                            <StoryAndPoints {...openRecord.condensed} />
+                          </TabsContent>
+                        )}
+                        {openRecord.condensed?.quickRecap && (
+                          <TabsContent value="recap">
+                            <StoryAndPoints {...openRecord.condensed.quickRecap} />
+                          </TabsContent>
+                        )}
+                        {openRecord.extras && (
+                          <TabsContent value="quotes">
+                            <div className="space-y-4">
+                              <QuotesView extras={openRecord.extras} onCopy={copy} />
+                              {openRecord.extras.jests.length > 0 && (
+                                <section>
+                                  <h4 className="font-semibold">Jests</h4>
+                                  <ExtrasList items={openRecord.extras.jests} extras={openRecord.extras} emptyLabel="" onCopy={copy} />
+                                </section>
+                              )}
+                              {openRecord.extras.gore.length > 0 && (
+                                <section>
+                                  <h4 className="font-semibold">Gore</h4>
+                                  <ExtrasList items={openRecord.extras.gore} extras={openRecord.extras} emptyLabel="" onCopy={copy} />
+                                </section>
+                              )}
+                            </div>
+                          </TabsContent>
+                        )}
+                        {openRecord.groundedTranscript?.trim() && (
+                          <TabsContent value="transcript">
+                            <div className={PAGE}>{transcriptToRead(openRecord.groundedTranscript)}</div>
+                          </TabsContent>
+                        )}
+                        {added && <TabsContent value={added.value}>{added.content}</TabsContent>}
+                      </Tabs>
                     </>
                   )}
                 </div>
@@ -384,24 +364,4 @@ function SourceChip(props: { ok: boolean; label: string }) {
       {props.label}
     </span>
   )
-}
-
-/** What a reforge of this record can and cannot do, in one line.
- *
- *  The grounded transcript is the load-bearing artefact: with it, extras can be
- *  re-extracted from what was actually said and the chronicle can be rewritten
- *  from scratch. Without it, a reforge is limited to re-reading its own prose,
- *  which is lossier — so the row says which of the two it is BEFORE the run,
- *  rather than letting the user discover it in the output. */
-export function reforgeHint(it: {
-  hasGroundedTranscript: boolean
-  hasChronicle: boolean
-}): string {
-  if (it.hasGroundedTranscript && it.hasChronicle) {
-    return 'Re-run any phase: extras and condense from the chronicle, or rewrite the chronicle from the grounded transcript.'
-  }
-  if (it.hasGroundedTranscript) {
-    return 'No chronicle saved — a reforge will rewrite it from the grounded transcript first, then extras and condense are available.'
-  }
-  return 'No grounded transcript saved — extras can only be re-extracted from the chronicle prose (lossier), and the chronicle cannot be rewritten.'
 }

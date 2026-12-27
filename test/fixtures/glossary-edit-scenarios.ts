@@ -9,7 +9,7 @@
 // and skips the re-prep on resume. These fixtures provide deterministic
 // glossary states to exercise the snapshot-vs-live-glossary divergence.
 
-import type { GlossaryDocument } from '@/features/corrections/lib/glossary'
+import type { GlossaryDocument } from '../../shared/engine/corrections/glossary'
 
 /** Glossary state at pause time. Small, controlled — the test runs Phase 1
  *  with this glossary, captures a checkpoint mid-chunk, then mutates the
@@ -17,13 +17,13 @@ import type { GlossaryDocument } from '@/features/corrections/lib/glossary'
 export const GLOSSARY_AT_PAUSE: GlossaryDocument = {
   version: 1,
   safeReplacements: [
-    { from: 'broady', to: 'Ingrid' },
-    { from: 'kazle', to: 'Eamon' },
+    { from: 'jaynus', to: 'Osagie' },
+    { from: 'emmeka', to: 'Meera' },
   ],
   contextualHints: [
     {
-      canonical: 'Ingrid',
-      commonMishears: ['Broady', 'Brodie'],
+      canonical: 'Osagie',
+      commonMishears: ['Jaynus', 'Janis'],
       notes: 'Halfling rogue.',
     },
   ],
@@ -35,22 +35,22 @@ export const GLOSSARY_AT_PAUSE: GlossaryDocument = {
 export const GLOSSARY_AT_RESUME: GlossaryDocument = {
   version: 1,
   safeReplacements: [
-    { from: 'broady', to: 'Ingrid' },
-    { from: 'kazle', to: 'Eamon' },
-    { from: 'broogo', to: 'Maeve' }, // NEW: another safe replacement
+    { from: 'jaynus', to: 'Osagie' },
+    { from: 'emmeka', to: 'Meera' },
+    { from: 'looshan', to: 'Ragnhild' }, // NEW: another safe replacement
   ],
   contextualHints: [
     {
-      canonical: 'Ingrid',
-      commonMishears: ['Broady', 'Brodie'],
+      canonical: 'Osagie',
+      commonMishears: ['Jaynus', 'Janis'],
       notes: 'Halfling rogue.',
     },
     {
-      canonical: 'Maeve',
-      commonMishears: ['Brewgo', 'Broogo', 'Maeve'],
+      canonical: 'Ragnhild',
+      commonMishears: ['Lushan', 'Looshan', 'Ragnhild'],
       // 500-char block guarantees the preGround output diverges if applied.
       notes:
-        'Maeve is a half-orc barbarian recruited from the slums of Waterdeep. He carries a greataxe inherited from his grandfather, who fought in the wars of the southern reaches. Common mishearings include Brewgo and Broogo. Always treat any mention of a half-orc warrior with a greataxe as a probable Maeve reference even if the transcript spells it differently. Maeve speaks in short sentences and rarely uses complex vocabulary. He is fiercely loyal to Ingrid despite their cultural differences.',
+        'Ragnhild is a half-orc barbarian recruited from the slums of Waterdeep. He carries a greataxe inherited from his grandfather, who fought in the wars of the southern reaches. Common mishearings include Lushan and Looshan. Always treat any mention of a half-orc warrior with a greataxe as a probable Ragnhild reference even if the transcript spells it differently. Ragnhild speaks in short sentences and rarely uses complex vocabulary. He is fiercely loyal to Osagie despite their cultural differences.',
     },
   ],
 }
@@ -62,15 +62,15 @@ export const GLOSSARY_AT_RESUME: GlossaryDocument = {
 export const TRANSCRIPT_FOR_DRIFT_TEST = (() => {
   const lines: string[] = []
   // Realistic-ish dialogue that will be affected by the glossary above:
-  // mishearings ("broady", "broogo") get replaced via preGround.
-  const speakers = ['Eamon', 'Ingrid', 'Maeve', 'Verity', 'Ilias']
+  // mishearings ("jaynus", "looshan") get replaced via preGround.
+  const speakers = ['Meera', 'Osagie', 'Ragnhild', 'Wiktoria', 'Duarte']
   for (let i = 0; i < 240; i++) {
     const speaker = speakers[i % speakers.length]
     // Sprinkle the mishearings the glossary will replace.
     const phrase = i % 7 === 0
-      ? `broady looks at the door and gestures to ${speakers[(i + 1) % speakers.length].toLowerCase()}`
+      ? `jaynus looks at the door and gestures to ${speakers[(i + 1) % speakers.length].toLowerCase()}`
       : i % 11 === 0
-        ? `broogo grunts something about gold, then shoves kazle`
+        ? `looshan grunts something about gold, then shoves emmeka`
         : `${speaker} says something about turn ${i} and the dice clatter on the table`
     lines.push(`[${speaker}] ${phrase}.`)
   }

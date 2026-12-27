@@ -1,7 +1,8 @@
-// React-side client for /api/lore — Tusk's Lore folder detection, choosing
-// where it lives, and chronicle .docx export.
+// React-side client for /api/lore — the Output folder (Tusk's Lore folder)
+// detection, choosing where it lives, and chronicle .docx export.
 
-import { apiJson } from '@/platform/apiClient'
+import { apiJson } from '@shared/engine/platform/apiClient'
+import type { StartedWith } from '@shared/contracts/keptInside'
 import type { ExtrasOutput, CondenseOutput } from '@/features/pipeline'
 
 export type LoreStatus = {
@@ -14,7 +15,14 @@ export type LoreStatus = {
   writable?: boolean
   /** env: TUSKS_LORE_DIR (an install's own folder, Docker's mount). chosen: picked in the app. */
   source: 'env' | 'chosen' | 'none'
+  /** The folder is storage of Tomes' own, not one on this computer. */
+  inside?: StartedWith
+  /** A folder on this computer, given in the pasted line that started Tomes. */
+  byLine?: StartedWith
   notes?: string[]
+  /** The open campaign's own folder, when it has one. `within`: its place inside
+   *  the Output folder, when it is there. */
+  campaign?: { path: string; within: string | null; sessionsCount: number }
 }
 
 export async function getLoreStatus(): Promise<LoreStatus> {
@@ -34,15 +42,6 @@ export async function pickLoreLocation(): Promise<LorePickResult> {
   return apiJson<LorePickResult>('/api/lore/location/pick', { method: 'POST', errorMode: 'json' })
 }
 
-/** What choosing a typed path would do, without changing anything. */
-export async function previewLoreLocation(path: string): Promise<LoreChoicePreview> {
-  return apiJson<LoreChoicePreview>('/api/lore/location/preview', {
-    method: 'POST',
-    body: { path },
-    errorMode: 'json',
-  })
-}
-
 /** Make a folder the lore folder, setting it up when needed. */
 export async function chooseLoreLocation(
   path: string,
@@ -52,11 +51,6 @@ export async function chooseLoreLocation(
     body: { path },
     errorMode: 'json',
   })
-}
-
-/** Forget the chosen folder. Nothing on disk changes. */
-export async function resetLoreLocation(): Promise<LoreStatus> {
-  return apiJson<LoreStatus>('/api/lore/location', { method: 'DELETE', errorMode: 'json' })
 }
 
 export type LoreSaveResult = {

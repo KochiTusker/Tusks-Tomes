@@ -6,7 +6,7 @@
 //
 // The copy is verbose and tier-aware. The provider event populates which
 // key was actually rate-limited (with a short fingerprint matching the
-// Settings → API Keys probe row), how many requests the singleton has
+// Settings → AI and models probe row), how many requests the singleton has
 // dispatched in the last 60 seconds, and the model's published RPM/TPM
 // caps. This means the user can see at a glance:
 //   - which physical key is being throttled,
@@ -43,6 +43,7 @@ import {
   DialogTitle,
 } from '@/platform/ui/dialog'
 import { Button } from '@/platform/ui/button'
+import { placeName } from '@/platform/lib/look'
 
 export type RateLimitChoice =
   | { kind: 'stop' }
@@ -143,7 +144,7 @@ function descriptionFor(props: Props): string {
 
   if (props.keyFingerprint) {
     parts.push(
-      `Key fingerprint: \`${props.keyFingerprint}\` (matches the row in Settings → API Keys → Probe).`,
+      `Key fingerprint: \`${props.keyFingerprint}\` (matches the row in Settings → AI and models → Probe).`,
     )
   }
 
@@ -154,7 +155,7 @@ function descriptionFor(props: Props): string {
  *  (i.e. the click would do something useful). */
 function fallbackDisabledReason(props: Props): string | null {
   if (!props.paidKeyAvailable) {
-    return 'No paid Gemini key is configured. Add one in Settings → API Keys (Paid tier slot).'
+    return 'No paid Gemini key is configured. Add one in Settings → AI and models (Paid tier slot).'
   }
   if (props.activeTier === 'paid') {
     return "You're already on the Paid key. Slow Down 3× is the right action for paid-tier rate limits."
@@ -234,7 +235,7 @@ export function RateLimitDialog(props: Props) {
             <span className="flex flex-col items-start">
               <span className="font-medium">Pause and save for later</span>
               <span className="text-xs font-normal text-muted-foreground">
-                Saves the full pipeline state to disk. Resume from the Chronicle tab when the quota
+                Saves the full pipeline state to disk. Resume from the {placeName('chronicle')} when the quota
                 resets — picks up at the exact chunk we stopped on.
               </span>
             </span>

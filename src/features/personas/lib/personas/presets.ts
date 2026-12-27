@@ -58,7 +58,7 @@ const PRESETS: PresetSeed[] = [
 
 /** Build the seven seed personas written into `personas.json` on add-on
  *  install. The bard is intentionally absent — it lives in
- *  `src/features/pipeline/lib/prompts.ts` as the locked default that always exists. */
+ *  `shared/engine/pipeline/prompts.ts` as the locked default that always exists. */
 export function buildSeedPersonas(now: string = new Date().toISOString()): Persona[] {
   return PRESETS.map((p) => ({
     id: p.id,
@@ -76,7 +76,7 @@ export function buildSeedDocument(now: string = new Date().toISOString()): {
 } {
   return {
     // Bard remains the default — selectedId === null means "use the locked
-    // bard prompts in src/features/pipeline/lib/prompts.ts". The picker UI labels this
+    // bard prompts in shared/engine/pipeline/prompts.ts". The picker UI labels this
     // "Bard (default)".
     selectedId: null,
     personas: buildSeedPersonas(now),

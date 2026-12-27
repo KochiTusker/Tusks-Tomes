@@ -5,8 +5,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import express, { type Express } from 'express'
+import { promises as fs } from 'node:fs'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
 
 const bundleState = vi.hoisted(() => ({
   buildShouldThrow: false,
@@ -17,6 +20,12 @@ const bundleState = vi.hoisted(() => ({
     signatures: [] as Array<{ id: string; severity: string; hint: string }>,
   },
   recentBundles: [] as Array<{ filename: string; path: string; size: number; modifiedAt: string }>,
+  capturedChunks: [] as Array<{ filename: string; path: string; size: number; modifiedAt: string }>,
+  captureResponse: {
+    filename: 'phase2-2026-05-24.txt',
+    path: '/tomes/Tusks-Tomes/.diagnose/blocked-chunks/phase2-2026-05-24.txt',
+    bytesWritten: 64,
+  },
 }))
 
 vi.mock('../services/diagnoseBundle.js', () => ({
@@ -25,6 +34,11 @@ vi.mock('../services/diagnoseBundle.js', () => ({
     return bundleState.buildResponse
   }),
   listRecentBundles: vi.fn(async () => bundleState.recentBundles),
+}))
+
+vi.mock('../services/blockedChunkCapture.js', () => ({
+  captureBlockedChunk: vi.fn(async () => bundleState.captureResponse),
+  listCapturedChunks: vi.fn(async () => bundleState.capturedChunks),
 }))
 
 import { diagnoseRouter } from './diagnose.js'
@@ -52,6 +66,12 @@ beforeEach(() => {
     signatures: [],
   }
   bundleState.recentBundles = []
+  bundleState.capturedChunks = []
+  bundleState.captureResponse = {
+    filename: 'phase2-2026-05-24.txt',
+    path: '/tomes/Tusks-Tomes/.diagnose/blocked-chunks/phase2-2026-05-24.txt',
+    bytesWritten: 64,
+  }
 })
 
 afterEach(() => {
@@ -190,6 +210,27 @@ describe('POST /api/diagnose/bundle', () => {
   })
 })
 
+describe('GET /api/diagnose/bundle/:filename', () => {
+  it('downloads a listed bundle, and nothing else', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tomes-bundle-'))
+    const file = path.join(dir, 'latest.md')
+    await fs.writeFile(file, '# Bundle')
+    await fs.writeFile(path.join(dir, 'other.md'), 'not listed')
+    bundleState.recentBundles = [{ filename: 'latest.md', path: file, size: 8, modifiedAt: '2026-01-01T00:00:00.000Z' }]
+    const s = await serve()
+    try {
+      const get = (name: string) => fetch(`http://127.0.0.1:${s.port}/api/diagnose/bundle/${name}`)
+      const saved = await get('latest.md')
+      expect(await saved.text()).toBe('# Bundle')
+      expect(saved.headers.get('content-disposition')).toBe('attachment; filename="latest.md"')
+      for (const name of ['other.md', '..%2Fother.md', encodeURIComponent(path.join(dir, 'other.md'))]) expect((await get(name)).status).toBe(404)
+    } finally {
+      await s.close()
+      await fs.rm(dir, { recursive: true })
+    }
+  })
+})
+
 describe('GET /api/diagnose/recent', () => {
   it('returns the listRecentBundles output verbatim', async () => {
     bundleState.recentBundles = [
@@ -217,6 +258,73 @@ describe('GET /api/diagnose/recent', () => {
       expect(body.bundles).toEqual([])
     } finally {
       await close()
+    }
+  })
+
+  it('maps bundle and blocked-chunk paths to TUSKS_DIAGNOSE_DIR_LABEL (or data/diagnose via TUSKS_LORE_DIR_LABEL)', async () => {
+    const saved = {
+      diag: process.env.TUSKS_DIAGNOSE_DIR_LABEL,
+      lore: process.env.TUSKS_LORE_DIR_LABEL,
+    }
+    delete process.env.TUSKS_DIAGNOSE_DIR_LABEL
+    delete process.env.TUSKS_LORE_DIR_LABEL
+    bundleState.recentBundles = [
+      { filename: 'latest.md', path: '/tomes/Tusks-Tomes/.diagnose/latest.md', size: 1234, modifiedAt: '2026-05-24T13:00:00Z' },
+    ]
+    bundleState.capturedChunks = [
+      {
+        filename: 'phase2-2026-05-24.txt',
+        path: '/tomes/Tusks-Tomes/.diagnose/blocked-chunks/phase2-2026-05-24.txt',
+        size: 64,
+        modifiedAt: '2026-05-24T13:00:00Z',
+      },
+    ]
+    bundleState.buildResponse = {
+      markdown: '# Bundle',
+      latestPath: '/tomes/Tusks-Tomes/.diagnose/latest.md',
+      bundlePath: '/tomes/Tusks-Tomes/.diagnose/diagnose-2026-05-24.md',
+      signatures: [],
+    }
+    const { port, close } = await serve()
+    try {
+      process.env.TUSKS_DIAGNOSE_DIR_LABEL = 'D:\\Tomes\\data\\diagnose'
+      const recent = await (await fetch(`http://127.0.0.1:${port}/api/diagnose/recent`)).json()
+      expect(recent.bundles[0].path).toBe('D:\\Tomes\\data\\diagnose\\latest.md')
+
+      const built = await (
+        await fetch(`http://127.0.0.1:${port}/api/diagnose/bundle`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ trigger: 'manual' }),
+        })
+      ).json()
+      expect(built.latestPath).toBe('D:\\Tomes\\data\\diagnose\\latest.md')
+      expect(built.bundlePath).toBe('D:\\Tomes\\data\\diagnose\\diagnose-2026-05-24.md')
+
+      const chunks = await (await fetch(`http://127.0.0.1:${port}/api/diagnose/captured-chunks`)).json()
+      expect(chunks.chunks[0].path).toBe('D:\\Tomes\\data\\diagnose\\blocked-chunks\\phase2-2026-05-24.txt')
+
+      const captured = await (
+        await fetch(`http://127.0.0.1:${port}/api/diagnose/capture-blocked-chunk`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: 'PC-Alpha tests blocked chunk capture.' }),
+        })
+      ).json()
+      expect(captured.path).toBe('D:\\Tomes\\data\\diagnose\\blocked-chunks\\phase2-2026-05-24.txt')
+
+      delete process.env.TUSKS_DIAGNOSE_DIR_LABEL
+      process.env.TUSKS_LORE_DIR_LABEL = '/srv/campaign/Tusks-Lore'
+      const fallback = await (await fetch(`http://127.0.0.1:${port}/api/diagnose/recent`)).json()
+      expect(fallback.bundles[0].path).toBe('data/diagnose/latest.md')
+      const fallbackChunks = await (await fetch(`http://127.0.0.1:${port}/api/diagnose/captured-chunks`)).json()
+      expect(fallbackChunks.chunks[0].path).toBe('data/diagnose/blocked-chunks/phase2-2026-05-24.txt')
+    } finally {
+      await close()
+      if (saved.diag === undefined) delete process.env.TUSKS_DIAGNOSE_DIR_LABEL
+      else process.env.TUSKS_DIAGNOSE_DIR_LABEL = saved.diag
+      if (saved.lore === undefined) delete process.env.TUSKS_LORE_DIR_LABEL
+      else process.env.TUSKS_LORE_DIR_LABEL = saved.lore
     }
   })
 })

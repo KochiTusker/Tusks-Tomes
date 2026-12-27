@@ -6,6 +6,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockSpawn, resetSpawnMock, spawnCalls, whenCommand } from '../../../testing/spawnMock.js'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { withRouter } from '../../../testing/httpFixture.js'
 
 vi.mock('node:child_process', () => mockSpawn())
@@ -148,4 +150,121 @@ describe('POST /launch — input does not flow into spawn (literal-input invaria
       expect(validCommands.has(call.command)).toBe(true)
     }
   })
+})
+
+describe('POST /generate — against a fake local runner on 127.0.0.1', () => {
+  type Seen = { method?: string; url?: string; body: string }
+
+  /** A stand-in Ollama / LM Studio: answers every request with `reply`. */
+  async function withRunner<T>(
+    reply: { status: number; contentType?: string; body: string },
+    run: (runnerUrl: string, seen: Seen[]) => Promise<T>,
+  ): Promise<T> {
+    const seen: Seen[] = []
+    const runner = createServer((req, res) => {
+      const chunks: Buffer[] = []
+      req.on('data', (c: Buffer) => chunks.push(c))
+      req.on('end', () => {
+        seen.push({ method: req.method, url: req.url, body: Buffer.concat(chunks).toString('utf8') })
+        res.writeHead(reply.status, { 'Content-Type': reply.contentType ?? 'application/json' })
+        res.end(reply.body)
+      })
+    })
+    await new Promise<void>((resolve) => runner.listen(0, '127.0.0.1', () => resolve()))
+    const { port } = runner.address() as AddressInfo
+    try {
+      return await run(`http://127.0.0.1:${port}`, seen)
+    } finally {
+      await new Promise<void>((resolve) => runner.close(() => resolve()))
+    }
+  }
+
+  async function generate(provider: string, runnerUrl: string, body: unknown) {
+    const { localProxyRouter } = await import('./localProxy.js')
+    return withRouter('/api/local', localProxyRouter(), async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider, baseUrl: runnerUrl, body }),
+      })
+      return { status: res.status, text: await res.text() }
+    })
+  }
+
+  const RUNNERS = [
+    { provider: 'ollama', path: '/api/generate', good: '{"response":"The party rests.","done":true}' },
+    { provider: 'lmstudio', path: '/v1/chat/completions', good: '{"choices":[{"message":{"content":"The party rests."}}]}' },
+  ] as const
+
+  it('takes the question back from the model when whoever asked has gone', async () => {
+    let dropped = () => {}
+    const gone = new Promise<void>((resolve) => { dropped = resolve })
+    let arrived = () => {}
+    const asked = new Promise<void>((resolve) => { arrived = resolve })
+    const runner = createServer((_req, res) => {
+      res.on('close', dropped)
+      arrived()
+    })
+    await new Promise<void>((resolve) => runner.listen(0, '127.0.0.1', resolve))
+    const { localProxyRouter } = await import('./localProxy.js')
+    try {
+      await withRouter('/api/local', localProxyRouter(), async (baseUrl) => {
+        const caller = new AbortController()
+        const answer = fetch(`${baseUrl}/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: 'ollama', baseUrl: `http://127.0.0.1:${(runner.address() as AddressInfo).port}`, body: {} }),
+          signal: caller.signal,
+        })
+        await asked
+        caller.abort()
+        await expect(answer).rejects.toThrow()
+        await gone
+      })
+    } finally {
+      runner.close()
+    }
+  })
+
+  for (const { provider, path, good } of RUNNERS) {
+    it(`${provider}: a good answer reaches the browser untouched, from the right path with the request body`, async () => {
+      await withRunner({ status: 200, body: good }, async (url, seen) => {
+        const out = await generate(provider, url, { model: 'm', prompt: 'Recap PC-Alpha' })
+        expect(out).toEqual({ status: 200, text: good })
+        expect(seen).toHaveLength(1)
+        expect(seen[0].method).toBe('POST')
+        expect(seen[0].url).toBe(path)
+        expect(JSON.parse(seen[0].body)).toEqual({ model: 'm', prompt: 'Recap PC-Alpha' })
+      })
+    })
+
+    it(`${provider}: a 5xx from the runner is passed on with its status and message, not turned into success`, async () => {
+      const failure = '{"error":"model failed to load: out of memory"}'
+      await withRunner({ status: 503, body: failure }, async (url) => {
+        const out = await generate(provider, url, { model: 'm', prompt: 'x' })
+        expect(out).toEqual({ status: 503, text: failure })
+      })
+    })
+
+    it(`${provider}: a reply that is not JSON is relayed verbatim for the client to reject (the route does not parse it)`, async () => {
+      await withRunner({ status: 200, contentType: 'text/html', body: '<html>proxy error</html>' }, async (url) => {
+        const out = await generate(provider, url, { model: 'm', prompt: 'x' })
+        expect(out.status).toBe(200)
+        expect(out.text).toBe('<html>proxy error</html>')
+        expect(() => JSON.parse(out.text)).toThrow()
+      })
+    })
+
+    it(`${provider}: a runner that is not listening answers 500 with a readable message`, async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      // Take a free port, then close it, so nothing is listening there.
+      const probe = createServer()
+      await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', () => resolve()))
+      const { port } = probe.address() as AddressInfo
+      await new Promise<void>((resolve) => probe.close(() => resolve()))
+      const out = await generate(provider, `http://127.0.0.1:${port}`, { model: 'm', prompt: 'x' })
+      expect(out.status).toBe(500)
+      expect(JSON.parse(out.text).error).toMatch(/fetch failed/i)
+    })
+  }
 })

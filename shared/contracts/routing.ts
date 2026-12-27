@@ -30,6 +30,9 @@ export type RoutingDocument<P extends string = CloudProvider> = {
     phase4?: PhaseRouteEntry<P>
     phase6?: PhaseRouteEntry<P>
   }
+  /** What reads and words for Campaign Wrapped. When undefined, what collects
+   *  the quotes does. */
+  wrapped?: PhaseRouteEntry<P>
 }
 
 /** Structured 400 body returned by the PUT handler when a field fails

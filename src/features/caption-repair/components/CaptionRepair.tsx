@@ -11,6 +11,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import { useHoldCampaign } from '@/features/campaigns'
 import { Button } from '@/platform/ui/button'
 import {
   Card,
@@ -20,6 +21,7 @@ import {
   CardTitle,
 } from '@/platform/ui/card'
 import { Progress } from '@/platform/ui/progress'
+import { useAskBeforeLeaving } from '@/platform/lib/leaveGuard'
 import { useLocalStorage } from '@/platform/hooks/useLocalStorage'
 import { useLoreDocuments } from '@/features/lore'
 import { formatDuration, useEta } from '@/platform/hooks/useEta'
@@ -27,9 +29,11 @@ import {
   showCleanupToast,
   showPreGroundToast,
   initialSbvRepairState,
+  ApiKeyMissingCard,
+  useCloudKeyStatus,
   type SbvRepairState,
 } from '@/features/pipeline'
-import { LS_SBV_REPAIR, hasApiKey } from '@/features/providers'
+import { LS_SBV_REPAIR } from '@/features/providers'
 import {
   formatSbv,
   isSbv as detectSbv,
@@ -37,6 +41,7 @@ import {
   type SbvCue,
 } from '@/features/caption-repair/lib/sbv'
 import { groundSbvCues, packCueChunks, type SbvGroundEvent } from '@/features/caption-repair/lib/sbvGround'
+import { DESK, placeName } from '@/platform/lib/look'
 
 function fmtDuration(ms: number): string {
   const totalSec = Math.floor(ms / 1000)
@@ -77,15 +82,19 @@ function diffCues(
 }
 
 export function CaptionRepair() {
-  const [state, setState] = useLocalStorage<SbvRepairState>(
+  const [kept, setState] = useLocalStorage<SbvRepairState>(
     LS_SBV_REPAIR,
     initialSbvRepairState
   )
   const { documents: kb } = useLoreDocuments()
   const [running, setRunning] = useState(false)
+  // A repair stops with the page it runs in: one cut off can be begun again.
+  const state: SbvRepairState = kept.status === 'running' && !running ? { ...kept, status: 'idle' } : kept
+  useHoldCampaign(running, 'A caption repair')
+  useAskBeforeLeaving(running)
   const inputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
-  const apiKeyMissing = !hasApiKey()
+  const { apiKeyMissing } = useCloudKeyStatus()
 
   useEffect(() => () => abortRef.current?.abort(), [])
 
@@ -184,6 +193,7 @@ export function CaptionRepair() {
             cues: e.cues,
             status: 'done',
             totalChanged: e.totalChanged,
+            skipped: e.skipped,
             countdownMs: 0,
           })
           break
@@ -256,22 +266,7 @@ export function CaptionRepair() {
 
   // ----- Render -----
 
-  if (apiKeyMissing) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-destructive">
-            <AlertTriangle className="h-5 w-5" />
-            Gemini API key missing
-          </CardTitle>
-          <CardDescription>
-            Add <code>PAID_GEMINI_API_KEY</code> to <code>.env</code> (preferred —
-            required for Gemini 3.x) and restart.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    )
-  }
+  if (apiKeyMissing) return <ApiKeyMissingCard />
 
   return (
     <div className="space-y-4">
@@ -286,9 +281,9 @@ export function CaptionRepair() {
             {kb.length === 1 ? '' : 's'}.
             <br />
             <span className="text-xs">
-              For mistranscriptions you've noticed yourself, edit{' '}
-              <code>src/data/corrections.ts</code> — they'll be applied
-              deterministically before any AI call.
+              For names you've noticed it gets wrong, add a rule to the Glossary{' '}
+              {DESK ? 'on' : 'in'} the {placeName('names')}. Rules are applied first,
+              without AI.
             </span>
           </CardDescription>
         </CardHeader>
@@ -333,7 +328,7 @@ export function CaptionRepair() {
               <div>
                 Knowledge Base is empty. The model can still restore profanity and fix
                 obvious phonetic errors, but it can't ground D&D names without lore docs.
-                Add some in the <strong>Tome of Lore</strong> tab for best accuracy.
+                Add some {DESK ? 'on' : 'in'} the <strong>{DESK ? 'Campaign' : 'Tome of Lore'}</strong> {DESK ? 'page' : 'tab'} for best accuracy.
               </div>
             </div>
           )}
@@ -478,6 +473,12 @@ export function CaptionRepair() {
                   ? 'Review the changes below, then download the corrected .sbv.'
                   : 'Live preview — updates after each chunk completes.'}
               </CardDescription>
+              {state.status === 'done' && !!state.skipped && (
+                <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+                  The AI skipped {state.skipped} cue{state.skipped === 1 ? '' : 's'}, so {state.skipped === 1 ? 'it keeps its' : 'they keep their'}{' '}
+                  own words. Repair the captions again, or choose another AI in Settings first.
+                </p>
+              )}
             </CardHeader>
             <CardContent>
               {changedCues.length === 0 ? (

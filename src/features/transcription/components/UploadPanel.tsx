@@ -37,7 +37,8 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@/platform/ui/button'
-import { CloudEstimate } from './CloudEstimate'
+import { BeforeYouStart } from './BeforeYouStart'
+import { emitSessionsChanged } from '@/platform/lib/appEvents'
 import {
   Card,
   CardContent,
@@ -56,14 +57,20 @@ import {
   uploadMultitrack,
 } from '@/features/transcription/lib/multitrackUpload'
 import { getLiveSession } from '@/features/transcription/lib/liveSession'
+import { useAskBeforeLeaving } from '@/platform/lib/leaveGuard'
 import { safeGet, safeRemove, safeSet } from '@/platform/lib/storage'
 import { LS_CAMPAIGN, LS_SESSION, LS_UPLOAD_SESSION } from '@/features/providers'
 import { useLocalStorage } from '@/platform/hooks/useLocalStorage'
 import { defaultSessionLabel } from '@/features/transcription/lib/sessionLabel'
 import { LiveTranscript } from './LiveTranscript'
+import type { DisplayPhase } from '@/features/transcription/lib/transcriptionLiveness'
 import { formatBytes } from '@shared/lib/format'
+import { playedWhen } from '@/features/transcription/lib/playedWhen'
+import { listSessions } from '@/features/transcription/lib/sessionsClient'
 import { LOAD_TRANSCRIPT_EVENT } from '@/App'
+import { isStatus } from '@shared/engine/platform/apiClient'
 import { useAddons } from '@/platform/contexts/AddonContext'
+import { DESK, placeName } from '@/platform/lib/look'
 
 /**
  * UI phases:
@@ -124,6 +131,8 @@ type PersistedPhase = 'committed' | 'transcribing' | 'ready'
  */
 type PersistedUploadSession = {
   sessionId: string
+  /** Its transcript has been handed to the chronicle. */
+  sentOn?: boolean
   phase: PersistedPhase
   committedBatches: CommittedBatch[]
   sessionLabel: string
@@ -141,6 +150,7 @@ function readPersistedSession(): PersistedUploadSession | null {
   if (rec.phase !== 'committed' && rec.phase !== 'transcribing' && rec.phase !== 'ready') return null
   return {
     sessionId: rec.sessionId,
+    sentOn: rec.sentOn === true,
     phase: rec.phase,
     committedBatches: Array.isArray(rec.committedBatches) ? rec.committedBatches : [],
     sessionLabel: typeof rec.sessionLabel === 'string' ? rec.sessionLabel : '',
@@ -154,7 +164,10 @@ function persistablePhase(phase: Phase, sessionId: string | null): PersistedPhas
   return null
 }
 
-export function UploadPanel() {
+/** How far the recording being added has got, for a page that points here. */
+export type UploadStage = 'none' | 'adding' | 'transcribing' | 'stopped' | 'ready'
+
+export function UploadPanel({ onStage }: { onStage?: (stage: UploadStage) => void }) {
   // Read once, on mount: the record is the only route back to a session
   // the server is still working on after a reload.
   const [restored] = useState(() => readPersistedSession())
@@ -180,24 +193,28 @@ export function UploadPanel() {
   const [committedBatches, setCommittedBatches] = useState<CommittedBatch[]>(
     restored?.committedBatches ?? []
   )
+  const [sentOn, setSentOn] = useState(restored?.sentOn ?? false)
   const [errorText, setErrorText] = useState<string | null>(null)
 
+  // The page sends the recording, so it can't be closed until Tomes has it.
+  // Names typed beside its files are only here too.
+  useAskBeforeLeaving(phase === 'uploading' || entries.some((e) => e.overrideName.trim() !== ''))
+
   // Mirror the durable part of the state to localStorage whenever it
-  // changes, and drop the record the moment there is no session.
+  // changes. With no session here there is nothing to say: the record may be
+  // another tab's, and whatever ends a session removes it.
   useEffect(() => {
     const persisted = persistablePhase(phase, sessionId)
-    if (!sessionId || !persisted) {
-      safeRemove(LS_UPLOAD_SESSION)
-      return
-    }
+    if (!sessionId || !persisted) return
     const rec: PersistedUploadSession = {
       sessionId,
+      ...(sentOn ? { sentOn } : {}),
       phase: persisted,
       committedBatches,
       sessionLabel,
     }
     safeSet(LS_UPLOAD_SESSION, rec)
-  }, [phase, sessionId, committedBatches, sessionLabel])
+  }, [phase, sessionId, sentOn, committedBatches, sessionLabel])
 
   // A restored record is a claim, not a fact: the session may have been
   // deleted from the Sessions list, or the data directory moved. Ask the
@@ -224,11 +241,12 @@ export function UploadPanel() {
       })
       .catch((err: unknown) => {
         if (cancelled) return
-        if (/HTTP 404\b/.test((err as Error).message ?? '')) {
+        if (isStatus(err, 404)) {
           safeRemove(LS_UPLOAD_SESSION)
           setSessionId(null)
           setCommittedBatches([])
           setLabelOverride(null)
+          setSentOn(false)
           setPhase('idle')
           toast.info('The session you were uploading is no longer on disk.')
         }
@@ -247,7 +265,7 @@ export function UploadPanel() {
     [entries]
   )
   const looseEntries = useMemo(() => entries.filter((e) => !isZip(e.file)), [entries])
-  // Set by CloudEstimate: why Start must wait (cloud engine chosen, key
+  // Set by BeforeYouStart: why Start must wait (cloud engine chosen, key
   // cannot pay), or null.
   const [cloudBlocked, setCloudBlocked] = useState<string | null>(null)
 
@@ -363,6 +381,7 @@ export function UploadPanel() {
     safeRemove(LS_UPLOAD_SESSION)
     setEntries([])
     setSessionId(null)
+    setSentOn(false)
     setCommittedBatches([])
     setLabelOverride(null)
     setErrorText(null)
@@ -440,9 +459,16 @@ export function UploadPanel() {
       ])
       setEntries([])
       setPhase('committed')
+      emitSessionsChanged()
       toast.success(
         `Part ${partNumber} saved — ${fileCount} file${fileCount === 1 ? '' : 's'}, ${speakerCount} speaker${speakerCount === 1 ? '' : 's'}. Session is now ${formatDuration(result.totalDurationMs)} long.`
       )
+      if (result.originalsNotKept?.length) {
+        toast.warning(
+          `The tracks are saved, but Tomes could not keep a copy of ${result.originalsNotKept.join(', ')} (usually a full disk). Keep your own copy of the zip.`,
+          { duration: 20_000 }
+        )
+      }
     } catch (err) {
       const message = (err as Error).message
       if (message === 'Aborted') {
@@ -465,7 +491,7 @@ export function UploadPanel() {
       await startMultitrackTranscription(sessionId)
       const partCount = committedBatches.length
       toast.success(
-        `Starting transcription on ${formatDuration(cumulativeDurationMs)} of audio across ${partCount} part${partCount === 1 ? '' : 's'}. Whisper running…`
+        `Starting transcription on ${formatDuration(cumulativeDurationMs)} of audio across ${partCount} part${partCount === 1 ? '' : 's'}.`
       )
     } catch (err) {
       setErrorText((err as Error).message)
@@ -491,11 +517,40 @@ export function UploadPanel() {
     resetEverything()
   }
 
-  function onSendToRefinement(sbv: string) {
+  // How the run is going, for the card above the live view: it may fail, or
+  // be tried again from the view below.
+  const [runPhase, setRunPhase] = useState<DisplayPhase | null>(null)
+  const [trackMissing, setTrackMissing] = useState(false)
+  const handleLivePhase = useCallback((next: DisplayPhase, incomplete: boolean) => {
+    setRunPhase(next)
+    setTrackMissing(incomplete)
+    emitSessionsChanged()
+    setPhase(next === 'ready' ? 'ready' : 'transcribing')
+  }, [])
+  const stopped = runPhase === 'failed' || runPhase === 'interrupted' || trackMissing
+
+  const stage: UploadStage =
+    phase === 'idle' || (phase === 'ready' && sentOn)
+      ? 'none'
+      : phase === 'ready'
+        ? trackMissing
+          ? 'stopped'
+          : 'ready'
+        : phase === 'transcribing'
+          ? stopped
+            ? 'stopped'
+            : 'transcribing'
+          : 'adding'
+  useEffect(() => onStage?.(stage), [onStage, stage])
+
+  async function onSendToRefinement(sbv: string) {
+    // Without the session's record the transcript still goes, undated.
+    const session = (await listSessions().catch(() => [])).find((s) => s.sessionId === sessionId)
     window.dispatchEvent(
-      new CustomEvent(LOAD_TRANSCRIPT_EVENT, { detail: { text: sbv } })
+      new CustomEvent(LOAD_TRANSCRIPT_EVENT, { detail: { text: sbv, played: session && playedWhen(session) } })
     )
-    toast.success('Transcript sent to Refinement.')
+    setSentOn(true)
+    toast.success('Transcript ready. Next, begin the chronicle.')
   }
 
   // ---- After transcription kicks off, LiveTranscript drives the view ----
@@ -508,16 +563,16 @@ export function UploadPanel() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <CheckCircle2 className="h-4 w-4 text-green-500" />
-              {phase === 'ready'
-                ? 'Transcription complete'
-                : 'Upload complete — Whisper is transcribing'}
+              {stopped
+                ? 'Upload complete — the audio is saved'
+                : phase === 'ready'
+                  ? 'Transcription complete'
+                  : 'Upload complete — transcribing'}
             </CardTitle>
             <CardDescription>
-              {committedBatches.length} part{committedBatches.length === 1 ? '' : 's'} stitched into one session
-              ({formatDuration(cumulativeDurationMs)} total). All speakers
-              merge into one chronological SBV — edit player / character
-              names below and click <em>Re-render labels</em> to update
-              the transcript before sending to Refinement.
+              {committedBatches.length} part{committedBatches.length === 1 ? '' : 's'} in one session
+              ({formatDuration(cumulativeDurationMs)} in all), put together into one transcript that says who
+              spoke. If a player or character has the wrong name, change it below.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -529,6 +584,11 @@ export function UploadPanel() {
         <LiveTranscript
           sessionId={sessionId}
           onSendToRefinement={onSendToRefinement}
+          onPhaseChange={handleLivePhase}
+          onGone={() => {
+            resetEverything()
+            toast.info('That recording was deleted.')
+          }}
         />
       </div>
     )
@@ -546,8 +606,15 @@ export function UploadPanel() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Upload className="h-5 w-5" />
-            Multitrack audio upload
+            {DESK ? 'Your recordings' : 'Multitrack audio upload'}
           </CardTitle>
+          {DESK ? (
+            <CardDescription>
+              Add the zip files Craig gives you, or one recording for each player. Tomes turns
+              them into one transcript that says who spoke. The work is done on this computer unless
+              you choose the cloud engine in Settings.
+            </CardDescription>
+          ) : (
           <CardDescription>
             Upload <strong>one or more Craig zips</strong> (each becomes
             one chunk), or <strong>one audio file per speaker</strong>,
@@ -555,9 +622,10 @@ export function UploadPanel() {
             same speaker across chunks (matched by Craig speaker ID, or
             by filename for loose files) is merged into one participant.
             The resulting <code>.sbv</code> interleaves every speaker
-            chronologically. Whisper runs locally — nothing leaves your
-            machine.
+            chronologically. Whisper runs on this computer unless you choose
+            the cloud engine in Settings.
           </CardDescription>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           <div
@@ -599,8 +667,8 @@ export function UploadPanel() {
               )}
             </p>
             <p className="text-xs text-muted-foreground">
-              One or more <code>.zip</code> files (one chunk each), and/or
-              loose audio files. Per-file limit: 4 GB. You can upload everything in one batch, or stage parts and commit between batches.
+              One or more <code>.zip</code> files, or loose audio files, up to 16 GB at a time.
+              You can add them all at once or in parts.
             </p>
             <input
               ref={fileInputRef}
@@ -626,7 +694,7 @@ export function UploadPanel() {
                   disabled={isUploading}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Starts as the Campaign and Session № above; type over it to name it yourself. Stored as the session's display name in the Sessions tab. Locked once Part 1 is committed.
+                  Starts as the Campaign and Session № above; type over it to name it yourself. Stored as the session's display name {DESK ? 'on' : 'in'} the {placeName('sessions')}. You can't change it after the first part is added.
                 </p>
               </div>
             </div>
@@ -679,7 +747,7 @@ export function UploadPanel() {
                   disabled={isUploading}
                 >
                   <Trash2 className="mr-1 h-3.5 w-3.5" />
-                  Clear staged
+                  Clear the list
                 </Button>
               </div>
               {hasZips ? (
@@ -813,6 +881,9 @@ export function UploadPanel() {
                 Uploading Part {committedBatches.length + 1}… ({formatBytes(bytesSent)} / {formatBytes(bytesTotal)})
               </div>
               <Progress value={uploadFraction * 100} />
+              <p className="text-xs text-muted-foreground">
+                Keep this page open until the recording has been sent. After that you can close it.
+              </p>
               <Button
                 variant="ghost"
                 size="sm"
@@ -860,7 +931,7 @@ export function UploadPanel() {
             {sessionId && !hasStagedFiles && !isUploading && (
               isEnabled('audio-addon') ? (
                 <div className="space-y-2">
-                  <CloudEstimate sessionId={sessionId} onBlockedChange={setCloudBlocked} />
+                  <BeforeYouStart sessionId={sessionId} parts={committedBatches.length} onBlockedChange={setCloudBlocked} />
                   <Button
                     variant="default"
                     onClick={startTranscription}
@@ -878,7 +949,7 @@ export function UploadPanel() {
                   <span>
                     Whisper is not installed — go to <strong>Settings → Add-ons</strong> to
                     enable Audio Transcription, or paste a transcript directly into the{' '}
-                    <strong>Chronicle</strong> tab instead.
+                    <strong>{DESK ? 'Home' : 'Chronicle'}</strong> {DESK ? 'page' : 'tab'} instead.
                   </span>
                 </div>
               )
@@ -895,77 +966,92 @@ export function UploadPanel() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">How to record a multitrack session</CardTitle>
-          <CardDescription>
-            Two paths, both reliable. The Craig path is recommended;
-            you'll split long sessions into chunks (Craig rolls a new
-            recording every hour automatically) and upload them all here.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <div>
-            <div className="font-medium">Option A — Craig bot (chunked)</div>
-            <ol className="ml-5 list-decimal space-y-0.5 text-xs text-muted-foreground">
-              <li>
-                Invite <a href="https://craig.chat" target="_blank" rel="noreferrer" className="underline underline-offset-2">Craig</a> to your Discord server.
-              </li>
-              <li>
-                Join your voice channel and run <code>/craig:join</code>. After
-                ~60 minutes, run <code>/craig:leave</code>. Craig DMs you a
-                download link — grab the multi-track FLAC zip.
-              </li>
-              <li>
-                Immediately rejoin with <code>/craig:join</code> for the
-                next chunk. Repeat until your session is done.
-              </li>
-              <li>
-                Delete each Craig recording from craig.chat after you've
-                downloaded the zip (their storage is limited).
-              </li>
-              <li>
-                Drop all the chunk zips onto this page — either all at once,
-                or staged across multiple batches using the <em>Save batch</em> +
-                <em>Add another batch</em> flow. They'll be stitched in upload
-                order (use the ↑/↓ arrows to reorder if needed).
-              </li>
-            </ol>
+      {DESK ? (
+        <details className="rounded-md border border-border bg-card p-4">
+          <summary className="cursor-pointer font-display">Recording guide</summary>
+          <div className="mt-4">
+            <RecordingGuide />
           </div>
-          <div>
-            <div className="font-medium">Option B — local per-player recording</div>
-            <ol className="ml-5 list-decimal space-y-0.5 text-xs text-muted-foreground">
-              <li>
-                Each player records their own mic locally (Audacity, OBS,
-                Windows Voice Recorder). Name the file with the player's
-                name, e.g. <code>Wyldfyre.wav</code>.
-              </li>
-              <li>
-                Everyone hits Record at "3, 2, 1, go" on Discord so the
-                tracks share a start time.
-              </li>
-              <li>
-                Collect all files in a folder, drag-drop them all here at
-                once. They form one chunk.
-              </li>
-            </ol>
-          </div>
-          <div>
-            <div className="font-medium">Staged batch uploads</div>
-            <p className="ml-5 text-xs text-muted-foreground">
-              Got 12 GB of Craig zips and a flaky internet connection?
-              Drop the first few zips, click <em>Save Part 1</em>, wait for the
-              green confirmation, then click <em>Add another batch</em> for the
-              next set. Each batch commits independently — if Part 3 fails
-              upload, Parts 1 and 2 stay saved and you can retry just Part 3.
-              When everything's uploaded, click the green
-              <em> All audio uploaded — start transcription</em> button.
-              Whisper runs once across the whole stitched session.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+        </details>
+      ) : (
+        <RecordingGuide />
+      )}
     </div>
+  )
+}
+
+function RecordingGuide() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">How to record a multitrack session</CardTitle>
+        <CardDescription>
+          Two paths, both reliable. The Craig path is recommended;
+          you'll split long sessions into chunks (Craig rolls a new
+          recording every hour automatically) and upload them all here.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <div>
+          <div className="font-medium">Option A — Craig bot (chunked)</div>
+          <ol className="ml-5 list-decimal space-y-0.5 text-xs text-muted-foreground">
+            <li>
+              Invite <a href="https://craig.chat" target="_blank" rel="noreferrer" className="underline underline-offset-2">Craig</a> to your Discord server.
+            </li>
+            <li>
+              Join your voice channel and run <code>/join</code>. After
+              ~60 minutes, run <code>/stop</code>. Craig DMs you a
+              download link — grab the multi-track FLAC zip.
+            </li>
+            <li>
+              Immediately rejoin with <code>/join</code> for the
+              next chunk. Repeat until your session is done.
+            </li>
+            <li>
+              Delete each Craig recording from craig.chat after you've
+              downloaded the zip (their storage is limited).
+            </li>
+            <li>
+              Drop all the chunk zips onto this page — either all at once,
+              or staged across multiple batches using the <em>Save batch</em> +
+              <em>Add another batch</em> flow. They'll be stitched in upload
+              order (use the ↑/↓ arrows to reorder if needed).
+            </li>
+          </ol>
+        </div>
+        <div>
+          <div className="font-medium">Option B — local per-player recording</div>
+          <ol className="ml-5 list-decimal space-y-0.5 text-xs text-muted-foreground">
+            <li>
+              Each player records their own mic locally (Audacity, OBS,
+              Windows Voice Recorder). Name the file with the player's
+              name, e.g. <code>Tidelament.wav</code>.
+            </li>
+            <li>
+              Everyone hits Record at "3, 2, 1, go" on Discord so the
+              tracks share a start time.
+            </li>
+            <li>
+              Collect all files in a folder, drag-drop them all here at
+              once. They form one chunk.
+            </li>
+          </ol>
+        </div>
+        <div>
+          <div className="font-medium">Staged batch uploads</div>
+          <p className="ml-5 text-xs text-muted-foreground">
+            Got 12 GB of Craig zips and a flaky internet connection?
+            Drop the first few zips, click <em>Save Part 1</em>, wait for the
+            green confirmation, then click <em>Add another batch</em> for the
+            next set. Each batch commits independently — if Part 3 fails
+            upload, Parts 1 and 2 stay saved and you can retry just Part 3.
+            When everything's uploaded, press
+            <em> All audio uploaded — start transcription</em>.
+            Transcription runs once across the whole stitched session.
+          </p>
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 

@@ -3,70 +3,12 @@
 // Settings tab and fires sbts:open-doc so the user lands on the right
 // card. Replaces the run-start ProviderSelectModal.
 
-import { useEffect, useMemo, useState } from 'react'
-import { getRouting } from '@/features/routing'
-import {
-  getProvidersSummary,
-  subscribeProviders,
-  type ProvidersSummary,
-  listConfiguredCloudKeyOptions,
-  optionFromRouting,
-  type CloudKeyOption,
-} from '@/features/providers'
-import { ACTIVE_PROVIDER_CHANGED_EVENT, SWITCH_TAB_EVENT } from '@/platform/lib/appEvents'
+import { openSettings } from '@/platform/components/PageSection'
+import type { ActiveConnection } from '@/features/providers'
 
-export function ActiveProviderBanner() {
-  const [providers, setProviders] = useState<ProvidersSummary | null>(null)
-  const [active, setActive] = useState<CloudKeyOption | null>(null)
-  // Distinguishes "first fetch hasn't resolved yet" (don't render anything)
-  // from "fetch resolved and the user really has no keys configured" (show
-  // the destructive banner). Without this, the banner flashes the
-  // "No cloud API key configured" warning for ~half a second on every
-  // page load, even when the user has perfectly good keys in their .env.
-  // Preship-2026-05-28 Playwright pass caught the flicker.
-  const [hasLoaded, setHasLoaded] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    function loadAll() {
-      Promise.all([getProvidersSummary(), getRouting()])
-        .then(([p, r]) => {
-          if (cancelled) return
-          setProviders(p)
-          const opts = listConfiguredCloudKeyOptions(p)
-          const match = optionFromRouting(opts, r.lastSelectedProvider, r.geminiTier)
-          setActive(match ?? opts[0] ?? null)
-          setHasLoaded(true)
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setProviders(null)
-            setActive(null)
-            // Treat fetch failure as "fully loaded with no providers" —
-            // the error banner is more useful than rendering nothing
-            // forever when /api/providers is down.
-            setHasLoaded(true)
-          }
-        })
-    }
-    loadAll()
-    const unsub = subscribeProviders(() => loadAll())
-    const onActive = () => loadAll()
-    window.addEventListener(ACTIVE_PROVIDER_CHANGED_EVENT, onActive)
-    return () => {
-      cancelled = true
-      unsub()
-      window.removeEventListener(ACTIVE_PROVIDER_CHANGED_EVENT, onActive)
-    }
-  }, [])
-
-  const options = useMemo(
-    () => listConfiguredCloudKeyOptions(providers),
-    [providers]
-  )
-
+export function ActiveProviderBanner({ hasLoaded, options, active, notConnected }: ActiveConnection) {
   function jumpToSettings() {
-    window.dispatchEvent(new CustomEvent(SWITCH_TAB_EVENT, { detail: { tab: 'settings' } }))
+    openSettings('providers')
   }
 
   // First render: providers fetch hasn't resolved. Render nothing rather
@@ -96,8 +38,8 @@ export function ActiveProviderBanner() {
   return (
     <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-card/60 px-3 py-2 text-xs">
       <span>
-        Running with <strong>{active.label}</strong>
-        {options.length > 1 && (
+        {notConnected ? <><strong>{active.label}</strong> is not connected yet</> : <>Running with <strong>{active.label}</strong></>}
+        {!notConnected && options.length > 1 && (
           <span className="ml-2 text-muted-foreground">
             ({options.length} keys configured)
           </span>

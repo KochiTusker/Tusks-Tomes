@@ -13,6 +13,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockSpawn, resetSpawnMock, whenCommand } from '../../../testing/spawnMock.js'
+import { codexCheckAnswer } from '../../../testing/codexCheck.js'
 import { withRouter } from '../../../testing/httpFixture.js'
 
 vi.mock('node:child_process', () => mockSpawn())
@@ -93,7 +94,7 @@ describe('GET /api/system/cli-detect', () => {
     // Regression: codexStatus() originally had no `authenticated` field at
     // all, so the wizard could detect that Codex was installed but never that
     // it was usable — it had to fall back to asking the user.
-    whenCommand('codex', () => ({ code: 0, stdout: 'codex-cli 0.9.0' }))
+    whenCommand('codex', (call) => codexCheckAnswer(call.args) ?? { code: 0, stdout: 'codex-cli 0.9.0' })
     present.add('.codex')
 
     const body = await detect()
@@ -143,6 +144,8 @@ describe('parseNvidiaSmiLine', () => {
       driverOk: true,
     })
     expect(parseNvidiaSmiLine('NVIDIA GeForce GTX 1060, 6144, 472.12')).toMatchObject({ driverOk: false })
+    // Any CUDA 12 driver works, not only the ones shipped with 12.4.
+    expect(parseNvidiaSmiLine('NVIDIA GeForce RTX 3060, 12288, 537.13')).toMatchObject({ driverOk: true })
   })
 
   it('still reads the old two-column answer', async () => {

@@ -23,11 +23,14 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { readJson, writeJson } from '../../../../platform/appData.js'
+import { sharedJobs } from '../../../../platform/sharedJob.js'
 import { LOUD_MARKER } from '../../../../../shared/contracts/transcriptMarkers.js'
 import type { Segment } from '../whisper/invoke.js'
-import { fmtSbvTime, splitSegmentByGaps } from '../whisper/liveQueue.js'
+import { linesOf } from '../whisper/lines.js'
+import { fmtSbvTime } from '../whisper/liveQueue.js'
 import { audioDir, readManifest, sessionDir } from '../sessions/sessionManifest.js'
 import { decodePcm, frameLevelsDb, SILENCE_FLOOR_DB } from '../audio/levels.js'
+import { forLog } from '../logged.js'
 
 
 const FRAME_MS = 50
@@ -39,15 +42,19 @@ const CUE_PERCENTILE = 0.9
 const MIN_RISE_DB = 6
 /** ...and by at least this many robust standard deviations of that
  *  player's own spread, so a player whose level swings widely needs a
- *  bigger rise than one who talks evenly. */
+ *  bigger rise than one who talks evenly... */
 const SPREAD_FACTOR = 3
+/** ...but never by more than this. In a long session some players swing so
+ *  widely that three spreads above their median is louder than a recording
+ *  can hold, and no shout of theirs would ever count. */
+const MAX_RISE_DB = 9
 /** Below this many measured cues a player's baseline means nothing. */
 const MIN_CUES_FOR_BASELINE = 12
 /** Cues shorter than this are too brief to measure. */
 const MIN_CUE_MS = 300
 
 const CACHE_FILE = 'loudness.json'
-const CACHE_VERSION = 1
+const CACHE_VERSION = 2
 
 export type CueLevel = { userId: string; absStartMs: number; absEndMs: number; levelDb: number }
 
@@ -100,7 +107,7 @@ export function findLoudCues(cues: CueLevel[]): Pick<LoudnessReport, 'players' |
     )
     // 1.4826 × MAD estimates a standard deviation without letting the loud
     // cues being looked for inflate it.
-    const thresholdDb = medianDb + Math.max(MIN_RISE_DB, SPREAD_FACTOR * 1.4826 * mad)
+    const thresholdDb = medianDb + Math.min(MAX_RISE_DB, Math.max(MIN_RISE_DB, SPREAD_FACTOR * 1.4826 * mad))
     players.push({ userId, medianDb, thresholdDb, cues: list.length })
     for (const c of list) {
       if (c.levelDb >= thresholdDb) {
@@ -139,7 +146,25 @@ export function tagLoudCues(sbv: string, loud: LoudnessReport['loud']): string {
  * the session folder until the transcript is redone. Returns null when the
  * session has no transcribed audio to measure (deleted audio included).
  */
-export async function sessionLoudness(sessionId: string): Promise<LoudnessReport | null> {
+export function sessionLoudness(sessionId: string): Promise<LoudnessReport | null> {
+  // Decoding every track of a long session takes a minute or more. Callers
+  // that ask while it runs (a second click, the warm-up after a run) share
+  // the one pass rather than each decoding the audio again.
+  return measuring(sessionId, () => measureSession(sessionId))
+}
+
+/** Measure a session that has just been transcribed, in the background, so
+ *  the hand-off to the Chronicle tab finds the report already made. Never
+ *  throws; a failure here is measured again on the first request. */
+export function warmSessionLoudness(sessionId: string): void {
+  sessionLoudness(sessionId).catch((err: unknown) => {
+    console.warn(`[sessions] loudness warm-up failed for ${sessionId}:`, forLog((err as Error).message))
+  })
+}
+
+const measuring = sharedJobs<LoudnessReport | null>()
+
+async function measureSession(sessionId: string): Promise<LoudnessReport | null> {
   const manifest = await readManifest(sessionId)
   if (!manifest?.processing.sbvPath) return null
   const cachePath = path.join(sessionDir(sessionId), CACHE_FILE)
@@ -168,18 +193,16 @@ export async function sessionLoudness(sessionId: string): Promise<LoudnessReport
       if (!pcm) continue
       measuredAny = true
       const levels = frameLevelsDb(pcm, undefined, FRAME_MS)
-      // The same sub-cue split the transcription queue applies before it
-      // writes the SBV, so each measured span is exactly one SBV cue.
-      for (const segment of transcript.segments) {
-        for (const sub of splitSegmentByGaps(segment)) {
-          if (!sub.text.trim() || sub.endMs - sub.startMs < MIN_CUE_MS) continue
-          cues.push({
-            userId,
-            absStartMs: utterance.startedAtMs + sub.startMs,
-            absEndMs: utterance.startedAtMs + sub.endMs,
-            levelDb: spanLevelDb(levels, sub.startMs, sub.endMs),
-          })
-        }
+      // The lines the transcription queue writes to the SBV, so each measured
+      // span is exactly one SBV cue.
+      for (const line of linesOf(transcript.segments)) {
+        if (!line.text.trim() || line.endMs - line.startMs < MIN_CUE_MS) continue
+        cues.push({
+          userId,
+          absStartMs: utterance.startedAtMs + line.startMs,
+          absEndMs: utterance.startedAtMs + line.endMs,
+          levelDb: spanLevelDb(levels, line.startMs, line.endMs),
+        })
       }
     }
   }
@@ -190,6 +213,9 @@ export async function sessionLoudness(sessionId: string): Promise<LoudnessReport
     transcribedAt: manifest.processing.transcribedAt,
     ...findLoudCues(cues),
   }
-  await writeJson(cachePath, report)
+  // The session may have been deleted or transcribed again meanwhile, and
+  // saving would then bring its folder back or keep a stale answer.
+  const now = await readManifest(sessionId)
+  if (now?.processing.transcribedAt === report.transcribedAt) await writeJson(cachePath, report)
   return report
 }

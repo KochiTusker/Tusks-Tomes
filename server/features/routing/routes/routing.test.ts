@@ -56,6 +56,23 @@ async function withRoutingServer<T>(fn: (baseUrl: string) => Promise<T>): Promis
 }
 
 describe('routingRouter PUT — strict validation (Phase J)', () => {
+  it("keeps Campaign Wrapped's own AI beside the steps, and refuses one that is none", async () => {
+    await withRoutingServer(async (base) => {
+      const put = (wrapped: unknown) =>
+        fetch(base, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: 3, lastSelectedProvider: 'gemini', geminiTier: 'paid', wrapped }) })
+      const own = { target: 'cloud', cloudProvider: 'claudeCode', modelId: 'opus' }
+      expect((await put(own)).status).toBe(200)
+      expect(((await (await fetch(base)).json()) as Record<string, unknown>).wrapped).toEqual(own)
+      for (const bad of ['opus', { target: 'moon' }, { target: 'cloud', cloudProvider: 'somebody' }, { target: 'cloud', modelId: 'opus' }, { target: 'local' }]) {
+        const res = await put(bad)
+        expect([bad, res.status]).toEqual([bad, 400])
+        expect(((await res.json()) as { field: string }).field).toMatch(/^wrapped/)
+      }
+      expect((await put(undefined)).status).toBe(200)
+      expect(await (await fetch(base)).json()).not.toHaveProperty('wrapped')
+    })
+  })
+
   it('happy path: valid full doc round-trips with no warnings', async () => {
     await withRoutingServer(async (base) => {
       const res = await fetch(base, {

@@ -7,6 +7,7 @@
 // the bundle payload can include key fingerprints, routing snapshots,
 // and event histories. LAN gets 403.
 
+import path from 'node:path'
 import express, { type Router } from 'express'
 import {
   buildBundle,
@@ -18,7 +19,9 @@ import {
   listCapturedChunks,
 } from '../services/blockedChunkCapture.js'
 import type { DiagnosticEntry } from '../services/diagnosticsLog.js'
+import { hostBlockedChunkPath, hostDiagnoseFilePath } from '../services/hostPaths.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import { readListedFile } from '../../../platform/listFiles.js'
 
 /** Validate that an incoming browser-ring entry is well-shaped enough
  *  to merge with the server ring. Drops malformed entries silently —
@@ -86,8 +89,8 @@ export function diagnoseRouter(): Router {
       })
       res.json({
         ok: true,
-        latestPath: result.latestPath,
-        bundlePath: result.bundlePath,
+        latestPath: hostDiagnoseFilePath(path.basename(result.latestPath), result.latestPath),
+        bundlePath: hostDiagnoseFilePath(path.basename(result.bundlePath), result.bundlePath),
         signaturesMatched: result.signatures.length,
         // Echo the matched signature IDs + severities so the client can
         // surface a toast like "Diagnosis ready (3 soft errors: latency,
@@ -112,8 +115,21 @@ export function diagnoseRouter(): Router {
    * Lists the most recent diagnosis bundles in `.diagnose/`.
    */
   router.get('/recent', asyncRoute('api/diagnose GET /recent', async (_req, res) => {
-    const bundles = await listRecentBundles()
+    const bundles = (await listRecentBundles()).map((b) => ({
+      ...b,
+      path: hostDiagnoseFilePath(b.filename, b.path),
+    }))
     res.json({ bundles })
+  }))
+
+  /** GET /api/diagnose/bundle/:filename: one bundle as a download, for an
+   *  install whose bundles no address on the computer leads to. */
+  router.get('/bundle/:filename', asyncRoute('api/diagnose GET /bundle', async (req, res) => {
+    // Only a name the list gives, so no other file can be asked for.
+    const bundle = (await listRecentBundles()).find((b) => b.filename === req.params.filename)
+    const text = bundle ? await readListedFile(bundle) : null
+    if (!bundle || text === null) return res.status(404).json({ error: 'not found' })
+    res.type('text/markdown; charset=utf-8').attachment(bundle.filename).send(text)
   }))
 
   /** POST /api/diagnose/capture-blocked-chunk
@@ -159,7 +175,11 @@ export function diagnoseRouter(): Router {
         blockReason: typeof body.blockReason === 'string' ? body.blockReason : null,
         prompt: body.prompt,
       })
-      res.json({ ok: true, ...result })
+      res.json({
+        ok: true,
+        ...result,
+        path: hostBlockedChunkPath(result.filename, result.path),
+      })
     } catch (err) {
       console.error('[api/diagnose POST /capture-blocked-chunk] failed:', err)
       res.status(500).json({ ok: false, error: (err as Error).message })
@@ -173,7 +193,10 @@ export function diagnoseRouter(): Router {
    * Diagnostics card's recent-captures list.
    */
   router.get('/captured-chunks', asyncRoute('api/diagnose GET /captured-chunks', async (_req, res) => {
-    const chunks = await listCapturedChunks()
+    const chunks = (await listCapturedChunks()).map((c) => ({
+      ...c,
+      path: hostBlockedChunkPath(c.filename, c.path),
+    }))
     res.json({ chunks })
   }))
 

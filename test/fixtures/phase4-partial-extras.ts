@@ -9,23 +9,23 @@
 //   - torn write (truncated mid-object)
 //   - malformed JSON
 
-import type { ExtrasOutput } from '@/features/pipeline/lib/types'
+import type { ExtrasOutput } from '../../shared/engine/pipeline/types'
 
 /** A well-formed partial accumulator after 3 chunks completed. The fix
  *  must round-trip this exactly into priorExtras. */
 export const PARTIAL_AFTER_3_CHUNKS: ExtrasOutput = {
   jests: [
-    "Ingrid's third pun this session",
-    'Ilias mishearing "doom" as "Zoom"',
-    'Verity insisting the goblin was actually a Funko Pop',
+    "Osagie's third pun this session",
+    'Duarte mishearing "doom" as "Zoom"',
+    'Wiktoria insisting the goblin was actually a Funko Pop',
   ],
   gore: [
-    'Eamon cleaves the ogre lengthwise',
-    'Maeve critically fumbles, drops his own sword on his foot',
+    'Meera cleaves the ogre lengthwise',
+    'Ragnhild critically fumbles, drops his own sword on his foot',
   ],
   quotes: [
-    { speaker: 'Ingrid', line: 'It\'s half seven, let\'s start.' },
-    { speaker: 'Eamon', line: 'Yeah.', kind: 'funny' },
+    { speaker: 'Osagie', line: 'It\'s half seven, let\'s start.' },
+    { speaker: 'Meera', line: 'Yeah.', kind: 'funny' },
   ],
 }
 

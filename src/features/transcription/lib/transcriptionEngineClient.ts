@@ -1,8 +1,9 @@
-// Client for the transcription engine choice and the cloud cost estimate.
+// Client for the transcription engine choice and the estimate shown before Start.
 
-import { apiJson } from '@/platform/apiClient'
+import { apiJson } from '@shared/engine/platform/apiClient'
 import {
   priceSession,
+  type SpeechEstimate,
   type SpeechMeasure,
   type SpeechModel,
   type TranscriptionEngineConfig,
@@ -28,8 +29,12 @@ export function saveEngineConfig(
   })
 }
 
-export function getSpeechMeasure(sessionId: string): Promise<SpeechMeasure> {
-  return apiJson<SpeechMeasure>(`/api/sessions/${encodeURIComponent(sessionId)}/speech-measure`, { errorMode: 'json' })
+/** What is known about the session's speech so far; ask again while
+ *  `tracks` is below `totalTracks`. */
+export function getSpeechEstimate(sessionId: string): Promise<SpeechEstimate> {
+  return apiJson<SpeechEstimate>(`/api/sessions/${encodeURIComponent(sessionId)}/speech-measure?wait=0`, {
+    errorMode: 'json',
+  })
 }
 
 /** One model's price range for a measured session: its cheapest and dearest
@@ -53,6 +58,10 @@ export function formatUsd(n: number): string {
   return n < 0.01 ? '<$0.01' : `$${n.toFixed(2)}`
 }
 
-export function formatHours(ms: number): string {
-  return `${(ms / 3_600_000).toFixed(1)} h`
+/** A length of time as a person says it: "43 min", "7 h 31 min". */
+export function formatSpan(ms: number): string {
+  const minutes = Math.round(ms / 60_000)
+  if (minutes < 1) return 'under a minute'
+  if (minutes < 60) return `${minutes} min`
+  return minutes % 60 === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }

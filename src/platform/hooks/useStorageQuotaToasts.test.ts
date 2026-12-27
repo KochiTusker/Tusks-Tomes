@@ -17,8 +17,9 @@ describe('useStorageQuotaToasts', () => {
     fire(STORAGE_QUOTA_EVENT, { key: 'refinement_state', bytes: 1234 })
     expect(toast.error).toHaveBeenCalledTimes(1)
     const [message, opts] = vi.mocked(toast.error).mock.calls[0]
-    expect(message).toBe('localStorage full when saving "refinement_state" (~1234 bytes).')
-    expect(opts).toMatchObject({ duration: 12000, action: { label: 'Download app-state backup (browser data)' } })
+    expect(message).toContain('your latest change was not saved')
+    expect(message).not.toMatch(/localStorage|bytes|refinement_state/)
+    expect(opts).toMatchObject({ duration: 12000, action: { label: 'Download a backup' } })
   })
 
   it('warns once per page load that storage is nearly full, however many writes follow', () => {
@@ -29,7 +30,7 @@ describe('useStorageQuotaToasts', () => {
     expect(toast.warning).toHaveBeenCalledTimes(1)
     const [message, opts] = vi.mocked(toast.warning).mock.calls[0]
     expect(message).toMatch(/nearly full/)
-    expect(opts).toMatchObject({ action: { label: 'Download app-state backup (browser data)' } })
+    expect(opts).toMatchObject({ action: { label: 'Download a backup' } })
   })
 
   it('stops listening once unmounted', () => {

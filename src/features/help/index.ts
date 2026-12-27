@@ -4,4 +4,4 @@
 // they use; an import that would loop back through here stays deep and is
 // listed, with its reason, in engineering/tests/boundaries.allowlist.json.
 export { AboutPage } from './components/AboutPage'
-export { DocsViewer, openHelpDoc } from './components/DocsViewer'
+export { DocsViewer, openHelpDoc, type OpenGuide } from './components/DocsViewer'

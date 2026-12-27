@@ -23,7 +23,7 @@
 // `[REDACTED]` before leaving the browser. Lengths preserved as
 // `<field>_chars: N` so they remain diagnostically useful.
 
-import { useEffect, useState } from 'react'
+import type { LogCategory } from '@shared/engine/platform/runContext'
 import { safeSetRaw } from '../../../platform/lib/storage'
 
 const LS_KEY = 'sbts:verbose'
@@ -39,18 +39,6 @@ const FORWARDER_DEBOUNCE_MS = 250
  *  If we ever overflow this window, multiple POSTs fire — never silently
  *  drop. */
 const FORWARDER_MAX_BATCH = 500
-
-export type LogCategory =
-  | 'pipeline'      // PipelineEvent stream (phase_start, chunk_done, quota_exhausted, …)
-  | 'chunk'         // per-chunk start/end/latency timing emitted from chunkedGenerate
-  | 'provider'      // ProviderEvent stream (quota_exhausted, auto_fallback)
-  | 'gemini'        // useFallback flips, hard-zero detection, exhaustion classification
-  | 'sessions'      // buildSession warnings, perPhaseOverrides
-  | 'routing'       // putRouting / getRouting transitions
-  | 'refresh'       // refreshProviders singleton rebuilds
-  | 'fallback'      // RateLimitDialog 'Switch to paid' sequence steps
-  | 'cache'         // createPrefixCache / deletePrefixCache lifecycle
-  | 'resume'        // resumeFromCheckpoint / planResumeAction dispatch
 
 export type LogEntry = {
   /** ms since epoch */
@@ -146,6 +134,10 @@ const SENSITIVE_KEYS = new Set([
   'systemPrompt',
   'rawTranscript',
   'groundedTranscript',
+  'partial',
+  'transcriptExcerpt',
+  'refusedText',
+  'replacementText',
 ])
 
 /** Recursively walk a payload and replace sensitive string values with
@@ -373,54 +365,6 @@ function installBeforeUnloadFlush(): void {
 }
 installBeforeUnloadFlush()
 
-/** React hook for the "Forward to dev-server terminal" toggle. */
-export function useTerminalForwarding(): [boolean, (on: boolean) => void] {
-  const [flag, setFlag] = useState(() => isTerminalForwarding())
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    function onChange() { setFlag(isTerminalForwarding()) }
-    window.addEventListener(TERMINAL_FORWARDING_CHANGED_EVENT, onChange)
-    window.addEventListener('storage', onChange)
-    return () => {
-      window.removeEventListener(TERMINAL_FORWARDING_CHANGED_EVENT, onChange)
-      window.removeEventListener('storage', onChange)
-    }
-  }, [])
-  return [flag, (on: boolean) => { void setTerminalForwarding(on); setFlag(on) }]
-}
-
-/** React hook for the "Also write to diagnostics.log" toggle. */
-export function useFileLogging(): [boolean, (on: boolean) => void] {
-  const [flag, setFlag] = useState(() => isFileLogging())
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    function onChange() { setFlag(isFileLogging()) }
-    window.addEventListener(FILE_LOGGING_CHANGED_EVENT, onChange)
-    window.addEventListener('storage', onChange)
-    return () => {
-      window.removeEventListener(FILE_LOGGING_CHANGED_EVENT, onChange)
-      window.removeEventListener('storage', onChange)
-    }
-  }, [])
-  return [flag, (on: boolean) => { void setFileLogging(on); setFlag(on) }]
-}
-
-/** React hook for the "Persist blocked-chunk text" toggle. */
-export function usePersistBlockedChunks(): [boolean, (on: boolean) => void] {
-  const [flag, setFlag] = useState(() => isPersistingBlockedChunks())
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    function onChange() { setFlag(isPersistingBlockedChunks()) }
-    window.addEventListener(PERSIST_BLOCKED_CHUNKS_CHANGED_EVENT, onChange)
-    window.addEventListener('storage', onChange)
-    return () => {
-      window.removeEventListener(PERSIST_BLOCKED_CHUNKS_CHANGED_EVENT, onChange)
-      window.removeEventListener('storage', onChange)
-    }
-  }, [])
-  return [flag, (on: boolean) => { setPersistBlockedChunks(on); setFlag(on) }]
-}
-
 /** Expose helpers on `window.__tusk` for DevTools console access.
  *  Idempotent — safe to call multiple times on module import. */
 function installGlobalHandle(): void {
@@ -457,23 +401,3 @@ function installGlobalHandle(): void {
   }
 }
 installGlobalHandle()
-
-/** React hook for the Settings toggle. Re-renders on flag change so the
- *  UI checkbox stays in sync if someone flips it via DevTools. */
-export function useVerboseFlag(): [boolean, (on: boolean) => void] {
-  const [flag, setFlag] = useState(() => isVerbose())
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    function onChange() {
-      setFlag(isVerbose())
-    }
-    window.addEventListener(VERBOSE_CHANGED_EVENT, onChange)
-    // Also re-sync on storage events (other tab flipped it).
-    window.addEventListener('storage', onChange)
-    return () => {
-      window.removeEventListener(VERBOSE_CHANGED_EVENT, onChange)
-      window.removeEventListener('storage', onChange)
-    }
-  }, [])
-  return [flag, (on: boolean) => { setVerbose(on); setFlag(on) }]
-}

@@ -1,9 +1,9 @@
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { vlog } from '@/features/maintenance'
-import type { PipelineEvent } from '@/features/pipeline/lib/pipeline'
+import type { PipelineEvent } from '@shared/engine/pipeline/pipeline'
 import { showCleanupToast, showPreGroundToast } from '@/features/pipeline/lib/pipelineToasts'
-import { genRefusalId, type FallbackRecord, type RefusalRecord } from '@/features/pipeline/lib/refusalDetection'
+import { missingLinesAfter, fallbackFrom, refusalFrom, recordsAtStart } from '@shared/engine/pipeline/runState'
 import type { QuotaKind } from '../components/RateLimitDialog'
 import type { RetryState } from '../components/RetryBanner'
 import type { RefinementActions } from './useRefinementState'
@@ -30,12 +30,10 @@ export function usePipelineEventCallbacks({
   actions,
   setRetryState,
   setRateLimitDialog,
-  setFallbacks,
 }: {
   actions: RefinementActions
   setRetryState: Dispatch<SetStateAction<RetryState | null>>
   setRateLimitDialog: Dispatch<SetStateAction<RateLimitDialogState | null>>
-  setFallbacks: Dispatch<SetStateAction<FallbackRecord[]>>
 }) {
   const callbacks = useMemo(
     () => ({
@@ -51,6 +49,9 @@ export function usePipelineEventCallbacks({
             // counter primes correctly instead of briefly showing
             // "chunk 1/N" while the loop is actually working on chunk N.
             actions.startPhase(e.phase, e.totalChunks, e.startChunkIndex ?? 0)
+            actions.changeRefusals((known) => recordsAtStart(known, e))
+            actions.setFallbacks((known) => recordsAtStart(known, e))
+            actions.setMissingLines((known) => missingLinesAfter(known, e))
             break
           case 'chunk_done':
             actions.onChunkDone(e.index, e.partial)
@@ -102,44 +103,26 @@ export function usePipelineEventCallbacks({
             break
           case 'auto_fallback':
             if (e.reason === 'claude_refusal') {
-              // Claude Code refused/blanked a chunk. Always surface it in the
-              // post-run review modal; ALSO persist a repairable RefusalRecord
-              // when it was NOT auto-repaired in-run.
-              setFallbacks((prev) => [
-                ...prev,
-                {
-                  phase: e.phase,
-                  chunkIndex: e.chunkIndex ?? 0,
-                  transcriptExcerpt: e.transcriptExcerpt ?? '',
-                  refusedText: e.refusedText ?? '',
-                  replacementText: e.replacementText ?? '',
-                },
-              ])
+              // The AI refused/blanked a chunk. A repaired one goes to the
+              // post-run review modal, which is about what the other AI wrote; one
+              // that was NOT repaired is persisted as a repairable
+              // RefusalRecord instead.
               if (e.repaired) {
+                const written = fallbackFrom(e)
+                if (written) actions.setFallbacks((before) => [...before, written])
                 toast.warning(
                   `Claude Code looked like it refused chunk ${(e.chunkIndex ?? 0) + 1} — ` +
-                    `the failsafe redid it on Gemini. Review & ground it from the chronicle when the run finishes.`,
+                    `the AI you chose for that redid it. Review & ground it from the chronicle when the run finishes.`,
                 )
               } else {
                 // Unrepaired: marked in the document + recorded for targeted
                 // repair. Persist via a ref-backed accumulator (avoids the
                 // stale-closure race when multiple refusals fire in a row).
-                const rec: RefusalRecord = {
-                  id: e.refusalId ?? genRefusalId(),
-                  phase: e.phase,
-                  chunkIndex: e.chunkIndex ?? 0,
-                  totalChunks: e.totalChunks ?? 0,
-                  sourceSpan: e.transcriptExcerpt ?? '',
-                  refusedText: e.refusedText ?? '',
-                  marker: e.marker ?? '',
-                  chunkSizeChars: e.chunkSizeChars,
-                  repaired: false,
-                  createdAt: new Date().toISOString(),
-                }
-                actions.appendRefusal(rec)
+                const rec = refusalFrom(e)
+                if (rec) actions.changeRefusals((known) => [...known, rec])
                 toast.warning(
-                  `Claude Code refused chunk ${(e.chunkIndex ?? 0) + 1} and it wasn't auto-repaired — ` +
-                    `marked it in the output. Use “Review & Repair Refusals” after the run to restore it.`,
+                  `The AI didn't write all of part ${(e.chunkIndex ?? 0) + 1}. ` +
+                    `Once the run finishes, “Repair what is missing” has it written again.`,
                 )
               }
               break
@@ -149,19 +132,7 @@ export function usePipelineEventCallbacks({
                 ? 'Switched to the fallback Gemini key (zero quota on the primary).'
                 : e.reason === 'repeated_exhaustion'
                   ? 'Switched to the fallback Gemini key after repeated rate-limiting.'
-                  : e.reason === 'free_prohibited_content'
-                    ? `Free Gemini blocked chunk ${(e.chunkIndex ?? 0) + 1} as PROHIBITED_CONTENT; retrying on the Paid key.`
-                    : `Free Gemini ${e.model ?? ''} was overloaded on chunk ${(e.chunkIndex ?? 0) + 1}; recovered via the Paid key.`,
-            )
-            break
-          case 'chunk_fusion_recovered':
-            // Layer B fusion fallback rescued the chunk by joining it with
-            // chunk i-1 to dilute the meta-filter trigger. No content was
-            // lost — let the user know rather than have them wonder if
-            // something silently soft-skipped.
-            toast.success(
-              `Chunk ${e.chunkIndex + 1} hit a content filter — recovered by ` +
-                `merging with the previous chunk's context. No data lost.`,
+                  : `Free Gemini ${e.model ?? ''} was overloaded on chunk ${(e.chunkIndex ?? 0) + 1}; recovered via the Paid key.`,
             )
             break
           case 'audit_skipped':
@@ -181,6 +152,35 @@ export function usePipelineEventCallbacks({
                   (e.rejected > 0 ? ` ${e.rejected} other suggestion${e.rejected === 1 ? ' was' : 's were'} left alone as not clear-cut.` : ''),
               )
             }
+            break
+          case 'session_ledger': {
+            // "Keep a session ledger": where the listener's questions were answered.
+            if (e.asked === 0 && e.notes === 0 && !e.carried && !e.saved) break
+            const b = e.bySource
+            const found = b.ledger + b.chunk + b.previous + b.session + b.cards
+            const considered = e.asked - e.skipped
+            toast.info(
+              `Session ledger: ${found} of ${considered} listener's question${considered === 1 ? '' : 's'} answered ` +
+                `(${b.ledger} already in the ledger, ${b.chunk} in the part itself, ${b.previous} from the part before, ` +
+                `${b.session} from earlier in the session, ${b.cards} from your lore); ${b.unanswered} left vague. ` +
+                (e.skipped > 0 ? `${e.skipped} more not matched to a part. ` : '') +
+                `${e.notes} "where we are" note${e.notes === 1 ? '' : 's'} kept.` +
+                (e.unsafeDropped > 0 ? ` ${e.unsafeDropped} line${e.unsafeDropped === 1 ? '' : 's'} with a misheard name left out.` : '') +
+                (e.carried
+                  ? ` Started from session ${e.carried.fromSession}'s ${e.carried.kind === 'saved' ? 'saved ledger' : e.carried.kind === 'starter' ? 'condensed chronicle (starter ledger built and kept)' : 'catch-up points'}: ${e.carried.lines - e.carried.dropped} line${e.carried.lines - e.carried.dropped === 1 ? '' : 's'}${e.carried.dropped > 0 ? ` (${e.carried.dropped} left out)` : ''}.`
+                  : '') +
+                (e.saved ? ' Ledger saved for the next session.' : ''),
+            )
+            break
+          }
+          case 'prep_one_at_a_time': {
+            // "Run prep steps side by side" met the provider's rate limit.
+            const step = { phase1_ground: 'Grounding', phase2_audit: 'The audit', phase4_extras: 'Extras', phase6_condense: 'Condense' }[e.phase as string] ?? 'This step'
+            toast.info(`${step} reached your provider's rate limit, so its remaining chunks are running one at a time. Nothing is lost.`)
+            break
+          }
+          case 'missing_lines':
+            actions.setMissingLines((known) => missingLinesAfter(known, e))
             break
           case 'speaker_dropout':
             // Phase 1's speaker-detach optimisation lost > 15% of markers.

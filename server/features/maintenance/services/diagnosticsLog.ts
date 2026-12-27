@@ -194,8 +194,9 @@ async function openFileStream(): Promise<WriteStream> {
   return fileStream
 }
 
-/** Close the file stream cleanly. Idempotent. */
-async function closeFileStream(): Promise<void> {
+/** Flush and close the log file. Idempotent. The server also calls it as it stops, or the
+ *  last few lines could be lost. */
+export async function closeFileStream(): Promise<void> {
   if (!fileStream) return
   const stream = fileStream
   fileStream = null
@@ -315,24 +316,6 @@ export async function _resetForTests(): Promise<void> {
   configLoading = null
 }
 
-/** Register a clean-shutdown handler so SIGINT / SIGTERM flush + close
- *  the file stream before exiting. Without this the last few writes can
- *  be lost. Idempotent — safe to call multiple times. */
-let shutdownInstalled = false
-export function installShutdownHandlers(): void {
-  if (shutdownInstalled) return
-  shutdownInstalled = true
-  const handler = async () => {
-    await closeFileStream()
-  }
-  process.once('SIGINT', () => { void handler() })
-  process.once('SIGTERM', () => { void handler() })
-  process.once('beforeExit', () => { void handler() })
-}
-
-// Eagerly install shutdown handlers on first import. Tests that need to
-// avoid the handlers should mock process.once or call _resetForTests().
-installShutdownHandlers()
 // Mark `configLoaded` as referenced to placate the noUnusedLocals checker
 // without changing its purpose (used by tests).
 void configLoaded

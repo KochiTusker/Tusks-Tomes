@@ -16,8 +16,8 @@
 //   4. A note the session actually names is never dropped.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GlossaryDocument } from '../../corrections/lib/glossary'
-import type { KBDocument } from '@/features/pipeline/lib/types'
+import type { GlossaryDocument } from '@shared/engine/corrections/glossary'
+import type { KBDocument } from '@shared/engine/lore/kbDocument'
 
 const mockProviderRef: { current: import('../../providers/lib/providers/mockProvider').MockProvider | null } = {
   current: null,
@@ -28,8 +28,8 @@ const glossaryDoc: GlossaryDocument = {
   contextualHints: [],
 }
 
-vi.mock('../../providers/lib/providers', async () => {
-  const actual = await vi.importActual<typeof import('../../providers/lib/providers')>('../../providers/lib/providers')
+vi.mock('@shared/engine/providers/providers/index', async () => {
+  const actual = await vi.importActual<typeof import('@shared/engine/providers/providers/index')>('@shared/engine/providers/providers/index')
   return {
     ...actual,
     ensureProvidersInitialized: vi.fn(async () => undefined),
@@ -44,8 +44,8 @@ vi.mock('../../providers/lib/providers', async () => {
   }
 })
 
-vi.mock('../../providers/lib/providers/settings', async () => {
-  const actual = await vi.importActual<typeof import('../../providers/lib/providers/settings')>('../../providers/lib/providers/settings')
+vi.mock('@shared/engine/providers/providers/settings', async () => {
+  const actual = await vi.importActual<typeof import('@shared/engine/providers/providers/settings')>('@shared/engine/providers/providers/settings')
   return {
     ...actual,
     isLocalProvider: vi.fn(() => false),
@@ -57,13 +57,13 @@ vi.mock('../../providers/lib/providers/settings', async () => {
   }
 })
 
-vi.mock('../../corrections/lib/glossary', () => ({
+vi.mock('@shared/engine/corrections/glossary', () => ({
   getGlossary: vi.fn(async () => glossaryDoc),
   subscribeGlossary: vi.fn(() => () => {}),
   putGlossary: vi.fn(),
 }))
 
-vi.mock('../../lore/lib/aliasIndexClient', () => ({
+vi.mock('@shared/engine/lore/aliasIndexClient', () => ({
   getAliasIndex: vi.fn(async () => null),
   getRetrievalProfile: vi.fn(async () => null),
 }))
@@ -71,8 +71,8 @@ vi.mock('../../lore/lib/aliasIndexClient', () => ({
 // The model catalogue the context window is read from. Empty by default, so
 // every test that does not set it sees an unknown window, as before.
 const catalogueRef: { models: Array<{ id: string; contextLength: number }> } = { models: [] }
-vi.mock('../../providers/lib/openrouterModelsClient', async () => {
-  const actual = await vi.importActual<typeof import('../../providers/lib/openrouterModelsClient')>('../../providers/lib/openrouterModelsClient')
+vi.mock('@shared/engine/providers/openrouterModelsClient', async () => {
+  const actual = await vi.importActual<typeof import('@shared/engine/providers/openrouterModelsClient')>('@shared/engine/providers/openrouterModelsClient')
   return {
     ...actual,
     getOpenRouterCatalogue: vi.fn(async () => ({
@@ -83,7 +83,7 @@ vi.mock('../../providers/lib/openrouterModelsClient', async () => {
   }
 })
 
-import { runPhase3 } from './pipeline'
+import { runPhase3 } from '@shared/engine/pipeline/pipeline'
 import { MockProvider, mockResponse } from '../../providers/lib/providers/mockProvider'
 
 // ─────────────────────────── Fixture vault ───────────────────────────
@@ -114,7 +114,7 @@ const VAULT: KBDocument[] = [
 
 /** Long enough to chunk more than once, and it names exactly one note. */
 const TRANSCRIPT =
-  `[Kaziel (Name)] We ride for ${REFERENCED} at first light, and we do not stop. `.repeat(900)
+  `[PC-Alpha (Name)] We ride for ${REFERENCED} at first light, and we do not stop. `.repeat(900)
 
 function prefixesFrom(provider: MockProvider): string[] {
   return provider.calls.map((c) => c.req.cacheablePrefix ?? '')

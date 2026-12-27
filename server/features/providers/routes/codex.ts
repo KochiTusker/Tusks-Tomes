@@ -6,55 +6,24 @@
 // must not interfere. Neither file imports the other; each has its own
 // marker file, router mount, sandbox dir, and status cache.
 //
-// CLI contract (documented behaviour as of 2026-08; the add-on ships `wip`
-// because parts of the non-interactive surface are under-documented):
-//   - `codex exec --json` runs one non-interactive turn and emits
-//     newline-delimited JSON events on stdout. The final assistant text is
-//     the last `item.completed` event whose `item.type === 'agent_message'`.
-//   - Errors surface as `{"type":"error","message":"…"}` events and/or a
-//     non-zero exit.
-//   - Usage-limit messages observed in the wild: "You've hit your usage
-//     limit…", "You've reached your workspace spend cap", with a
-//     human-readable (NOT machine-readable) reset time.
-//   - `--sandbox read-only` + `--skip-git-repo-check` let the child run in a
-//     neutral scratch cwd that is not a git repo, with no write access.
-//   - Auth: `codex login` (ChatGPT subscription). OPENAI_API_KEY is stripped
-//     from the child env so the CLI can never silently bill API credit —
-//     the whole point of the add-on is "bring your own subscription".
-
 import express, { type Express, type Router } from 'express'
-import { spawn } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { loopbackOnly } from '../../../platform/loopbackGate.js'
-
-const CLI_COMMAND = 'codex'
-
-/** Model ids offered in the routing UI. The CLI's default model is used
- *  when the id is 'default' — we pass no -m flag at all in that case, so
- *  a CLI upgrade moving the default forward is inherited for free. */
-export const CODEX_MODELS = ['default', 'gpt-5-codex', 'gpt-5', 'gpt-5-mini', 'o3']
-
-/** Same shape as the Claude Code route: model is the only request-derived
- *  argv value, and it must survive shell:true on Windows. */
-const MODEL_RE = /^[A-Za-z0-9._-]+$/
-
-/** Neutral cwd for the child — never the repo root, so a prompt-injected
- *  tool call can't reach the project tree. Separate dir from the Claude
- *  sandbox to keep the two add-ons' disk footprints disjoint. */
-const CLI_SANDBOX_DIR = path.join(os.tmpdir(), 'tusks-tomes-codex-sandbox')
-
 import { asyncRoute } from '../../../platform/asyncRoute.js'
 import {
+  answerFromCli,
   anyFileExists,
+  CliError,
   createStatusCache,
-  ensureSandboxDir,
   probeCliVersion,
-  sendPromptToCli,
-  stripEnvKeys,
-  superviseCliChild,
   type ProbeOutcome,
 } from '../../../platform/cliSubscription.js'
+import { childEnvWithoutOpenAiKeys, CODEX_COMMAND, CODEX_SANDBOX_DIR, generateWithCodex } from '../services/codexCli.js'
+import { CODEX_SIGN_IN, installsOnSignIn } from '../services/cliSignIn.js'
+import { onThePlan } from '../services/codexTools.js'
+import { codexModels } from '../services/codexModels.js'
+import { addSignInRoutes } from './cliSignIn.js'
 
 export type CodexStatus = {
   installed: boolean
@@ -63,20 +32,27 @@ export type CodexStatus = {
    *  could not run, so the UI can say "couldn't check" instead of
    *  claiming the CLI is absent. */
   probeFailed?: string
-  /** Mirrors ClaudeCodeStatus.authenticated so callers can treat the two
-   *  subscription providers symmetrically. Presence of the credentials file
-   *  only — the file is never opened. */
+  /** Mirrors ClaudeCodeStatus.authenticated: Codex itself says it is signed
+   *  in with a ChatGPT plan (`signedInToPlan`). */
   authenticated: boolean
+  /** Mirrors ClaudeCodeStatus.installsOnSignIn. */
+  installsOnSignIn?: true
   models: string[]
 }
 
-/** Has the user run `codex login`?
- *
- *  Existence check only: the file holds live credentials and this process has
- *  no business reading them. Same approach as claudeCode.ts
- *  credentialsFileExists(). A false here is advisory — the CLI is the real
- *  authority — so the UI should phrase it as "couldn't confirm", never as
- *  "you are logged out". */
+/** Would a call go on the user's ChatGPT plan? The same check a call makes, so
+ *  a login that holds an API key is not one. When Codex could not be asked, its
+ *  login file being there is taken as an answer; it is never opened. */
+async function signedInToPlan(fresh: boolean): Promise<boolean> {
+  try {
+    await onThePlan(childEnvWithoutOpenAiKeys(process.env), fresh)
+    return true
+  } catch (err) {
+    if (err instanceof CliError && err.kind === 'could_not_start') return codexCredentialsFileExists()
+    return false
+  }
+}
+
 function codexCredentialsFileExists(): Promise<boolean> {
   const home = os.homedir()
   return anyFileExists([
@@ -89,106 +65,26 @@ const cachedStatus = createStatusCache<CodexStatus>()
 
 /** `codex --version`; unlike Claude, an empty version does not count as found. */
 function probeVersion(): Promise<ProbeOutcome> {
-  return probeCliVersion(CLI_COMMAND, (code, out) => (code === 0 && out.trim() ? out.trim() : null))
+  return probeCliVersion(CODEX_COMMAND, (code, out) => (code === 0 && out.trim() ? out.trim() : null))
 }
 
 export function codexStatus(force = false): Promise<CodexStatus> {
   return cachedStatus(force, async () => {
-    const [probe, authenticated] = await Promise.all([probeVersion(), codexCredentialsFileExists()])
+    const probe = await probeVersion()
+    // After the version check, which costs nothing where Codex is missing.
+    const [models, authenticated] =
+      probe.kind === 'found'
+        ? await Promise.all([codexModels(force), signedInToPlan(force)])
+        : [null, await codexCredentialsFileExists()]
     return {
       installed: probe.kind === 'found',
       version: probe.kind === 'found' ? probe.version : null,
       probeFailed: probe.kind === 'unknown' ? probe.reason : undefined,
       authenticated,
-      models: CODEX_MODELS,
+      ...installsOnSignIn(process.env),
+      models: ['default', ...(models?.models ?? [])],
     }
   })
-}
-
-type GenerateBody = { model?: string; prompt?: string; maxOutputTokens?: number }
-
-/** One line of `codex exec --json` output. Only the fields we consume. */
-type CodexEvent = {
-  type?: string
-  message?: string
-  item?: { type?: string; text?: string; message?: string }
-  usage?: { input_tokens?: number; output_tokens?: number }
-}
-
-/** Usage-limit patterns for the Codex CLI. Same philosophy as the Claude
- *  Code detector: the strict direction (limit → generic error) recreates
- *  the pause-as-'error' bug, the loose direction costs one resumable pause,
- *  so patterns lean inclusive. Reset times in Codex messages are
- *  human-readable only — there is no epoch to parse. */
-const USAGE_LIMIT_PATTERNS = [
-  /you've (hit|reached) your (usage|codex usage) limit/i,
-  /usage limit/i,
-  /workspace spend cap/i,
-  /rate.?limit/i,
-]
-
-export function detectCodexUsageLimit(raw: string): boolean {
-  if (!raw) return false
-  return USAGE_LIMIT_PATTERNS.some((re) => re.test(raw))
-}
-
-/** Parse the JSONL event stream into { text, usage }. Exported for unit
- *  testing. Throws when the stream carries an error event and no final
- *  agent message — partial streams with a trailing error prefer the error. */
-export function parseCodexJsonl(stdout: string): {
-  text: string
-  usage: { inputTokens: number; outputTokens: number }
-} {
-  const lines = stdout.split(/\r?\n/).filter((l) => l.trim())
-  let text = ''
-  let inputTokens = 0
-  let outputTokens = 0
-  let lastError: string | null = null
-  let sawParseableLine = false
-
-  for (const line of lines) {
-    let ev: CodexEvent
-    try {
-      ev = JSON.parse(line) as CodexEvent
-    } catch {
-      continue // interleaved non-JSON noise (progress spinners etc.)
-    }
-    if (typeof ev !== 'object' || ev === null) continue
-    sawParseableLine = true
-    if (ev.type === 'error' && typeof ev.message === 'string') {
-      lastError = ev.message
-      continue
-    }
-    if (ev.type === 'item.completed' && ev.item) {
-      if (ev.item.type === 'agent_message' && typeof ev.item.text === 'string') {
-        text = ev.item.text // last agent message wins
-      }
-      if (ev.item.type === 'error' && typeof ev.item.message === 'string') {
-        lastError = ev.item.message
-      }
-    }
-    if (ev.usage) {
-      inputTokens = ev.usage.input_tokens ?? inputTokens
-      outputTokens = ev.usage.output_tokens ?? outputTokens
-    }
-  }
-
-  if (!text.trim()) {
-    if (lastError) throw new Error(lastError)
-    if (!sawParseableLine) {
-      throw new Error(
-        `Codex returned no parseable JSON events. First 300 chars:\n${stdout.slice(0, 300)}`,
-      )
-    }
-    throw new Error('Codex completed without an agent message.')
-  }
-  return { text, usage: { inputTokens, outputTokens } }
-}
-
-/** Strip subscription-overriding keys so the CLI always resolves to the
- *  user's `codex login` session, never API billing. Exported for tests. */
-export function childEnvWithoutOpenAiKeys(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return stripEnvKeys(env, ['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_API_BASE'])
 }
 
 export function codexRouter(): Router {
@@ -198,114 +94,20 @@ export function codexRouter(): Router {
     res.json(await codexStatus())
   }))
 
-  // loopback-only: spawns a process on the HOST machine, same threat model
-  // as the Claude Code route.
-  router.post('/generate', loopbackOnly(), async (req, res) => {
-    const { model, prompt } = (req.body ?? {}) as GenerateBody
-    const chosenModel = (model || 'default').trim()
-    if (!MODEL_RE.test(chosenModel)) {
-      return res.status(400).json({ error: `Invalid model id: ${chosenModel}` })
-    }
-    if (typeof prompt !== 'string' || !prompt.trim()) {
-      return res.status(400).json({ error: 'Missing prompt in request body.' })
-    }
-
-    // argv is literals + the validated model. The prompt goes via stdin
-    // (positional `-`), so it never touches the shell even under the
-    // Windows shell:true path. `--sandbox read-only` keeps the agent from
-    // writing anywhere; `--skip-git-repo-check` because the sandbox cwd is
-    // deliberately not a repo.
-    const args = ['exec', '--json', '--sandbox', 'read-only', '--skip-git-repo-check']
-    if (chosenModel !== 'default') args.push('--model', chosenModel)
-    args.push('-')
-
-    const sandboxCwd = await ensureSandboxDir(CLI_SANDBOX_DIR)
-
-    let child
-    try {
-      child = spawn(CLI_COMMAND, args, {
-        shell: process.platform === 'win32',
-        stdio: ['pipe', 'pipe', 'pipe'],
-        env: childEnvWithoutOpenAiKeys(process.env),
-        cwd: sandboxCwd,
-      })
-    } catch (err) {
-      return res.status(500).json({
-        error: `Couldn't launch the Codex CLI: ${(err as Error).message}. Make sure "codex" is on your PATH.`,
-      })
-    }
-
-    // Same abort semantics as the Claude Code route (see superviseCliChild).
-    const { done, stdout: getStdout, stderr: getStderr } = superviseCliChild(res, child, {
-      errorLabel: 'Codex CLI',
-      notFound: 'Codex CLI not found. Install it (npm i -g @openai/codex) and run `codex login`.',
-    })
-
-    child.on('close', (code, signal) => {
-      done(() => {
-        const stdout = getStdout()
-        const stderr = getStderr()
-        const limited = detectCodexUsageLimit(stderr) || detectCodexUsageLimitInEvents(stdout)
-        if (code !== 0) {
-          const detail =
-            stderr.trim() ||
-            stdout.trim() ||
-            (signal ? `terminated by signal ${signal}` : `exit code ${code}`)
-          if (limited) {
-            return res.status(429).json({
-              error: `Codex usage limit reached: ${detail.slice(0, 300)}`,
-              code: 'usage_limit',
-              resetsAt: null,
-            })
-          }
-          return res.status(502).json({
-            error: `Codex CLI failed: ${detail.slice(0, 600)}`,
-          })
-        }
-        try {
-          const parsed = parseCodexJsonl(stdout)
-          res.json(parsed)
-        } catch (err) {
-          const msg = (err as Error).message
-          if (limited || detectCodexUsageLimit(msg)) {
-            return res.status(429).json({
-              error: `Codex usage limit reached: ${msg.slice(0, 300)}`,
-              code: 'usage_limit',
-              resetsAt: null,
-            })
-          }
-          res.status(502).json({ error: msg })
-        }
-      })
-    })
-
-    sendPromptToCli(res, child, prompt, done, 'Codex')
+  addSignInRoutes(router, {
+    tool: CODEX_SIGN_IN,
+    env: () => childEnvWithoutOpenAiKeys(process.env),
+    sandboxDir: CODEX_SANDBOX_DIR,
+    refreshStatus: () => codexStatus(true),
   })
 
-  return router
-}
+  // loopback-only: spawns a process on the HOST machine, same threat model
+  // as the Claude Code route.
+  router.post('/generate', loopbackOnly(), (req, res) =>
+    answerFromCli(res, (signal) => generateWithCodex({ ...req.body, signal })),
+  )
 
-/** Limit detection over the event stream: only ERROR events are matched —
- *  never agent_message text, which is model output and could legitimately
- *  discuss usage limits. */
-export function detectCodexUsageLimitInEvents(stdout: string): boolean {
-  for (const line of stdout.split(/\r?\n/)) {
-    if (!line.trim()) continue
-    try {
-      const ev = JSON.parse(line) as CodexEvent
-      if (typeof ev !== 'object' || ev === null) continue
-      const msg =
-        ev.type === 'error'
-          ? ev.message
-          : ev.type === 'item.completed' && ev.item?.type === 'error'
-            ? ev.item.message
-            : undefined
-      if (msg && detectCodexUsageLimit(msg)) return true
-    } catch {
-      continue
-    }
-  }
-  return false
+  return router
 }
 
 /** Mounts the Codex routes. */

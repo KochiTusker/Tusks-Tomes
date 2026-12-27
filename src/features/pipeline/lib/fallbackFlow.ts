@@ -16,7 +16,7 @@
 // vlog + toast wiring stays in the React component because those
 // behaviours are user-visible side effects, not orchestration.
 
-import type { RoutingDocument } from '@/features/routing'
+import type { RoutingDocument } from '@shared/engine/routing/routing'
 
 /** Snapshot of one rollback attempt — surfaced to the caller so the UI
  *  can toast the appropriate message ("rolled back" vs "rollback also

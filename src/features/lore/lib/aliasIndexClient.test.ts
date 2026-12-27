@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 async function freshClient() {
   vi.resetModules()
-  return import('./aliasIndexClient')
+  await import('../../../platform/lib/pageRunPorts')
+  return import('@shared/engine/lore/aliasIndexClient')
 }
 
 afterEach(() => {

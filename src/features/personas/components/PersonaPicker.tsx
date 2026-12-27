@@ -1,32 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { Sparkles, Settings as SettingsIcon } from 'lucide-react'
-import {
-  findSelectedPersona,
-  getPersonas,
-  peekPersonas,
-  setSelectedPersona,
-  subscribePersonas,
-} from '@/features/personas/lib/personas'
-import type { PersonasDocument } from '@/features/personas/lib/personas/types'
+import { setSelectedPersona } from '@/features/personas/lib/personas'
+import { useNarrator } from '../hooks/useNarrator'
 
 const BARD_VALUE = '__bard__'
 
 /** Header chip that lets the user swap the Chronicle narrator persona. */
 export function PersonaPicker() {
-  const [doc, setDoc] = useState<PersonasDocument>(() => peekPersonas())
+  const { doc, selected } = useNarrator()
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    let cancelled = false
-    getPersonas()
-      .then((d) => { if (!cancelled) setDoc(d) })
-      .catch(() => { /* server unreachable — the bard default still renders */ })
-    const unsub = subscribePersonas((d) => { if (!cancelled) setDoc(d) })
-    return () => { cancelled = true; unsub() }
-  }, [])
-
-  const selected = findSelectedPersona(doc)
   const currentValue = selected ? selected.id : BARD_VALUE
 
   async function onChange(e: React.ChangeEvent<HTMLSelectElement>) {
@@ -59,7 +43,7 @@ export function PersonaPicker() {
         value={currentValue}
         onChange={onChange}
         disabled={saving}
-        className="h-8 min-w-[12rem] rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:opacity-60"
+        className="h-8 min-w-[12rem] max-w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:opacity-60"
       >
         <option value={BARD_VALUE}>Bard (default)</option>
         {doc.personas.length > 0 && <option disabled>──────────</option>}

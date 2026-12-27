@@ -9,7 +9,10 @@
 #   ./tomes.sh login-codex    sign the Docker version's Codex in
 #   ./tomes.sh newest-claude  move Claude Code to Anthropic's newest version (kept until tested-claude)
 #   ./tomes.sh tested-claude  go back to the Claude Code version Tomes was tested with
-#   ./tomes.sh choose-vault   pick the folder of your Obsidian vault (or: choose-vault /path)
+#   ./tomes.sh choose-vault   optional: have Docker read your Input folder in place (or: choose-vault /path).
+#                             Without it, pick the Input folder in Tomes and Docker keeps a copy.
+#   ./tomes.sh choose-output  choose a folder for a second copy of everything Tomes makes (or: choose-output /path).
+#                             If Tomes already saves into a folder of yours, this chooses that folder.
 #   ./tomes.sh support        write one file about this install, to send when asking for help
 #
 # On a Mac, the .command files beside this script run these for you.
@@ -30,7 +33,27 @@ die()  { printf ' [error] %s\n' "$*" >&2; exit 1; }
 # ---- Settings: .env beside this file, overridden by the environment ----------
 env_get() {
   [ -f .env ] || return 0
-  sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" .env | tail -n 1 \
+  raw=$(sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" .env | tail -n 1 | tr -d '\r')
+  case $raw in
+    \"*)
+      rest=${raw#\"}
+      out=''
+      while [ -n "$rest" ]; do
+        case $rest in
+          \\\$*) out=${out}'$'; rest=${rest#\\\$} ;;
+          \\\"*) out=${out}'"'; rest=${rest#\\\"} ;;
+          \\\\*) out=${out}\\; rest=${rest#\\\\} ;;
+          \"*)   printf '%s\n' "$out"; return 0 ;;
+          *)
+            ch=${rest%"${rest#?}"}
+            out=${out}${ch}
+            rest=${rest#?}
+            ;;
+        esac
+      done
+      ;;
+  esac
+  printf '%s\n' "$raw" \
     | sed -e '/^["'"'"']/!s/[[:space:]][[:space:]]*#.*$//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
 }
 env_set() {
@@ -125,10 +148,32 @@ network_mode() {
   printf '%s' "$mode"
 }
 
+# Does everything Tomes makes stay in Docker's own storage (inside), or go into
+# folders of this computer (folder)? A new install keeps it inside; one that
+# has a folder already stays with it. Needs Docker unless this folder says it.
+kept_where() {
+  keep=$(setting TOMES_KEEP "")
+  case $keep in inside|folder) printf '%s' "$keep"; return ;; esac
+  # The folder first: pasting the one line makes the inside volumes, even
+  # where it then stops because the work is in a folder.
+  if [ -n "$(setting TOMES_LORE_DIR "")$(setting TOMES_DATA "")$(setting TOMES_TUSKS_VAULT_DIR "")" ] || [ -d data ]; then printf folder
+  elif ! has_volume tomes-output && has_volume tomes-home; then printf folder
+  else printf inside; fi
+}
+has_volume() { docker volume inspect "tusks-tomes-docker_$1" >/dev/null 2>&1; }
+# Decided once and recorded, so that a folder added or lost later cannot
+# switch an install to the other place, where its Library would look empty.
+decide_keep() {
+  KEEP=$(kept_where)
+  [ "$(setting TOMES_KEEP "")" = "$KEEP" ] || env_set TOMES_KEEP "$KEEP"
+}
+
 compose_files() {
   FILES="-f compose.yaml"
   if [ -f image/Dockerfile ] && [ -f ../package.json ]; then FILES="$FILES -f compose.build.yaml"; fi
   if [ "$(network_mode)" = host ]; then FILES="$FILES -f compose.linux-engine.yaml"; fi
+  decide_keep
+  if [ "$KEEP" = inside ]; then FILES="$FILES -f compose.inside.yaml"; fi
 }
 # shellcheck disable=SC2086 # FILES is a list of -f flags without spaces.
 dc() { docker compose $FILES "$@"; }
@@ -157,7 +202,20 @@ use_gpu() {
 
 # ---- Folders -----------------------------------------------------------------
 prepare_folders() {
+  # This folder, so the log can say where the launchers are (TOMES_KIT_DIR_LABEL).
+  export TOMES_KIT_DIR_LABEL="$HERE"
   DATA=$(abs_dir "$(setting TOMES_DATA ./data)")
+  if [ "$KEEP" = inside ]; then
+    for name in TOMES_COPY_DIR TOMES_OBSIDIAN_VAULT; do
+      v=$(setting "$name" "")
+      [ -z "$v" ] && continue
+      v=$(abs_dir "$v")
+      [ -d "$v" ] || die "$name in .env names a folder that does not exist: $v"
+      # In full: Docker takes a bare name for storage of its own.
+      export "$name=$v"
+    done
+    return 0
+  fi
   for d in Sessions diagnose Tusks-Lore tusks-vault obsidian-vault; do
     mkdir -p "$DATA/$d" || die "Could not create $DATA/$d."
   done
@@ -166,10 +224,33 @@ prepare_folders() {
     [ -z "$v" ] && continue
     [ -d "$(abs_dir "$v")" ] || die "$name in .env names a folder that does not exist: $v"
   done
+  export_output_label
+}
+
+# Tomes sees its Output folder as /tomes/Tusks-Lore. The owner knows it by its
+# place on this computer, so the launcher hands that to Docker Compose for the
+# Folders card to show (compose.yaml, TOMES_LORE_DIR_LABEL). Display only:
+# Tomes never opens a folder by it, and nothing is written to .env.
+export_output_label() {
+  TOMES_LORE_DIR_LABEL=$(host_folder /tomes/Tusks-Lore)
+  export TOMES_LORE_DIR_LABEL
+  # The Input folder the same way (TOMES_INPUT_DIR_LABEL).
+  TOMES_INPUT_DIR_LABEL=$(host_folder /tomes/obsidian-vault)
+  export TOMES_INPUT_DIR_LABEL
+  # The diagnosis folder the same way (TOMES_DIAGNOSE_DIR_LABEL).
+  TOMES_DIAGNOSE_DIR_LABEL=$(host_folder /tomes/Tusks-Tomes/.diagnose)
+  export TOMES_DIAGNOSE_DIR_LABEL
 }
 
 # The folder on this computer behind a folder inside the container.
 host_folder() {
+  if [ "$KEEP" = inside ]; then
+    case $1 in
+      /tomes/copy) setting TOMES_COPY_DIR "" ;;
+      *) printf 'the Docker volume mounted at %s' "$1" ;;
+    esac
+    return 0
+  fi
   case $1 in
     /tomes/Tusks-Tomes/Sessions) printf '%s' "$DATA/Sessions" ;;
     /tomes/Tusks-Tomes/.diagnose) printf '%s' "$DATA/diagnose" ;;
@@ -220,6 +301,7 @@ open_browser() {
 # Someone who set TOMES_DATA chose the folder on purpose, and a folder that is
 # gone was moved or renamed: neither is stopped. Any doubt lets the start go on.
 check_same_folder() {
+  [ "$KEEP" = folder ] || return 0
   [ -z "$(setting TOMES_DATA "")" ] || return 0
   cid=$(dc ps -aq tomes 2>/dev/null | head -n 1)
   [ -n "$cid" ] || return 0
@@ -238,12 +320,28 @@ check_same_folder() {
 }
 
 # ---- Commands ----------------------------------------------------------------
+version_in() { sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' | head -n 1; }
+# Docker starts the Tomes it built last, whatever this folder now holds. When a
+# newer ZIP was unpacked over this folder, that is still the old one, so build
+# what is here first. With nothing built yet, the start builds it by itself.
+build_if_older() {
+  case $FILES in *compose.build.yaml*) ;; *) return 0 ;; esac
+  here=$(version_in < ../package.json)
+  image=$(dc config --images 2>/dev/null | head -n 1)
+  [ -n "$here" ] && [ -n "$image" ] || return 0
+  built=$(docker run --rm --pull never --entrypoint cat "$image" /tomes/build.json 2>/dev/null | version_in)
+  if [ -z "$built" ] || [ "$built" = "$here" ]; then return 0; fi
+  say "This folder holds Tomes $here, and Docker still has $built. Building $here, which takes a few minutes..."
+  dc build || warn "Tomes $here could not be built. The message above says why. Starting Tomes $built as before; run this again to try again."
+}
+
 cmd_start() {
   need_docker
   compose_files
   prepare_folders
   check_same_folder
   port=$(setting TOMES_PORT 5180)
+  build_if_older
 
   say "Starting Tusk's Tomes (the first start downloads or builds it, which takes a while)..."
   if use_gpu; then
@@ -262,7 +360,7 @@ cmd_start() {
   waited=0
   until [ "$(docker inspect -f '{{.State.Health.Status}}' "$cid" 2>/dev/null)" = healthy ]; do
     [ "$waited" -ge 180 ] && die "Tusk's Tomes did not become ready. Run ./tomes.sh logs to see why."
-    sleep 2; waited=$((waited + 2))
+    sleep 1; waited=$((waited + 1))
   done
 
   check_writable || warn "Tomes is running, but saving into the folders above will fail until that is fixed."
@@ -292,7 +390,12 @@ cmd_stop() {
 # A ZIP download cannot update itself, so it says where to get the new one.
 update_source() {
   root=$(dirname "$HERE")
-  [ -d "$root/.git" ] || die "This folder was not downloaded with Git. Download the newest ZIP from the Tusk's Tomes page, unpack it over this folder (keep .env and data), then run update again."
+  if [ ! -d "$root/.git" ]; then
+    say "This folder was not downloaded with Git, so Tomes builds the version that is in it."
+    say "For a newer one, download the newest ZIP from the Tusk's Tomes page, unpack it over"
+    say "this folder (keep .env and data), then start Tomes."
+    return 0
+  fi
   command -v git >/dev/null 2>&1 || die "Git is not installed, so Tomes cannot get its newest version. Install Git, or download the newest ZIP."
   changed=$(git -C "$root" status --porcelain --untracked-files=no 2>/dev/null)
   if [ -n "$changed" ]; then
@@ -331,26 +434,28 @@ cmd_version() { # newest|tested cli
   dc exec -T tomes tomes-fetch "$1" "$2" || die "Claude Code was not moved; the lines above say why. If this copy of Tomes is older than its launchers, run Update Tomes first."
 }
 
-# ---- Obsidian vault ------------------------------------------------------------
-# Inside Docker Tomes cannot open a folder window, so the vault stays on this
-# computer and is mounted from TOMES_OBSIDIAN_VAULT in .env.
-pick_vault_folder() { # prints the chosen folder; prints nothing when cancelled
+# ---- Folder choosers (Input in place, Output) ----------------------------------
+# Opens the system's folder window (macOS AppleScript, Linux zenity/kdialog, or
+# a typed path when headless). Prints the chosen folder, or nothing when
+# cancelled. Title and noun are fixed static strings from the caller.
+pick_folder() { # title noun
+  title=$1; noun=$2
   if [ "$OS" = Darwin ] && command -v osascript >/dev/null 2>&1; then
-    osascript -e 'POSIX path of (choose folder with prompt "Choose your Obsidian vault")' 2>/dev/null
+    osascript -e "POSIX path of (choose folder with prompt \"$title\")" 2>/dev/null
   elif { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; } && command -v zenity >/dev/null 2>&1; then
-    zenity --file-selection --directory --title="Choose your Obsidian vault" 2>/dev/null
+    zenity --file-selection --directory --title="$title" 2>/dev/null
   elif { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; } && command -v kdialog >/dev/null 2>&1; then
-    kdialog --getexistingdirectory "$HOME" --title "Choose your Obsidian vault" 2>/dev/null
+    kdialog --getexistingdirectory "$HOME" --title "$title" 2>/dev/null
   else
-    printf ' Type or paste the full path of your Obsidian vault folder, then press Enter.\n > ' >&2
+    printf ' Type or paste the full path of your %s, then press Enter.\n > ' "$noun" >&2
     read -r typed || typed=
     printf '%s' "$typed"
   fi
 }
 
-cmd_choose_vault() { # [folder]
-  chosen=${1:-}
-  [ -n "$chosen" ] || chosen=$(pick_vault_folder)
+cmd_choose_folder() { # env_name label closing_line [folder]
+  env_name=$1; label=$2; closing=$3; chosen=${4:-}
+  [ -n "$chosen" ] || chosen=$(pick_folder "Choose your $label" "$label")
   chosen=$(printf '%s' "$chosen" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/")
   if [ -z "$chosen" ]; then say "Nothing changed."; return 0; fi
   case $chosen in
@@ -360,20 +465,19 @@ cmd_choose_vault() { # [folder]
     *) chosen=$START_DIR/${chosen#./} ;;
   esac
   [ -d "$chosen" ] || die "That folder does not exist: $chosen"
-  vault=$(cd "$chosen" && pwd) || die "Could not open that folder: $chosen"
-  [ -d "$vault/.obsidian" ] || warn "This doesn't look like an Obsidian vault (no .obsidian folder) - using it anyway."
-  case $vault in
-    *" #"*) value="'$vault'" ;;
-    *) value=$vault ;;
-  esac
-  env_set TOMES_OBSIDIAN_VAULT "$value"
-  say "Your Obsidian vault is now: $vault"
-  [ -z "${TOMES_OBSIDIAN_VAULT:-}" ] || warn "TOMES_OBSIDIAN_VAULT is also set in your environment and wins over .env; unset it."
+  folder=$(cd "$chosen" && pwd) || die "Could not open that folder: $chosen"
+  # Double-quote and escape \, " and $ so Docker Compose reads the path literally.
+  escaped=$(printf '%s' "$folder" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\$/\\$/g')
+  value="\"$escaped\""
+  env_set "$env_name" "$value"
+  say "Your $label is now: $folder"
+  eval "env_override=\${$env_name:-}"
+  [ -z "$env_override" ] || warn "$env_name is also set in your environment and wins over .env; unset it."
 
   if docker info >/dev/null 2>&1; then
     compose_files
     if [ -n "$(dc ps -q tomes 2>/dev/null)" ]; then
-      say "Restarting Tusk's Tomes so it can see the vault..."
+      say "Restarting Tusk's Tomes so it can see the folder..."
       cmd_start
     else
       say "Start Tusk's Tomes to use it."
@@ -382,7 +486,24 @@ cmd_choose_vault() { # [folder]
     say "Start Tusk's Tomes to use it."
   fi
   say ""
-  say "In Tomes: Tome of Lore > Lore source > Obsidian Vault Lore > Browse... (or type /tomes/obsidian-vault) > Save."
+  say "$closing"
+}
+
+cmd_choose_vault() { # [folder]
+  cmd_choose_folder TOMES_OBSIDIAN_VAULT "Input folder" \
+    "In Tomes: Campaign > Input folder (Tomes reads this folder in place)." "${1:-}"
+}
+
+cmd_choose_output() { # [folder]
+  # Only a folder nothing was started from needs Docker to answer this.
+  if [ -z "$(setting TOMES_KEEP "")" ] && [ ! -d data ]; then need_docker; fi
+  if [ "$(kept_where)" = inside ]; then
+    cmd_choose_folder TOMES_COPY_DIR "folder for the second copy" \
+      "Everything stays inside Docker, and Tomes now keeps a second copy in this folder by itself. In Tomes: Settings > Storage and backup." "${1:-}"
+    return
+  fi
+  cmd_choose_folder TOMES_LORE_DIR "Output folder" \
+    "In Tomes: Settings > Storage and backup > Output folder (Tomes saves chronicles and transcripts here)." "${1:-}"
 }
 
 # ---- Support bundle --------------------------------------------------------------
@@ -411,7 +532,19 @@ scrub() {
       -e 's/\(tomes_gate[_0-9]*=\)[A-Za-z0-9_-]*/\1<removed>/g' \
       -e 's/sk-[A-Za-z0-9_-]\{16,\}/<key removed>/g' \
       -e 's/AIza[A-Za-z0-9_-]\{20,\}/<key removed>/g' \
-      -e 's/[A-Za-z0-9._%+-]\{1,\}@[A-Za-z0-9.-]\{1,\}\.[A-Za-z]\{2,\}/<e-mail removed>/g'
+      -e 's/[A-Za-z0-9._%+-]\{1,\}@[A-Za-z0-9.-]\{1,\}\.[A-Za-z]\{2,\}/<e-mail removed>/g' | scrub_tracks
+}
+# A recording's tracks carry players' Discord names and account numbers. The
+# last four rules are the ones Tomes uses for its own log (logged.ts).
+scrub_tracks() {
+  audio='aac|flac|m4a|mp3|ogg|opus|wav'
+  sed -E -e 's/(Error: ).*( is not audio Tomes can read| could not be unzipped)/\1<file>\2/' \
+      -e 's/(ffmpeg to read ).*(\. Check that)/\1<file>\2/' \
+      -e 's/(fileName: ).*/\1<file>/' \
+      -e "s#[0-9]+[-_][^][\\/\"'():]*\.($audio)#<file>.\1#g" \
+      -e "s#[^][\\/\"'()[:space:]]+\.($audio)#<file>.\1#g" \
+      -e 's#([0-9]{17,20}|u_[0-9a-f]+)([\/])u_#<track>\2u_#g' \
+      -e 's/[0-9]{17,20}/<account>/g'
 }
 
 section() { printf '\n==== %s ====\n' "$1"; }
@@ -428,7 +561,7 @@ sdc() { docker compose -f compose.yaml "$@"; }
 support_report() {
   echo "Tusk's Tomes (Docker): support bundle"
   echo "Made $(date -u '+%Y-%m-%d %H:%M') UTC by tomes.sh"
-  echo "Folder names, sign-in tokens, API keys and e-mail addresses were taken out."
+  echo "Folder names, audio file names, Discord account numbers, sign-in tokens, API keys and e-mail addresses were taken out."
   echo "Read it before you send it: the log may name your sessions and files."
 
   section "This computer"
@@ -453,6 +586,7 @@ support_report() {
   echo "Port: $(setting TOMES_PORT 5180)"
   echo "Network: $(setting TOMES_NETWORK '(not chosen yet)')"
   echo "Graphics card: $(setting TOMES_GPU auto)"
+  echo "Work is kept in: $(kept_where) (second copy: $([ -n "$(setting TOMES_COPY_DIR "")" ] && echo yes || echo no))"
   if [ -f .env ]; then
     echo "Named in .env (values left out): $(sed -n 's/^[[:space:]]*\([A-Za-z_][A-Za-z0-9_]*\)[[:space:]]*=.*/\1/p' .env | sort -u | tr '\n' ' ')"
   else
@@ -479,8 +613,17 @@ support_report() {
 
   section "The app's latest diagnosis"
   latest=$(abs_dir "$(setting TOMES_DATA ./data)")/diagnose/latest.md
-  if [ -f "$latest" ]; then cat "$latest"
+  copied=$(mktemp -d)
+  if [ "$(kept_where)" = inside ]; then
+    # `docker cp` reads it from a stopped Tomes too.
+    latest=$copied/latest.md
+    docker cp "$cid:/tomes/Tusks-Tomes/.diagnose/latest.md" "$latest" >/dev/null 2>&1
+  fi
+  # Tomes writes a plain file. A link is not followed: it would be read on this
+  # computer, outside the container.
+  if [ -f "$latest" ] && [ ! -L "$latest" ]; then cat "$latest"
   else echo "None yet. To add one: in Tomes, open Diagnostics and make a diagnosis bundle, then run this again."; fi
+  rm -rf "$copied"
 }
 
 cmd_support() {
@@ -489,8 +632,8 @@ cmd_support() {
   support_report 2>&1 | tr -d '\r' | scrub > "$file" || die "Could not write $file in this folder."
   say "Wrote $file, beside the launchers."
   say "It holds Docker's and Tomes' versions, your settings' names, the last lines Tomes"
-  say "printed and the app's latest diagnosis. Folder names, sign-in tokens, API keys and"
-  say "e-mail addresses were taken out. Read it before you send it."
+  say "printed and the app's latest diagnosis. Folder names, audio file names, Discord"
+  say "account numbers, sign-in tokens, API keys and e-mail addresses were taken out. Read it before you send it."
 }
 
 case ${1:-start} in
@@ -503,6 +646,7 @@ case ${1:-start} in
   newest-claude) cmd_version newest claude ;;
   tested-claude) cmd_version tested claude ;;
   choose-vault) cmd_choose_vault "${2:-}" ;;
+  choose-output) cmd_choose_output "${2:-}" ;;
   support) cmd_support ;;
-  *) sed -n '3,14p' "$HERE/${0##*/}" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '3,15p' "$HERE/${0##*/}" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

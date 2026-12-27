@@ -1,10 +1,15 @@
-# Per-phase routing
+# Use a different AI for each step
+
+<sub>Last edited 26 December 2026. Last checked for Tomes 3.0.0</sub>
 
 The question this page answers: **can a mix of cheaper models match a single
 strong one, and if so, how do you arrange it?**
 
 The short answer is yes for four of the five phases, no for one, and the
 biggest single improvement is not a model swap at all.
+
+Set it in **Settings → AI and models → Customise phases**, one row for each
+phase, then press **Save**.
 
 Read [How each phase works](../chronicling/how-the-phases-work.md) first if you have not — the
 recommendations below only make sense against what each phase actually asks
@@ -46,8 +51,7 @@ are on a rate-limited free tier.
 
 **What you can do:** Tomes sets chunk sizes itself and no setting changes them.
 Ground chunks are 30,000 characters on Gemini Pro, 15,000 on Gemini Flash, and
-start at 15,000 on OpenRouter models, so a fast-tier model already gets the
-smaller chunk. Chronicle is a different case — see below.
+start at 15,000 on the strongest OpenRouter models and 8,000 on the fast ones. Chronicle is a different case — see below.
 
 ### Why Chronicle cannot simply follow suit
 
@@ -158,8 +162,9 @@ Needs structured output **and** no moderation filter, because it is extracting
 gore into a JSON field. That intersection is narrower than it looks and rules
 out most Anthropic and OpenAI options.
 
-Watch chunk boundaries here: the unit of capture is a multi-speaker exchange,
-and one split across a boundary is lost from both sides.
+The Claude plan presets use Sonnet here, because Haiku often left lines out of
+exchanges. Each part is sent with the lines just before and after it, so an
+exchange across a boundary can still be finished.
 
 ### Phase 5 — Condense
 
@@ -168,7 +173,7 @@ attached this phase needs roughly 560,000 tokens of context; with retrieval the 
 shrinks by around 92% on that vault, which nearly everything can serve.
 
 Retrieval is the **Send only relevant lore to Chronicle and Condense** switch in
-**Settings → Pipeline tuning**, off by default. It also turns itself on when the
+**Settings → Updates and advanced**, off by default. It also turns itself on when the
 model's context window is known and cannot hold the vault. Turn it on and the
 model choice opens up enormously. Leave it off on a model whose window the app
 cannot look up and you are restricted to million-token-context models regardless
@@ -398,9 +403,8 @@ better than it is for the prose phases:
 For the prose phases the ordering is different and the evidence is thinner. The
 providers usually named as the best conversationalists probably are, and none of
 the research contradicts that. What it does establish is that the gap is not
-uniform across phases: on Extras and Condense a Flash-tier model is already
-near-parity with Pro, so the premium is only clearly worth paying on the
-chronicle.
+uniform across phases: on Condense a Flash-tier model is already near-parity
+with Pro. On Extras a stronger model finds more innuendo and sarcasm.
 
 ## Testing plan for the prose phases
 
@@ -431,7 +435,8 @@ at the conservative chunk sizes the OpenRouter provider falls back to (15 calls
 on Ground, 8 on Chronicle). Gemini rates are the direct-API ones. This is a
 different workload from the one priced in *Where the savings actually are*, so
 its totals do not line up with that table. Both are worked examples; the generated
-figures are on [what it costs](costs.md).
+figures are on [what it costs](costs.md). The prices here are the ones charged in
+August 2026, when the Gemini models were the 2.5 generation; Gemini costs more now.
 
 **Cost per phase:**
 

@@ -167,3 +167,25 @@ describe('profilesRouter PUT — strict validation (Phase J)', () => {
     })
   })
 })
+
+describe('the model for quotes on a Claude plan', () => {
+  const asSeeded = { phase1Model: 'sonnet', phase2Model: 'haiku', phase3Model: 'sonnet', phase4Model: 'haiku' }
+  const file = () => path.join(WORK, 'profiles.json')
+  const plan = async () => {
+    const read = await withProfilesServer(async (url) => (await (await fetch(url)).json()) as { profiles: Record<string, unknown> })
+    expect(JSON.parse(await fs.readFile(file(), 'utf8')).profiles.claudeCode).toEqual(read.profiles.claudeCode)
+    return read.profiles.claudeCode
+  }
+  it('is Sonnet, also where an older version wrote its defaults down', async () => {
+    expect(await plan()).toEqual({ ...asSeeded, phase4Model: 'sonnet' })
+    const older = JSON.parse(await fs.readFile(file(), 'utf8'))
+    older.profiles.claudeCode = asSeeded
+    await fs.writeFile(file(), JSON.stringify(older))
+    expect(await plan()).toEqual({ ...asSeeded, phase4Model: 'sonnet' })
+  })
+  it('stays as it is in a file somebody changed', async () => {
+    const changed = { ...asSeeded, phase3Model: 'opus' }
+    await fs.writeFile(file(), JSON.stringify({ version: 1, profiles: { claudeCode: changed } }))
+    expect(await plan()).toEqual(changed)
+  })
+})

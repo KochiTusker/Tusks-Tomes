@@ -6,7 +6,7 @@ import {
   registerCodexRoutes,
 } from '../features/providers/index.js'
 import { registerWhisperCppRoutes } from '../features/transcription/index.js'
-import { registerObsidianRoutes } from '../features/lore/index.js'
+import { registerInputFolderRoutes } from '../features/lore/index.js'
 
 /**
  * A feature that ships with the app and always mounts its routes. It has no
@@ -71,7 +71,7 @@ export const FEATURE_ROUTES: FeatureDefinition[] = [
     displayName: 'Codex (your ChatGPT subscription)',
     description:
       'Use your locally-installed OpenAI Codex CLI (ChatGPT Plus/Pro) as a provider — no API key. ' +
-      'Install it separately (npm i -g @openai/codex) and run `codex login`; the app detects the rest.',
+      'Install it separately and sign in from Settings → Codex; Codex keeps its own login and the app never reads it.',
     wip: true,
     docSlug: 'docs-extras-codex',
     registerRoutes: registerCodexRoutes,
@@ -88,13 +88,13 @@ export const FEATURE_ROUTES: FeatureDefinition[] = [
   },
   {
     name: 'obsidian-vault-addon',
-    displayName: 'Obsidian Vault Lore',
+    displayName: 'Input folder',
     description:
-      'Ground chronicles against a read-only Obsidian vault instead of the Tusks-Lore folder. ' +
-      'Point at your vault; the app derives an entity index from your notes (cached outside the ' +
-      'vault — the vault is never written to). Stays off until you choose it as the lore source.',
-    wip: true,
+      'Ground chronicles against an Input folder: an Obsidian vault or any folder of notes. ' +
+      'The app derives an entity index from your notes (kept outside the folder, which is never ' +
+      'written to). Stays off until you choose an Input folder in the Folders card.',
+    wip: false,
     docSlug: 'docs-extras-obsidian-vault',
-    registerRoutes: registerObsidianRoutes,
+    registerRoutes: registerInputFolderRoutes,
   },
 ]

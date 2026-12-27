@@ -97,6 +97,8 @@ function money(usd: number | null): string {
 export function PhaseModelPicker(props: {
   phase: Phase
   options: PhaseOption[]
+  /** What the grades and prices are for, where that is not simply this phase. */
+  about?: string
   /** Currently selected option key, or null when the phase uses the default. */
   value: string | null
   onSelect: (option: PhaseOption) => void
@@ -239,8 +241,12 @@ export function PhaseModelPicker(props: {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Cost shown is <strong>{PHASE_LABELS[phase]} alone</strong>, for a 3-hour session. “Tested”
-        means graded on real session material — on this phase or another.
+        {props.about ?? (
+          <>
+            Cost shown is <strong>{PHASE_LABELS[phase]} alone</strong>, for a 3-hour session. “Tested”
+            means graded on real session material — on this phase or another.
+          </>
+        )}
       </p>
 
       <div className="flex-1 overflow-y-auto pr-1">

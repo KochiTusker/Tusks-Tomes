@@ -1,5 +1,7 @@
 # Who it's for
 
+<sub>Last edited 26 December 2026. Last checked for Tomes 3.0.0</sub>
+
 I built this because I wanted a record of my own campaign and couldn't find
 anything that did the job. So the honest answer to "who is this for" is: people
 with the same problem I had.
@@ -19,13 +21,13 @@ Everyone says they'll write it up. Almost nobody does. Twice.
 
 | | |
 |---|---|
-| **You're a GM with a backlog you've stopped mentioning** | Point it at old recordings and go to bed. It works through them unattended. Nobody needs to know how many sessions were in the backlog. |
+| **You're a GM with a backlog you've stopped mentioning** | Add them one after another and they queue up. One waits for you if it has a question. Nobody needs to know how many sessions were in the backlog. |
 | **You took notes for exactly one session** | A noble effort. It happens to everyone. Let something else do it and post the recap on Monday. |
-| **Your campaign has been running for years** | It deserves better than a half-abandoned wiki and "I *think* Vellichor the Pale showed up around session nine?". |
-| **You're not sending your friends' voices to a cloud service** | Entirely fair. Whisper runs on your own machine and the audio never leaves it. |
+| **Your campaign has been running for years** | It deserves better than a half-abandoned wiki and "I *think* Nettlecombe the Pale showed up around session nine?". |
+| **You're not sending your friends' voices to a cloud service** | Entirely fair. Whisper runs on your own machine, and the audio stays there unless you switch on the optional cloud engine. |
 | **You make actual-play content** | Recaps, show notes and pull-quotes without re-watching a four-hour VOD hunting for one line. |
 | **You tried Otter or NotebookLM and hit the wall** | The wall being: it's clearly capable, and it has no idea who any of these people are. That's the specific thing this fixes. |
-| **You tried a tabletop service and liked it, but not the upload** | Fair, and they are good. The difference here is that the recording of your friends never leaves your machine, and attribution comes from per-speaker tracks rather than a guess at a mixed one. |
+| **You tried a tabletop service and liked it, but not the upload** | Fair, and they are good. The difference here is that the recording of your friends stays on your machine unless you turn on cloud transcription, and attribution comes from per-speaker tracks rather than a guess at a mixed one. |
 | **You'd rather fork it than file a feature request** | MIT licensed, no obfuscation, no telemetry. Have at it. |
 
 Never opened a terminal? That's fine, and it's not a silly question — the
@@ -77,9 +79,9 @@ agreed to that" in about ten seconds. Use responsibly.
 |---|---|
 | A four-hour session recorded on Sunday night | A finished chronicle to send the party on Tuesday |
 | Three weeks of arguing about what someone said in session 12 | A speaker-tagged transcript, searchable by name |
-| Thirty sessions of backlog | Thirty chronicles by morning, via staged batch upload |
+| Thirty sessions of backlog | Thirty chronicles, one queued after another |
 | Fifty archived YouTube sessions | Cleaned transcripts and chronicles for the wiki |
-| A group that won't touch cloud transcription | Whisper on your own GPU; audio never leaves the machine |
+| A group that won't touch cloud transcription | Whisper on your own GPU; used that way, audio never leaves the machine |
 | A finished chronicle you want searchable | One click to send it to Tusk's Vault |
 
 
@@ -109,7 +111,7 @@ agreed to that" in about ten seconds. Use responsibly.
 |---|---|
 | A recording — Craig multitrack zip, per-speaker WAVs, or a YouTube `.sbv` | Transcription, speaker labelling (from per-speaker tracks; a YouTube `.sbv` has none), grounding against your glossary |
 | A glossary of your campaign's proper nouns (set up once, edited in-app) | Cleaning, narrating, and pulling out the quotes, jests and grislier moments |
-| One API key, **or** a [local model](../extras/local-llms.md) — built in, you just supply the runner | Encrypted key storage, per-phase routing, sensible fallbacks |
+| An API key, or your Claude or ChatGPT plan. A [local model](../extras/local-llms.md) can take some steps | Encrypted key storage, per-phase routing, sensible fallbacks |
 | Optionally, your lore documents | Extracting the text and using it as grounding |
 | Optionally, a GPU | Using it if it's there, falling back to the processor if not — though see [the honest timings](../importing/session-audio.md) before relying on CPU |
 

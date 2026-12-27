@@ -18,12 +18,21 @@ import {
   type DiagnosticsConfig,
 } from '../services/diagnosticsLog.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import { diagnosesInStorage, diagnoseHostLabel } from '../services/hostPaths.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
 /** Hard cap on entries per POST /log request. Keeps a single misbehaving
  *  forwarder from filling the ring with one giant call. The browser-side
  *  debounce window is 250ms so this cap is ~50x what we'd ever see in
  *  practice. */
 const MAX_BATCH_SIZE = 500
+
+/** For the card: their address on this computer, or that there is none. */
+function whereDiagnosesAre(): { diagnoseHostLabel?: string; inStorage?: true } {
+  if (diagnosesInStorage()) return { inStorage: true }
+  const hostDir = diagnoseHostLabel()
+  return hostDir ? { diagnoseHostLabel: hostDir } : {}
+}
 
 type BrowserLogEntry = {
   ts?: number
@@ -60,10 +69,10 @@ export function diagnosticsRouter(): Router {
     res.json({ accepted: result.accepted, rejected: body.entries.length - valid.length })
   }))
 
-  // GET /api/diagnostics/config — current { terminal, file, logFilePath }.
+  // GET /api/diagnostics/config — current { terminal, file, logFilePath, diagnoseHostLabel? }.
   router.get('/config', asyncRoute('api/diagnostics GET /config', async (_req, res) => {
     const cfg = await getForwarding()
-    res.json({ ...cfg, logFilePath: logFilePath() })
+    res.json({ ...cfg, logFilePath: logFilePath(), ...whereDiagnosesAre() })
   }))
 
   // POST /api/diagnostics/config — body { terminal?, file? } merged into
@@ -74,7 +83,7 @@ export function diagnosticsRouter(): Router {
     if (typeof body.terminal === 'boolean') next.terminal = body.terminal
     if (typeof body.file === 'boolean') next.file = body.file
     const merged = await setForwarding(next)
-    res.json({ ...merged, logFilePath: logFilePath() })
+    res.json({ ...merged, logFilePath: logFilePath(), ...whereDiagnosesAre() })
   }))
 
   // POST /api/diagnostics/clear-file — wipe diagnostics.log.
@@ -95,7 +104,7 @@ export function diagnosticsRouter(): Router {
       res.json({ entries, total: entries.length })
     } catch (err) {
       console.error('[api/diagnostics GET /recent] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 

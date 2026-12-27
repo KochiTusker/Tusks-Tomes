@@ -71,12 +71,14 @@ export type GroundingFixture = {
   raw: string
 }
 
+// Each misheard spelling only tests anything next to the name it mishears,
+// so edit a name and its misheard spelling together.
 export const GROUNDING_FIXTURE: GroundingFixture = {
   glossary: [
-    'Oskar',
-    'Az',
-    'Ingrid',
-    'Maeve',
+    'Olavane',
+    'Iz',
+    'Jorvus',
+    'Lusaric',
     'Merr',
     'Bahamut',
     'Waterdeep',
@@ -86,23 +88,23 @@ export const GROUNDING_FIXTURE: GroundingFixture = {
     'Cormyr',
   ],
   mishearings: [
-    { wrong: 'Liara', right: 'Oskar' },
-    { wrong: 'as he', right: 'Az he' },
-    { wrong: 'Broady', right: 'Ingrid' },
-    { wrong: 'Buggo', right: 'Maeve' },
+    { wrong: 'Olavayn', right: 'Olavane' },
+    { wrong: 'is he', right: 'Iz he' },
+    { wrong: 'Jorvoss', right: 'Jorvus' },
+    { wrong: 'Loosarick', right: 'Lusaric' },
     { wrong: 'Bahamoot', right: 'Bahamut' },
   ],
-  // ~200 words. Each mishearing appears once. Some real "as" usages appear
+  // ~200 words. Each mishearing appears at least once. Some real "is" usages appear
   // (those must NOT be replaced) so an over-eager model loses points.
   raw: [
-    'Liara stepped onto the cobblestones, eyes sharp as the rain began to fall. ',
-    'She lifted her chin and waited as the crowd parted. Behind her, Broady ',
-    'sheathed his blade with a quiet click. He had come a long way, and Buggo ',
+    'Olavayn stepped onto the cobblestones, eyes sharp as the rain began to fall. ',
+    'She lifted her chin and waited as the crowd parted. Behind her, Jorvoss ',
+    'sheathed his blade with a quiet click. He had come a long way, and Loosarick ',
     'still owed him a drink. The temple loomed above them; Bahamoot\'s sigil ',
     'flickered in the lamplight. "We move at dusk," she said, "and not before." ',
-    'Buggo nodded, though his hands trembled. Across the square, a hooded figure ',
-    'watched them — as quiet as a held breath. "as he turns north, follow," ',
-    'whispered Liara, and Broady understood. The procession resumed. ',
+    'Loosarick nodded, though his hands trembled. Across the square, a hooded figure ',
+    'watched them — it is quiet, it is still. "is he turns north, follow," ',
+    'whispered Olavayn, and Jorvoss understood. The procession resumed. ',
     'Above the city, ravens circled. The plan was simple, the danger was not. ',
     'They would meet again at the inn. For now, the streets demanded silence, ',
     'and silence they kept, until the bells of Waterdeep called the third hour.',

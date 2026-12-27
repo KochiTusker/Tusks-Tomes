@@ -5,22 +5,17 @@
     {
       "id": "max-quality",
       "label": "Gemini Pro everywhere",
-      "dollars": 5.272312
-    },
-    {
-      "id": "gemini-flash",
-      "label": "Gemini Flash everywhere",
-      "dollars": 1.046391
+      "dollars": 5.41
     },
     {
       "id": "gemini-smart-budget",
       "label": "Gemini Smart Budget",
-      "dollars": 2.3609716
+      "dollars": 3.17
     },
     {
       "id": "gemini-measured-hybrid",
-      "label": "Gemini measured hybrid",
-      "dollars": 1.9411507500000003
+      "label": "Gemini Flash everywhere",
+      "dollars": 1.81
     },
     {
       "id": "openrouter-best",
@@ -35,7 +30,7 @@
     {
       "id": "balanced",
       "label": "Gemini Pro prose + subscription grounding",
-      "dollars": 2.8184883000000003
+      "dollars": 2.84
     },
     {
       "id": "openrouter-hybrid",

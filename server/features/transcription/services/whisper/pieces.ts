@@ -31,6 +31,41 @@ import {
 } from '../audio/speech.js'
 import { slicePieces, type PieceFile } from '../audio/slice.js'
 import type { Segment, TranscribeOptions, TranscribeResult, TranscribeStage } from './invoke.js'
+import type { DoubtedLine } from './openrouterFormat.js'
+import { withoutUnspokenLines } from './unspokenLines.js'
+
+/** A run's folder of audio pieces, named after the process that made it. */
+const PIECES_DIR = /^tusks-pieces-(\d+)-/
+
+export async function processRunning(pid: number): Promise<boolean> {
+  try {
+    process.kill(pid, 0)
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EPERM'
+  }
+  // Linux keeps a killed program listed until its parent collects it, and
+  // still answers the check above for it. Elsewhere there is no such file.
+  const status = await fs.readFile(`/proc/${pid}/status`, 'utf8').catch(() => '')
+  return !/^State:\s*Z/m.test(status)
+}
+
+/**
+ * Remove the audio pieces a stopped Tomes left behind: a run deletes its own
+ * folder when it ends, but not when the program is stopped under it. A folder
+ * whose Tomes is still running is left alone. Call at startup, before any
+ * transcription: a folder carrying this process's own number is from an
+ * earlier run (Docker gives the app the same number after a restart).
+ * Nothing is resumed from these; a track is cut again from the recording.
+ */
+export async function sweepStalePieces(root = os.tmpdir()): Promise<void> {
+  const entries = await fs.readdir(root, { withFileTypes: true }).catch(() => [])
+  for (const entry of entries) {
+    const owner = Number(PIECES_DIR.exec(entry.name)?.[1])
+    if (!entry.isDirectory() || !owner) continue
+    if (owner !== process.pid && (await processRunning(owner))) continue
+    await fs.rm(path.join(root, entry.name), { recursive: true, force: true }).catch(() => undefined)
+  }
+}
 
 /** What a run of pieces did, kept beside the transcript for diagnosis. */
 export type PieceReport = {
@@ -44,7 +79,13 @@ export type PieceReport = {
   costUsd: number
 }
 
-export type PieceTranscript = { segments: Segment[]; costUsd?: number; language?: string }
+export type PieceTranscript = {
+  segments: Segment[]
+  /** Those of `segments` that may be no speech at all, to be checked. */
+  doubted?: DoubtedLine[]
+  costUsd?: number
+  language?: string
+}
 
 /** Analyse a track and plan its pieces. Exported for the comparison bench. */
 export async function planTrack(
@@ -155,7 +196,7 @@ export async function transcribeInPieces(
       pieces: report(0, 0, 0),
     }
   }
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'tusks-pieces-'))
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), `tusks-pieces-${process.pid}-`))
   try {
     const files = await slicePieces(opts.audio, plan.pieces, tmpDir, opts.signal)
     try {
@@ -180,7 +221,7 @@ export async function transcribeInPieces(
         }
       }
     }
-    const answers =
+    const written =
       typeof run === 'function'
         ? await mapLimited(files, engine.concurrency, async (piece, _i, signal) => {
             const answer = await run(piece, signal)
@@ -194,7 +235,8 @@ export async function transcribeInPieces(
               /* a listener's failure is not the transcription's */
             }
           })
-    if (answers.length !== files.length) throw new Error(`The engine answered ${answers.length} of ${files.length} pieces.`)
+    if (written.length !== files.length) throw new Error(`The engine answered ${written.length} of ${files.length} pieces.`)
+    const answers = await withoutUnspokenLines(files, written, opts.signal)
     const segments = answers.flatMap((a, i) => placeSegments(a.segments, files[i].startMs))
     segments.sort((a, b) => a.startMs - b.startMs)
     const costUsd = answers.reduce((sum, a) => sum + (a.costUsd ?? 0), 0)

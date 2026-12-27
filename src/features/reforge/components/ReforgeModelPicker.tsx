@@ -10,9 +10,8 @@
 // that won it. With one phase selected this collapses to exactly one row, which
 // is the shape it had before.
 //
-// Claude Code is intentionally excluded: reforge exists to redo work that the
-// Claude Code subscription refused or underperformed on, so reforging back
-// onto it defeats the purpose. (The API-key Claude provider is still offered.)
+// Every connected cloud AI is offered, the two subscriptions too: whichever AI
+// wrote the chronicle, any of the others may be the one that does it better.
 //
 // The chosen model also drives chunk sizing downstream — a fast-tier id
 // (Gemini Flash-Lite, Claude Haiku, OpenAI -mini/-nano) classifies as `:fast`
@@ -35,6 +34,7 @@ import {
   useAvailabilityCache,
   fetchConfiguredCloudKeyOptions,
   type CloudKeyOption,
+  useActiveConnection,
   availableModelsFor,
   groupModels,
   hasUnverified,
@@ -55,7 +55,8 @@ import {
   type Grade,
 } from '@/features/routing'
 import type { AvailabilityCache, GeminiTier, CloudProvider } from '@/features/providers'
-import type { ReforgePhase } from '@/features/reforge/lib/reforge'
+import { STATIC_PROVIDER_MODELS } from '@shared/engine/providers/cloudKeys'
+import type { ReforgePhase } from '@shared/engine/pipeline/reforge'
 
 export type ReforgeModelChoice = {
   provider: CloudProvider
@@ -112,16 +113,13 @@ export function ReforgeModelPicker({ open, onCancel, onConfirm, phases }: Props)
     [phases],
   )
 
-  // Load the configured providers when the dialog opens. Exclude the
-  // subscription CLIs — see the header note.
+  // Load the configured providers when the dialog opens.
   useEffect(() => {
     if (!open) return
     let cancelled = false
     void fetchConfiguredCloudKeyOptions()
       .then((opts) => {
-        if (cancelled) return
-        const usable = opts.filter((o) => o.provider !== 'claudeCode' && o.provider !== 'codex')
-        setOptions(usable)
+        if (!cancelled) setOptions(opts)
       })
       .catch(() => {
         if (!cancelled) setOptions([])
@@ -173,11 +171,14 @@ export function ReforgeModelPicker({ open, onCancel, onConfirm, phases }: Props)
     })
   }, [])
 
-  // Seed every row to the first provider once the options land. Kept separate
+  // Seed every row to the AI in use. When that is not connected the choice is
+  // left open, rather than put on a key that bills. Kept separate
   // from the fetch so a re-open with cached options still initialises.
+  const { hasLoaded, active } = useActiveConnection()
   useEffect(() => {
-    if (!options.length) return
-    const preferred = options.find((o) => o.id === 'gemini-paid') ?? options[0]
+    if (!options.length || !hasLoaded) return
+    const preferred = options.find((o) => o.id === active?.id) ?? (options.length === 1 ? options[0] : null)
+    if (!preferred) return
     setSel((prev) => {
       const next = { ...prev }
       for (const p of rows) {
@@ -186,7 +187,7 @@ export function ReforgeModelPicker({ open, onCancel, onConfirm, phases }: Props)
       }
       return next
     })
-  }, [options, rows])
+  }, [options, rows, hasLoaded, active])
 
   const confirm = () => {
     const perPhase: Partial<Record<ReforgePhase, ReforgeModelChoice>> = {}
@@ -225,14 +226,14 @@ export function ReforgeModelPicker({ open, onCancel, onConfirm, phases }: Props)
           <DialogDescription>
             {rows.length > 1
               ? 'Each phase runs on its own model. Grades are for that phase specifically — the best chronicle model is not the best extras model.'
-              : "Pick the provider and model to reforge on. Only providers you've configured an API key for appear here."}
+              : "Pick the provider and model to reforge on. Only what you have connected appears here."}
           </DialogDescription>
         </DialogHeader>
 
         {options.length === 0 ? (
           <p className="text-sm text-amber-700 dark:text-amber-300">
-            No cloud API keys configured. Add a Gemini or OpenRouter key in
-            Settings → API Keys to reforge.
+            No cloud AI is connected. Connect one in Settings → AI and models to
+            reforge.
           </p>
         ) : (
           <div className="space-y-4">
@@ -363,15 +364,20 @@ function PhaseRow(props: {
 
   // Keep the selection valid as the provider or filter changes. `visible` is
   // sorted best-grade-first, so [0] is the strongest candidate for THIS phase
-  // rather than whatever happened to sort first.
+  // rather than whatever happened to sort first. Where none is graded, a
+  // connection's own first model is (a subscription's plain "sonnet").
   const { model, onModel } = props
   useEffect(() => {
     if (!visible.length) {
       if (model) onModel('')
       return
     }
-    if (!visible.some((m) => m.id === model)) onModel(visible[0].id)
-  }, [visible, model, onModel])
+    if (visible.some((m) => m.id === model)) return
+    const [best] = visible
+    const usual = option && option.provider !== 'gemini' ? STATIC_PROVIDER_MODELS[option.provider][0] : undefined
+    const graded = gradeFor(best.id, phase) !== 'untested'
+    onModel((graded ? undefined : visible.find((m) => m.id === usual)?.id) ?? best.id)
+  }, [visible, model, onModel, option, gradeFor, phase])
 
   const tier = option && model ? classifyModelTier(model, option.provider) : null
   const selId = `reforge-${phase ?? 'single'}`
@@ -390,6 +396,7 @@ function PhaseRow(props: {
             value={option?.id ?? ''}
             onChange={(e) => props.onProvider(e.target.value)}
           >
+            {!option && <option value="">Choose one</option>}
             {props.options.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.label}
@@ -409,7 +416,7 @@ function PhaseRow(props: {
             <p className="text-xs text-muted-foreground">
               {testedOnly
                 ? 'No graded models for this provider — untick the filter above to see the full list.'
-                : 'No models found. Run a probe in Settings → API Keys, then reopen this picker.'}
+                : 'No models found. Run a probe in Settings → AI and models, then reopen this picker.'}
             </p>
           ) : (
             <select
@@ -437,7 +444,7 @@ function PhaseRow(props: {
           {option && hasUnverified(visible) && (
             <p className="text-xs text-muted-foreground">
               Unverified models haven't been probe-checked — run a probe in
-              Settings → API Keys to confirm access.
+              Settings → AI and models to confirm access.
             </p>
           )}
           {tier && TIER_NOTE[tier] && (

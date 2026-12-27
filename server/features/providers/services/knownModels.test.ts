@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { acceptModel, claudeCodeSlot, withOpenRouterCatalogue } from './knownModels.js'
+import { acceptModel, claudeCodeSlot, warningFor, withOpenRouterCatalogue } from './knownModels.js'
+import { codexSlot } from './codexModels.js'
 import type { OpenRouterCatalogue, OpenRouterModel } from './openrouterCatalogue.js'
 
 function catalogue(...ids: string[]): OpenRouterCatalogue {
@@ -51,5 +52,30 @@ describe('claudeCodeSlot', () => {
     const cache = { claudeCode: claudeCodeSlot(catalogue('anthropic/claude-fable-5.1')) }
     expect(acceptModel('claudeCode', undefined, 'claude-fable-5-1', cache).ok).toBe(true)
     expect(acceptModel('claudeCode', undefined, 'claude-fable-5-9', cache).ok).toBe(false)
+  })
+})
+
+describe('Codex models', () => {
+  const listed = codexSlot({ models: ['listed-name'], plansOwn: true, at: 0 })
+
+  it("accepts what Codex lists, and its default", () => {
+    expect(acceptModel('codex', undefined, 'listed-name', listed).ok).toBe(true)
+    expect(acceptModel('codex', undefined, 'default', listed).ok).toBe(true)
+  })
+
+  it('says plainly when a saved name is gone', () => {
+    const verdict = acceptModel('codex', undefined, 'old-name', listed)
+    expect(verdict.ok).toBe(false)
+    expect(warningFor('phase1', 'codex', 'old-name', verdict)).toMatch(/^Codex no longer offers old-name, so/)
+  })
+
+  it('takes only the names Tomes used to offer as gone when the list may lack some', () => {
+    const partial = codexSlot({ models: ['listed-name'], plansOwn: false, at: 0 })
+    expect(acceptModel('codex', undefined, 'gpt-5-mini', partial).ok).toBe(false)
+    expect(acceptModel('codex', undefined, 'new-name', partial).ok).toBe(true)
+  })
+
+  it('doubts no name while the list is unknown', () => {
+    expect(acceptModel('codex', undefined, 'old-name', codexSlot(null)).ok).toBe(true)
   })
 })

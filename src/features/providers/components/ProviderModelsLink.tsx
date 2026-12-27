@@ -10,64 +10,19 @@
 // fix: clicking it now navigates to Settings, where ProviderSettings /
 // ActiveProviderCard / ModelProfileEditor are the canonical UI.
 
-import { useEffect, useState } from 'react'
 import { Cog } from 'lucide-react'
 import { Button } from '@/platform/ui/button'
-import {
-  getProvidersSummary,
-  subscribeProviders,
-  type ProvidersSummary,
-} from '@/features/providers/lib/providerSettings'
-import {
-  listConfiguredCloudKeyOptions,
-  optionFromRouting,
-  type CloudKeyOption,
-} from '@/features/providers/lib/cloudKeys'
-import { getRouting } from '@/features/routing'
-import { ACTIVE_PROVIDER_CHANGED_EVENT, SWITCH_TAB_EVENT } from '@/platform/lib/appEvents'
+import { openSettings } from '@/platform/components/PageSection'
+import { useActiveConnection } from '../hooks/useActiveConnection'
 
 export function ProviderModelsLink() {
-  const [active, setActive] = useState<CloudKeyOption | null>(null)
-  const [hasAnyKey, setHasAnyKey] = useState<boolean>(false)
-
-  useEffect(() => {
-    let cancelled = false
-    function load() {
-      Promise.all([getProvidersSummary(), getRouting()])
-        .then(([summary, routing]: [ProvidersSummary, Awaited<ReturnType<typeof getRouting>>]) => {
-          if (cancelled) return
-          const opts = listConfiguredCloudKeyOptions(summary)
-          setHasAnyKey(opts.length > 0)
-          const match = optionFromRouting(opts, routing.lastSelectedProvider, routing.geminiTier)
-          setActive(match ?? opts[0] ?? null)
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setActive(null)
-            setHasAnyKey(false)
-          }
-        })
-    }
-    load()
-    const unsub = subscribeProviders(load)
-    const onActive = () => load()
-    window.addEventListener(ACTIVE_PROVIDER_CHANGED_EVENT, onActive)
-    return () => {
-      cancelled = true
-      unsub()
-      window.removeEventListener(ACTIVE_PROVIDER_CHANGED_EVENT, onActive)
-    }
-  }, [])
+  const { active, notConnected } = useActiveConnection()
 
   function open() {
-    window.dispatchEvent(new CustomEvent(SWITCH_TAB_EVENT, { detail: { tab: 'settings' } }))
+    openSettings('providers')
   }
 
-  const label = !hasAnyKey
-    ? 'Provider & models'
-    : active
-      ? `Provider & models · ${active.label}`
-      : 'Provider & models'
+  const label = active ? `Provider & models · ${active.label}${notConnected ? ', not connected yet' : ''}` : 'Provider & models'
 
   return (
     <Button

@@ -9,6 +9,7 @@
 !vite.config.ts
 !tsconfig.json
 !tsconfig.server.json
+!tsconfig.server.build.json
 !components.json
 !src/
 !server/
@@ -29,7 +30,49 @@
 !docker/image/licenses/generate.py
 !docker/image/licenses/NOTICE.md
 
+# Your own recordings, transcripts, documents and lore. They belong in the
+# folders you choose in the app, so git and the container image skip any that
+# end up inside this checkout. Tusk's Tomes and Tusk's Vault carry the same
+# list; scripts/personal-files.test.mjs keeps it whole. Docker tells capitals
+# apart, hence the pairs.
+**/*.[aA][aA][cC]
+**/*.[aA][iI][fF]
+**/*.[aA][iI][fF][fF]
+**/*.[aA][mM][rR]
+**/*.[fF][lL][aA][cC]
+**/*.[mM]4[aA]
+**/*.[mM][kK][aA]
+**/*.[mM][kK][vV]
+**/*.[mM][oO][vV]
+**/*.[mM][pP]3
+**/*.[mM][pP]4
+**/*.[oO][gG][aA]
+**/*.[oO][gG][gG]
+**/*.[oO][pP][uU][sS]
+**/*.[wW][aA][vV]
+**/*.[wW][eE][bB][mM]
+**/*.[wW][mM][aA]
+**/*.[dD][oO][cC]
+**/*.[dD][oO][cC][mM]
+**/*.[dD][oO][cC][xX]
+**/*.[oO][dD][tT]
+**/*.[pP][dD][fF]
+**/*.[rR][tT][fF]
+**/*.[sS][bB][vV]
+**/*.[sS][rR][tT]
+**/*.[vV][tT][tT]
+**/*.7[zZ]
+**/*.[rR][aA][rR]
+**/*.[zZ][iI][pP]
+
 # Never shipped, even inside an allowed folder.
+**/*.enc
+**/*.key
+**/*.log
+**/*.pem
+**/*.aup3
+**/.obsidian/
+**/.tusks-*
 **/CLAUDE.md
 # Maintainer-only tooling that sits inside allowed folders.
 scripts/lore/eval-lore-source.ts

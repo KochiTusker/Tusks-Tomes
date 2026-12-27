@@ -18,7 +18,7 @@ export function BuyMeACoffeeButton() {
       rel="noreferrer noopener"
       title="Buy Tusk a coffee"
       aria-label="Buy me a coffee"
-      className="group fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-[#FFDD00]/90 px-4 py-3 text-sm font-bold text-black shadow-lg shadow-yellow-500/20 backdrop-blur-sm transition-all hover:scale-105 hover:bg-[#FFDD00]"
+      className="group sm:fixed sm:bottom-6 sm:right-6 sm:z-40 flex items-center gap-2 rounded-full bg-[#FFDD00]/90 px-4 py-3 text-sm font-bold text-black shadow-lg shadow-yellow-500/20 backdrop-blur-sm transition-all hover:scale-105 hover:bg-[#FFDD00]"
     >
       <Coffee size={18} aria-hidden />
       <span className="hidden max-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 group-hover:inline-block group-hover:max-w-[160px]">

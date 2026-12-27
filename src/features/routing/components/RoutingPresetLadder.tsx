@@ -7,7 +7,7 @@
 // source — it was five stacked walls of prose):
 //   - Each rung shows ONE line. Rationale, measurements and caveats live
 //     behind the ⓘ.
-//   - The saving chip says whether the number is measured or estimated.
+//   - The saving chip says that the number is an estimate.
 //     Never let an extrapolation look like a measurement.
 //   - The rung matching current routing is badged "Current", so the user can
 //     see where they stand, not just where they could go.
@@ -25,7 +25,8 @@ import { ExperimentalChip } from '@/platform/ui/experimental-chip'
 import { toast } from 'sonner'
 import { Check, Crown, Scale, FlaskConical, Coins, Gift, Star, Route } from 'lucide-react'
 import { InfoHint } from '@/platform/ui/info-hint'
-import type { RoutingDocument } from '@/features/routing/lib/routing'
+import { saveSettings } from '@/platform/lib/saveSettings'
+import type { RoutingDocument } from '@shared/engine/routing/routing'
 import type { CloudProvider, ProvidersSummary } from '@/features/providers'
 import type { PresetPrimary } from '@/features/routing/lib/routingStage'
 import {
@@ -38,10 +39,8 @@ import {
   OPENROUTER_HYBRID_SAVING_PCT,
   buildGeminiMeasuredHybridPerPhase,
   buildFreeSubscriptionPerPhase,
-  GEMINI_MEASURED_HYBRID_SAVING_PCT,
+  geminiSavingPct,
   MAX_QUALITY_SAVING_PCT,
-  BALANCED_THINKING_SAVING_PCT,
-  MEASURED_HYBRID_SUB_SAVING_PCT,
   FREE_SUBSCRIPTION_SAVING_PCT,
   type SubscriptionTarget,
 } from '@/features/routing/lib/budgetMode'
@@ -116,12 +115,7 @@ export function RoutingPresetLadder({
     const prev = plans
     setPlans({ ...plans, ...patch })
     try {
-      const res = await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(patch),
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      await saveSettings(patch)
     } catch (err) {
       setPlans(prev)
       toast.error(`Couldn't save the plan: ${(err as Error).message}`)
@@ -154,6 +148,9 @@ export function RoutingPresetLadder({
         ? 'gemini'
         : null
 
+  /** The rung to point at follows the key that is there: OpenRouter's, unless there is a Gemini key. */
+  const recommendOpenRouter = !geminiConfigured
+
   const subLabel = effectiveSub === 'codex' ? 'Codex' : 'Claude Code'
   // Rung titles name the engine that writes the prose — the phase that is
   // ~84% of a session's bill and sets its quality. "Top tier" alone told
@@ -168,7 +165,7 @@ export function RoutingPresetLadder({
     icon: React.ReactNode
     title: string
     savingPct: number
-    savingKind: 'baseline' | 'measured' | 'estimated' | 'free'
+    savingKind: 'baseline' | 'estimated' | 'free'
     blurb: string
     hint: React.ReactNode
     recommended?: boolean
@@ -212,7 +209,7 @@ export function RoutingPresetLadder({
         </>
       ),
       available: apiProvider !== null,
-      unavailableReason: 'Needs a Gemini, Claude, or OpenAI API key.',
+      unavailableReason: 'Needs an OpenRouter or Gemini API key.',
       recipe: maxRecipe,
     },
     {
@@ -220,7 +217,7 @@ export function RoutingPresetLadder({
       primary: { provider: 'gemini' as const, geminiTier: 'paid' as const },
       icon: <Scale className="h-4 w-4" />,
       title: 'Gemini Pro prose + free grounding',
-      savingPct: BALANCED_THINKING_SAVING_PCT,
+      savingPct: geminiSavingPct(balanced ?? buildBalancedPerPhase('claudeCode')),
       savingKind: 'estimated',
       blurb: `Chronicle and condense on Gemini Pro; grounding and audit move to ${subLabel} at no API cost.`,
       hint: (
@@ -230,8 +227,8 @@ export function RoutingPresetLadder({
             API cost. Chronicle and Condense stay on the latest Gemini Pro, with Extras on Flash.
           </p>
           <p>
-            The saving is <strong>estimated</strong>, extrapolated from measured per-phase costs
-            rather than measured end-to-end. Prose should be indistinguishable from Maximum quality,
+            The saving is <strong>estimated</strong> for a typical three-hour session, at Google’s
+            prices today. Prose should be indistinguishable from Maximum quality,
             since the phases that write prose are unchanged.
           </p>
         </>
@@ -277,6 +274,7 @@ export function RoutingPresetLadder({
       title: 'OpenRouter everywhere',
       savingPct: OPENROUTER_BEST_SAVING_PCT,
       savingKind: 'estimated',
+      recommended: recommendOpenRouter,
       blurb: 'All five phases on OpenRouter, each on the best model measured for that phase. One key, nothing else.',
       hint: (
         <>
@@ -303,9 +301,9 @@ export function RoutingPresetLadder({
       title: effectiveSub
         ? 'Gemini Flash prose + free grounding'
         : 'Gemini Flash everywhere',
-      savingPct: effectiveSub ? MEASURED_HYBRID_SUB_SAVING_PCT : GEMINI_MEASURED_HYBRID_SAVING_PCT,
-      savingKind: 'measured',
-      recommended: true,
+      savingPct: measuredRecipe ? geminiSavingPct(measuredRecipe) : 0,
+      savingKind: 'estimated',
+      recommended: !recommendOpenRouter,
       blurb: effectiveSub
         ? `Chronicle, extras and condense on the latest Gemini Flash; grounding and audit on ${subLabel} at no API cost.`
         : 'All five phases on the latest Gemini Flash — the configuration that matched Pro in blind testing.',
@@ -313,8 +311,7 @@ export function RoutingPresetLadder({
         <>
           <p className="mb-2">
             This is the routing this app’s own A/B testing converged on. Chronicles written by the
-            cheap Flash tier were blind-judged <strong>comparable to the expensive Pro tier</strong>,
-            at 72–83% less per chunk.
+            cheap Flash tier were blind-judged <strong>comparable to the expensive Pro tier</strong>.
           </p>
           {effectiveSub && (
             <p className="mb-2">
@@ -323,8 +320,8 @@ export function RoutingPresetLadder({
             </p>
           )}
           <p>
-            The headline number is <strong>measured</strong>, not estimated: real chunks, real token
-            counts, priced from the app’s own rate table.
+            The saving is <strong>estimated</strong> for a typical three-hour session, at Google’s
+            prices today.
           </p>
         </>
       ),
@@ -483,11 +480,6 @@ export function RoutingPresetLadder({
                       : `~${rung.savingPct}% cheaper`}
                 </span>
 
-                {rung.savingKind === 'measured' && (
-                  <span className="rounded-full border border-emerald-600/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                    measured
-                  </span>
-                )}
                 {rung.savingKind === 'estimated' && (
                   <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                     estimated

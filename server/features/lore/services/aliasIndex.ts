@@ -11,13 +11,15 @@
 //   - Phase 3 KB retrieval (find the right doc section per chunk)
 //
 // Graceful degradation: docs WITHOUT frontmatter still work — the pipeline
-// falls back to the proper-noun regex extractor in `src/features/lore/lib/kbCompact.ts`.
+// falls back to the proper-noun regex extractor in `shared/engine/lore/kbCompact.ts`.
 // This file is a precision boost, not a precondition.
 
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { walkFiles, SUPPORTED_DOC_EXTS } from './documents.js'
 import { parseInlineList, stripQuotes } from './inlineList.js'
+import { frontmatterNicknames, nicknamesIn, nicknameValue, NICKNAME_KEYS } from './nicknames.js'
+import { sectionUnder } from '../../../../shared/contracts/loreCards.js'
 import {
   ALIAS_INDEX_SCHEMA,
   assembleIndex,
@@ -26,6 +28,9 @@ import {
   type EntityRecord,
   type EntityType,
 } from '../../../../shared/contracts/aliasIndex.js'
+import { sharedJobs } from '../../../platform/sharedJob.js'
+import { startJob } from '../../../platform/statusLines.js'
+import { writeJson } from '../../../platform/appData.js'
 
 // Re-exported for back-compat: callers historically import these from
 // './aliasIndex.js'. The definitions now live in the dependency-light
@@ -58,6 +63,7 @@ export type ParsedFrontmatter = {
     name?: string
     type?: string
     aliases?: string[]
+    nicknames?: string[]
     affiliations?: string[]
     section?: string
   }>
@@ -110,19 +116,22 @@ function parseEntitiesBlock(
   const entities: ParsedFrontmatter['entities'] = []
   let i = startIdx
   let current: ParsedFrontmatter['entities'][number] | null = null
+  /** The nickname field whose list is being read, if any. */
+  let listKey: string | undefined
   while (i < lines.length) {
     const line = lines[i]
     if (!line.trim()) {
       i += 1
       continue
     }
-    // New entity row: "  - name: Durgin Ironheart"
+    // New entity row: "  - name: Brontar Flintmantle"
     const itemMatch = line.match(/^\s+-\s+([A-Za-z_][\w-]*):\s*(.*)$/)
     if (itemMatch) {
       const [, key, valueRaw] = itemMatch
       if (current) entities.push(current)
       current = {}
       assignField(current, key, valueRaw)
+      listKey = undefined
       i += 1
       continue
     }
@@ -131,6 +140,14 @@ function parseEntitiesBlock(
     if (fieldMatch && current) {
       const [, key, valueRaw] = fieldMatch
       assignField(current, key, valueRaw)
+      listKey = NICKNAME_KEYS.has(key) && !valueRaw.trim() ? key : undefined
+      i += 1
+      continue
+    }
+    // Nicknames written one to a line under their field.
+    const listItem = line.match(/^\s+-\s+(?![A-Za-z_][\w-]*:(?:\s|$))(.+)$/)
+    if (listItem && current && listKey) {
+      current.nicknames = [...(current.nicknames ?? []), ...nicknameValue(listItem[1])]
       i += 1
       continue
     }
@@ -147,7 +164,8 @@ function assignField(
   rawValue: string,
 ): void {
   const value = rawValue.trim()
-  if (key === 'aliases') obj.aliases = parseInlineList(value)
+  if (NICKNAME_KEYS.has(key)) obj.nicknames = [...(obj.nicknames ?? []), ...nicknameValue(value)]
+  else if (key === 'aliases') obj.aliases = parseInlineList(value)
   else if (key === 'affiliations') obj.affiliations = parseInlineList(value)
   else if (key === 'name') obj.name = stripQuotes(value)
   else if (key === 'type') obj.type = stripQuotes(value)
@@ -179,10 +197,17 @@ export function buildAliasIndex(
     filesWithFrontmatter.push(relPath)
     for (const ent of fm.entities) {
       if (!ent.name) continue
+      // A file about one thing: its own top-level `aka:` is that thing's.
+      const nicknames = [
+        ...(ent.nicknames ?? []),
+        ...(fm.entities.length === 1 ? frontmatterNicknames(content.match(FRONTMATTER_RE)![1]) : []),
+        ...nicknamesIn(ent.name, sectionUnder(content.replace(FRONTMATTER_RE, ''), ent.section ?? ent.name) ?? ''),
+      ]
       records.push({
         name: ent.name,
         type: coerceEntityType(ent.type),
         aliases: ent.aliases ?? [],
+        nicknames,
         affiliations: ent.affiliations ?? [],
         section: ent.section ?? ent.name,
         file: relPath,
@@ -198,9 +223,9 @@ export function buildAliasIndex(
 /** Walk the lore root, read every supported markdown file, and build the
  *  alias index. Reads-only — does not write the index file (use writeAliasIndex
  *  for that). */
-export async function readAndBuildAliasIndex(loreRoot: string): Promise<AliasIndex> {
+async function readAndBuildAliasIndexUncached(loreRoot: string, excludeDirs: readonly string[]): Promise<AliasIndex> {
   const parsed: Array<{ relPath: string; content: string }> = []
-  for await (const { absPath, relPath } of walkFiles(loreRoot, loreRoot)) {
+  for await (const { absPath, relPath } of walkFiles(loreRoot, loreRoot, excludeDirs)) {
     const ext = path.extname(absPath).toLowerCase()
     // Only markdown / text can carry frontmatter in a meaningful way — PDFs
     // and DOCX have their own metadata systems and aren't in scope.
@@ -221,17 +246,22 @@ export async function readAndBuildAliasIndex(loreRoot: string): Promise<AliasInd
  *  rename-from-tmp so concurrent reads never see a half-written file. */
 export async function writeAliasIndex(loreRoot: string, index: AliasIndex): Promise<void> {
   const target = path.join(loreRoot, ALIAS_INDEX_FILENAME)
-  const tmp = `${target}.tmp-${process.pid}-${Date.now()}`
-  await fs.writeFile(tmp, JSON.stringify(index, null, 2), 'utf8')
-  await fs.rename(tmp, target)
+  await writeJson(target, { ...index, readsNicknames: true })
 }
 
 /** Convenience: build + write in one call. Used by the rebuild hook and
  *  by the boot-time loader. */
 export async function rebuildAliasIndex(loreRoot: string): Promise<AliasIndex> {
-  const index = await readAndBuildAliasIndex(loreRoot)
-  await writeAliasIndex(loreRoot, index)
-  return index
+  const job = startJob('Indexing the lore folder', { quietUnderMs: 2_000 })
+  try {
+    const index = await readAndBuildAliasIndex(loreRoot)
+    await writeAliasIndex(loreRoot, index)
+    job.finish()
+    return index
+  } catch (err) {
+    job.fail()
+    throw err
+  }
 }
 
 /** Read the persisted alias index. Returns null when missing or unparseable
@@ -241,10 +271,18 @@ export async function readAliasIndex(loreRoot: string): Promise<AliasIndex | nul
   const target = path.join(loreRoot, ALIAS_INDEX_FILENAME)
   try {
     const raw = await fs.readFile(target, 'utf8')
-    const parsed = JSON.parse(raw) as AliasIndex
-    if (parsed.schema !== ALIAS_INDEX_SCHEMA) return null
+    const { readsNicknames, ...parsed } = JSON.parse(raw) as AliasIndex & { readsNicknames?: boolean }
+    // One saved before nicknames were read holds none: build it again.
+    if (parsed.schema !== ALIAS_INDEX_SCHEMA || !readsNicknames) return null
     return parsed
   } catch {
     return null
   }
+}
+
+/** readAndBuildAliasIndex, with one run per folder at a time: a second ask while it
+ *  reads the folder (another tab, a Refresh) shares that run. */
+const indexing = sharedJobs<AliasIndex>()
+export function readAndBuildAliasIndex(loreRoot: string, excludeDirs: readonly string[] = []): Promise<AliasIndex> {
+  return indexing(JSON.stringify([loreRoot, excludeDirs]), () => readAndBuildAliasIndexUncached(loreRoot, excludeDirs))
 }

@@ -43,6 +43,7 @@ function makeAddon(overrides: Partial<InstallAddon> & { name: string }): AddonDe
     isReady: overrides.isReady ?? (async () => true),
     install: overrides.install ?? (async () => 0),
     uninstall: overrides.uninstall ?? (async () => {}),
+    removable: overrides.removable ?? (async () => true),
     registerRoutes: overrides.registerRoutes ?? (() => {}),
   }
 }

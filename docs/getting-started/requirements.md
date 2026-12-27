@@ -1,5 +1,7 @@
 # Requirements
 
+<sub>Last edited 26 December 2026. Last checked for Tomes 3.0.0</sub>
+
 Read this before you clone anything. It's the page I wish I'd written first —
 three tiers, so you can see at a glance what's genuinely required versus what
 just makes things better.
@@ -36,9 +38,9 @@ You need exactly one. They're interchangeable and you can switch later.
 
 | Option | Cost | Best for |
 |---|---|---|
-| **A paid API key** — [Gemini](https://aistudio.google.com/apikey) direct, or [OpenRouter](https://openrouter.ai/keys) for around 400 models on one key | [Roughly $1–$5 a session](../models/costs.md) | Most people. Gemini is the best value for this particular workload. |
+| **A paid API key** — [OpenRouter](https://openrouter.ai/keys) for around 400 models on one key, or [Gemini](https://aistudio.google.com/apikey) direct | [Under $1 to about $5 a session](../models/costs.md) | Most people. OpenRouter is the simplest start, and the same key can transcribe recordings if you have no strong graphics card. |
 | **A subscription you already pay for** — Claude Code or the Codex CLI | $0 extra | Anyone already paying for Claude or ChatGPT. See [Claude Code](../extras/claude-code.md) / [Codex](../extras/codex.md). |
-| **A local model** — Ollama, LM Studio or Unsloth | $0 | For Ground, Audit and Extras only, with no network. The chronicle and Condense still need one of the options above. Read the [quality caveats](../extras/local-llms.md) first. |
+| **A local model** — Ollama, LM Studio or Unsloth | $0 | The few with a strong graphics card. For Ground, Audit and Extras only, with no network. The chronicle and Condense still need one of the options above. Read the [quality caveats](../extras/local-llms.md) first. |
 
 **You do NOT need Visual Studio Build Tools**, whatever older guides say.
 Nothing in the dependency tree compiles native code.
@@ -57,7 +59,7 @@ None of this is needed to get a chronicle. All of it improves what you get.
 | What | Why you'd want it | Without it |
 |---|---|---|
 | **[Python 3.10–3.12](https://python.org)** | Runs Whisper, which transcribes your recordings locally. On Windows, tick **"Add python.exe to PATH"** during install. | You supply a transcript another way — pasted text or [YouTube captions](../importing/README.md). |
-| **An NVIDIA GPU specifically** | Transcribing a 3-hour session with five or six speaker tracks takes roughly half an hour on a mid-range card — about 10 minutes per hour of session — rather than *several hours* on the processor. Detected automatically via `nvidia-smi`. Read the note below before assuming your card counts. | Whisper still works, on your processor, slowly. Or use the YouTube route. |
+| **An NVIDIA GPU specifically** | Transcribing a 3-hour session with five or six speaker tracks takes roughly half an hour on a mid-range card — about 10 minutes per hour of session — rather than *several hours* on the processor. Detected automatically via `nvidia-smi`; the card's driver must be version 525 or newer. Read the note below before assuming your card counts. | Whisper still works, on your processor, slowly. Or use the YouTube route. |
 | **[Discord](https://discord.com) + [Craig](https://craig.chat)** | Craig is a Discord bot that records **one audio track per person**, which is what makes speaker attribution reliable end to end. Craig's free tier is enough. | Single-stream audio, so the AI has to guess who said what — and it will ask you a lot of questions. |
 
 > ### On GPUs — it really is NVIDIA or nothing, and that's worth spelling out
@@ -89,7 +91,7 @@ None of this is needed to get a chronicle. All of it improves what you get.
 > that will use an AMD or Intel GPU.** Const-me/Whisper does, and has been
 > unmaintained for years. Everything else prebuilt is CPU or CUDA.
 >
-> Which leaves you four practical options:
+> Which leaves you five practical options:
 >
 > 1. **[The YouTube route](../importing/README.md)** — Google's hardware does the
 >    transcribing, no GPU of any kind needed. This is what I'd suggest.
@@ -101,6 +103,9 @@ None of this is needed to get a chronicle. All of it improves what you get.
 > 4. **The [whisper.cpp bridge](../extras/whisper-cpp.md).** Compile whisper.cpp
 >    with Vulkan (or Metal on a Mac) yourself, point Tomes at the build and a
 >    model file, and transcription runs through it on your card.
+> 5. **[Paid cloud transcription](../extras/audio-transcription.md)** through
+>    OpenRouter, chosen in **Settings → Add-ons**, under **Where it runs and how fast**. It is off unless you
+>    pick it, and the speech in your recording leaves your computer.
 >
 > Apple Silicon is at least the best case for the CPU path — those cores are
 > quick enough that CPU-only transcription hurts far less than it does on an
@@ -133,11 +138,11 @@ Genuinely optional. Add them if they appeal.
 | What | What it gets you |
 |---|---|
 | **[Obsidian](https://obsidian.md/download)** | Somewhere pleasant to keep campaign lore. The [vault module](../extras/obsidian-vault.md) reads your notes to get names right — though **any folder of markdown works**, so this is about your comfort, not a requirement. |
-| **[Claude Code](https://docs.claude.com/en/docs/claude-code) or the Codex CLI** | If you already pay for Claude or ChatGPT, routes the mechanical phases through that allowance instead of API credit. Roughly 85% cheaper than the baseline. |
+| **[Claude Code](https://docs.claude.com/en/docs/claude-code) or the Codex CLI** | If you already pay for Claude or ChatGPT, can do any step on that allowance instead of API credit. |
 | **[Ollama](https://ollama.com) / [LM Studio](https://lmstudio.ai)** | Run Ground, Audit and Extras on your own hardware. The chronicle itself stays on a cloud model or a subscription CLI. |
 | **A second, free-tier Gemini key** | A spare for quota trouble: when the paid key reports no quota, a run on the automatic setting switches to the free key for the rest of that run. Free-tier limits are far lower, so it keeps a run going rather than making it cheaper. |
 | **Windows Terminal** | The launcher opens in a tidy tab instead of a bare console window if it's installed. Purely cosmetic. |
-| **[Tusk's Vault](https://github.com/KochiTusker/Tusks-Vault)** | The sibling project — ask questions of your finished chronicles in Discord. See [vault.md](../extras/tusks-vault.md). |
+| **[Tusk's Vault](https://github.com/KochiTusker/Tusks-Vault)** | The sibling project — ask questions of your finished chronicles in Discord. See [Tusk's Vault](../extras/tusks-vault.md). |
 
 
 </div>

@@ -58,7 +58,7 @@ function request(args: {
   method?: string
   path?: string
   body?: string
-}): Promise<{ status: number; body: string }> {
+}): Promise<{ status: number; body: string; headers: IncomingMessage['headers'] }> {
   return new Promise((resolve, reject) => {
     const headers: Record<string, string> = { Host: args.hostHeader }
     if (args.originHeader !== undefined) headers.Origin = args.originHeader
@@ -77,6 +77,7 @@ function request(args: {
         res.on('end', () =>
           resolve({
             status: res.statusCode ?? 0,
+            headers: res.headers,
             body: Buffer.concat(chunks).toString('utf-8'),
           }),
         )
@@ -115,6 +116,12 @@ describe('middleware chain (Phase 8) — TUSKS_HOST=127.0.0.1 default', () => {
       body: '{"x":1}',
     })
     expect(res.status).toBe(200)
+  })
+
+  it('tells browsers that no other website may show Tomes in its page', async () => {
+    const res = await request({ serverPort: port, hostHeader: `127.0.0.1:${SERVE_PORT}` })
+    expect(res.status).toBe(200)
+    expect(res.headers['content-security-policy']).toBe("frame-ancestors 'self'")
   })
 
   it('loopback GET with attacker Host header → host-allowlist 421', async () => {
@@ -283,9 +290,9 @@ describe('middleware chain — TUSKS_HOST=0.0.0.0 + TUSKS_LAN_WRITES=1 (the Phas
 describe('/api/parse/{pdf,docx} — uploadGate applied + 400 on no file', () => {
   let close: () => Promise<void>
   let port: number
-  // Use TUSKS_HOST=0.0.0.0 so the hostAllowlist is disabled in the test
-  // fixture — otherwise the dynamic-port Host header from http.request
-  // mismatches the static port we'd have to put into the allowlist.
+  // Use TUSKS_HOST=0.0.0.0 so the hostAllowlist accepts any port — otherwise
+  // the dynamic-port Host header from http.request mismatches the static
+  // port we'd have to put into the allowlist.
   // The parse routes themselves don't care about HOST.
 
   beforeEach(async () => {
@@ -331,7 +338,7 @@ describe('/api/parse/{pdf,docx} — uploadGate applied + 400 on no file', () => 
     expect(JSON.parse(res.body).error).toMatch(/No file uploaded/)
   })
 
-  it('POST /api/parse/docx with absurd Content-Length → 503 from parseUploadGate', async () => {
+  it('POST /api/parse/docx with absurd Content-Length → 413 from parseUploadGate', async () => {
     const oversizedCL = String(17 * 1024 * 1024 * 1024)
     const res = await postParse(
       '/api/parse/docx',
@@ -339,7 +346,7 @@ describe('/api/parse/{pdf,docx} — uploadGate applied + 400 on no file', () => 
       '',
       oversizedCL,
     )
-    expect(res.status).toBe(503)
+    expect(res.status).toBe(413)
   })
 })
 

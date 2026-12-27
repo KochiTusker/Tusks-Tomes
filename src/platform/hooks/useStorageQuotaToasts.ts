@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { STORAGE_QUOTA_EVENT, STORAGE_QUOTA_WARNING_EVENT, dumpAllAsJson } from '@/platform/lib/storage'
 
-const BACKUP_LABEL = 'Download app-state backup (browser data)'
+const BACKUP_LABEL = 'Download a backup'
 
 function downloadBrowserBackup(): void {
   const blob = new Blob([dumpAllAsJson()], { type: 'application/json' })
@@ -26,12 +26,17 @@ export function useStorageQuotaToasts(): void {
   const warnedRef = useRef(false)
 
   useEffect(() => {
-    function handleQuota(e: Event) {
-      const detail = (e as CustomEvent).detail as { key: string; bytes: number } | undefined
-      toast.error(`localStorage full when saving "${detail?.key ?? '?'}" (~${detail?.bytes ?? '?'} bytes).`, {
-        duration: 12000,
-        action: { label: BACKUP_LABEL, onClick: downloadBrowserBackup },
-      })
+    function handleQuota() {
+      // The backup holds only what was already saved, so the advice for the
+      // part that failed is to keep the original.
+      toast.error(
+        "This browser's storage is full, so your latest change was not saved and reloading the page would lose it. " +
+          'A very long transcript is the usual cause. Keep your original file: a backup holds only what was saved before.',
+        {
+          duration: 12000,
+          action: { label: BACKUP_LABEL, onClick: downloadBrowserBackup },
+        },
+      )
     }
     function handleQuotaWarning() {
       if (warnedRef.current) return

@@ -1,0 +1,220 @@
+{
+  "outputs": {
+    "grounded": "6ab0e4aad40b",
+    "questions": "153860db5e89",
+    "chronicle": "69508a08c34e",
+    "polished": "69508a08c34e",
+    "extras": "6dbd61a5313d",
+    "condensed": "3cd96d8a2879",
+    "events": "55dacbd9f581"
+  },
+  "calls": [
+    {
+      "n": 1,
+      "method": "GET",
+      "url": "/api/provider-keys",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 2,
+      "method": "GET",
+      "url": "/api/settings",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 3,
+      "method": "GET",
+      "url": "/api/profiles",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 4,
+      "method": "GET",
+      "url": "/api/routing",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 5,
+      "method": "PUT",
+      "url": "/api/routing",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 69,
+        "sha256": "d5bde748640b336c8d49d5caa55d460a2607fcd5afe1a98d636a653c572d4fa5",
+        "start": "{\"version\":3,\"lastSelectedProvider\":\"claudeCode\",\"geminiTier\":\"paid\"}"
+      }
+    },
+    {
+      "n": 6,
+      "method": "GET",
+      "url": "/api/glossary",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 7,
+      "method": "GET",
+      "url": "/api/speakers",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 8,
+      "method": "POST",
+      "url": "/api/claude-code/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 27353,
+        "sha256": "69a1e5cccab4e6f839c404f8f55c1fe94239c9d639b30e27454080bb99b230bb",
+        "start": "{\"model\":\"sonnet\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chron"
+      }
+    },
+    {
+      "n": 9,
+      "method": "POST",
+      "url": "/api/claude-code/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 16623,
+        "sha256": "1313d4d2fc1573ba586718dcce5b9e33df05d1cb8f644e6bd21884c7ce527ee8",
+        "start": "{\"model\":\"sonnet\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chron"
+      }
+    },
+    {
+      "n": 10,
+      "method": "GET",
+      "url": "/api/sessions",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 11,
+      "method": "POST",
+      "url": "/api/claude-code/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 33716,
+        "sha256": "477f2d3bbb74f16696fabe02e7fca2484ee59660b66ee2da1082cb12a39d033b",
+        "start": "{\"model\":\"sonnet\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chron"
+      }
+    },
+    {
+      "n": 12,
+      "method": "POST",
+      "url": "/api/claude-code/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 44113,
+        "sha256": "1c1f7ae225fb37c144aa81c332e11edb5d1f173572c6f7685555dd13ea3d7437",
+        "start": "{\"model\":\"sonnet\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chron"
+      }
+    },
+    {
+      "n": 13,
+      "method": "GET",
+      "url": "/api/personas",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 14,
+      "method": "GET",
+      "url": "/api/lore/index",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 15,
+      "method": "GET",
+      "url": "/api/openrouter/models",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 16,
+      "method": "GET",
+      "url": "/api/sessions",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 17,
+      "method": "POST",
+      "url": "/api/claude-code/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 28617,
+        "sha256": "8464e0713ec07c09aa4b07d969d46956b27f5a9aeb91db62a791340ecdbed408",
+        "start": "{\"model\":\"haiku\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chroni"
+      }
+    },
+    {
+      "n": 18,
+      "method": "POST",
+      "url": "/api/claude-code/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 34291,
+        "sha256": "5b8f61cdb9f8840c6541b2af4141e9247e2ed0eefd830f4ec60cdc8e826ddca4",
+        "start": "{\"model\":\"haiku\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chroni"
+      }
+    },
+    {
+      "n": 19,
+      "method": "POST",
+      "url": "/api/claude-code/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 49931,
+        "sha256": "8ec618d53c3ff377ff516a5ab3c3dc63b40e700d41f462a555980270cfe1ca95",
+        "start": "{\"model\":\"sonnet\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chron"
+      }
+    },
+    {
+      "n": 20,
+      "method": "POST",
+      "url": "/api/claude-code/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 3476,
+        "sha256": "47a252a5df4286f1ab71a328e96faba969d77dd52912970a0fbec6d1a3627698",
+        "start": "{\"model\":\"sonnet\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chron"
+      }
+    },
+    {
+      "n": 21,
+      "method": "POST",
+      "url": "/api/claude-code/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 13173,
+        "sha256": "27d5e78a4533525021e485590194ec14e7e7e34eabb6117b29a70a8702f9adeb",
+        "start": "{\"model\":\"sonnet\",\"prompt\":\"# OPERATING CONTEXT (overrides any default assistant framing)\\n\\nYou are an editor and chron"
+      }
+    }
+  ]
+}

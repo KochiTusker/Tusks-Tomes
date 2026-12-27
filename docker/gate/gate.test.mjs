@@ -5,12 +5,15 @@
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import {
+  CAMPAIGN_FOLDER_HINT,
   cookieName,
   COOKIE_PREFIX,
   createGateServer,
@@ -23,38 +26,56 @@ import {
   latestReleasedVersion,
   emptyFolder,
   forwardHeaders,
-  GRAPHIFY_HINT,
+  FOUNDRY_DOORS,
+  FROM_FOUNDRY_PAGE,
   hostAllowed,
   LOCAL_LAUNCH_HINT,
   LORE_DIR,
-  LORE_LOCATION_HINT,
+  loreLocationHint,
   LORE_LOCATION_PATH,
   LORE_PICK_PATH,
   LORE_PREVIEW_PATH,
   mountedPathAnswer,
-  OBSIDIAN_CONFIG_PATH,
+  INPUT_FOLDER_PATH,
   makeTokenCheck,
   originAllowed,
   parseCookies,
   publicLogLine,
+  keptBefore,
+  keptElsewhere,
+  folderIsNew,
+  inputFolderPathHint,
+  lineWithFolders,
+  startFrom,
+  startLine,
+  KEEP_PATH,
+  FOLDERS_PATH,
+  readyBlock,
+  writableDirs,
+  scriptPaths,
+  BROWSER_COPY_DIR,
   PICK_FOLDER_PATH,
   pickFolderAnswer,
   readableBody,
   readAppVersion,
   readBuildIdentity,
   RELEASE_CHANNEL_HINT,
+  VAULT_SHARED_FOLDER_HINT,
   requestStop,
   rewriteLocation,
   routeKey,
   signInHint,
-  signInLinkLine,
+  LINE_UPDATE_HINT,
+  signInSteps,
+  afterSignIn,
   stripToken,
   unwritableDirs,
   UPDATER_APPLY_PATH,
-  vaultPathAnswer,
+  inputFolderPathAnswer,
   WHISPER_BUILT_IN_HINT,
   WHISPER_CPP_HINT,
 } from './gate.mjs'
+import { VAULT_DIR } from './gate.mjs'
 
 const TOKEN = 'test-token-0123456789abcdefghijklmnopqrstuvwxyz'
 const isValid = makeTokenCheck(TOKEN)
@@ -71,6 +92,11 @@ describe('dockerUpdaterStatus', () => {
     assert.equal('fetchOk' in status, false)
   })
 
+
+  it('names the exact Updates card button and link labels in DOCKER_UPDATE_HINT', () => {
+    assert.match(DOCKER_UPDATE_HINT, /\bCheck for updates\b/)
+    assert.match(DOCKER_UPDATE_HINT, /\bHow to update the Docker version\b/)
+  })
 
   it('leaves the version out when it cannot be read', () => {
     assert.equal('head' in dockerUpdaterStatus(null), false)
@@ -113,17 +139,29 @@ describe('dockerAnswer', () => {
     assert.deepEqual(dockerAnswer('POST', '/api/whisper-cpp/config'), { status: 400, body: { error: WHISPER_CPP_HINT } })
   })
 
-  it('says Graphify is not in the Docker version, where the app would advise a pip install', () => {
-    assert.deepEqual(dockerAnswer('POST', '/api/obsidian/graphify-build'), { status: 400, body: { error: GRAPHIFY_HINT } })
-    assert.match(GRAPHIFY_HINT, /Graphify is not part of the Docker version/)
-    assert.doesNotMatch(GRAPHIFY_HINT, /pip install/)
-    assert.equal(dockerAnswer('GET', '/api/obsidian/readiness'), null)
+  it('reports whisper.cpp as unavailable in the status shape Settings reads', () => {
+    assert.deepEqual(dockerAnswer('GET', '/api/whisper-cpp/status'), {
+      status: 200,
+      body: {
+        unavailable: true,
+        configured: false,
+        binaryPath: null,
+        modelPath: null,
+        binaryOk: false,
+        version: null,
+        modelOk: false,
+        modelSizeMb: null,
+        backends: null,
+        summary: WHISPER_CPP_HINT,
+      },
+    })
   })
 
   it('leaves everything else, and other methods on the same paths, to the app', () => {
     assert.equal(dockerAnswer('GET', '/api/local/launch'), null)
-    assert.equal(dockerAnswer('GET', '/api/whisper-cpp/status'), null)
-    assert.equal(dockerAnswer('GET', '/api/obsidian/pick-folder'), null)
+    assert.equal(dockerAnswer('POST', '/api/whisper-cpp/status'), null)
+    assert.equal(dockerAnswer('GET', '/api/whisper-cpp/config'), null)
+    assert.equal(dockerAnswer('GET', '/api/input-folder/pick'), null)
     assert.equal(dockerAnswer('POST', '/api/local/generate'), null)
     assert.equal(dockerAnswer('GET', '/api/updater/statusx'), null)
     assert.equal(dockerAnswer('GET', '/api/whisper'), null)
@@ -155,6 +193,26 @@ describe('dockerAnswer', () => {
     assert.equal(dockerAnswer('DELETE', '/api/addons/another'), null)
   })
 
+  it('answers the Vault pairing status as not paired, with the shared-folder hint the card lists', () => {
+    for (const method of ['GET', 'HEAD']) {
+      assert.deepEqual(dockerAnswer(method, '/api/vault/pair'), {
+        status: 200,
+        body: { paired: false, source: 'none', link: 'by-folder', notes: [VAULT_SHARED_FOLDER_HINT] },
+      })
+    }
+    assert.match(VAULT_SHARED_FOLDER_HINT, /Output folder/)
+    assert.match(VAULT_SHARED_FOLDER_HINT, /Input folder/)
+    assert.match(VAULT_SHARED_FOLDER_HINT, /Obsidian vault/)
+  })
+
+  it('refuses Send to Vault with the same hint, in the shape the screen shows as an error', () => {
+    assert.deepEqual(dockerAnswer('POST', '/api/vault/export-chronicle'), {
+      status: 409,
+      body: { error: VAULT_SHARED_FOLDER_HINT },
+    })
+    assert.equal(dockerAnswer('GET', '/api/vault/export-chronicle'), null)
+  })
+
   it('refuses the release-channel switch, which no screen offers here', () => {
     for (const route of ['/api/settings/dev-auth', '/api/settings/dev-auth/lock']) {
       assert.deepEqual(dockerAnswer('POST', route), { status: 403, body: { error: RELEASE_CHANNEL_HINT } })
@@ -182,14 +240,14 @@ describe('readableBody', () => {
 describe('routeKey', () => {
   it('compares paths the way the app router does: any case, trailing slashes ignored', () => {
     assert.equal(routeKey('/API/Local/Launch/'), '/api/local/launch')
-    assert.equal(routeKey('/api/obsidian/config//'), '/api/obsidian/config')
+    assert.equal(routeKey('/api/input-folder//'), '/api/input-folder')
     assert.equal(routeKey('/'), '/')
   })
 })
 
-describe('vaultPathAnswer', () => {
+describe('inputFolderPathAnswer', () => {
   const vault = '/tomes/obsidian-vault'
-  const ask = (vaultPath) => vaultPathAnswer(Buffer.from(JSON.stringify({ vaultPath, enabled: true })), vault)
+  const ask = (path) => inputFolderPathAnswer(Buffer.from(JSON.stringify({ path })), vault)
 
   it('lets through no path, the mounted vault and folders inside it', () => {
     assert.equal(ask(undefined), null)
@@ -199,11 +257,11 @@ describe('vaultPathAnswer', () => {
     assert.equal(ask(`${vault}/Campaign`), null)
   })
 
-  it('explains where the vault is for a path typed as it is on the computer', () => {
+  it('explains where the folder is for a path typed as it is on the computer', () => {
     for (const typed of ['D:\\Obsidian', 'C:/Users/<you>/Vault', '/Users/<you>/Vault', '~/Vault', 'Vault']) {
       const answer = ask(typed)
       assert.equal(answer?.status, 400, typed)
-      assert.match(answer.body.error, /Choose Obsidian Vault/)
+      assert.match(answer.body.error, /pick your Input folder in your browser/)
       assert.match(answer.body.error, /\/tomes\/obsidian-vault/)
     }
   })
@@ -213,21 +271,45 @@ describe('vaultPathAnswer', () => {
     assert.equal(ask('/tomes/obsidian-vault/../home')?.status, 400)
   })
 
-  it('lets through a vault the browser read, which lives in the container', () => {
-    assert.equal(ask('/tmp/tusks-tomes-browser-copy/vaults/Vault-Alpha'), null)
-    assert.equal(ask('/tmp/tusks-tomes-browser-copy-other/x')?.status, 400)
-    assert.equal(ask('/tmp/tusks-tomes-browser-copy/../../tomes/home')?.status, 400)
+  it('lets through a folder the browser read, which lives in the container\'s data volume', () => {
+    const copies = path.posix.join('/tomes', 'home', '.local', 'share', 'tusks-tomes', 'input-copies', 'folders')
+    assert.equal(ask(`${copies}/Vault-Alpha`), null)
+    assert.equal(ask(`${copies}-other/x`)?.status, 400)
+    assert.equal(ask(`${copies}/../../../../../../tomes/home`)?.status, 400)
     assert.equal(ask('/tmp')?.status, 400)
   })
 
   it('reads past a byte-order mark, as the app\'s parser does', () => {
-    const body = Buffer.from(`\uFEFF${JSON.stringify({ vaultPath: 'D:\\Notes\\Vault' })}`)
-    assert.equal(vaultPathAnswer(body, vault)?.status, 400)
-    assert.equal(vaultPathAnswer(Buffer.from(`\uFEFF${JSON.stringify({ vaultPath: vault })}`), vault), null)
+    const body = Buffer.from(`\uFEFF${JSON.stringify({ path: 'D:\\Notes\\Vault' })}`)
+    assert.equal(inputFolderPathAnswer(body, vault)?.status, 400)
+    assert.equal(inputFolderPathAnswer(Buffer.from(`\uFEFF${JSON.stringify({ path: vault })}`), vault), null)
   })
 
   it('leaves a body that is not JSON for the app to refuse', () => {
-    assert.equal(vaultPathAnswer(Buffer.from('not json'), vault), null)
+    assert.equal(inputFolderPathAnswer(Buffer.from('not json'), vault), null)
+  })
+})
+
+describe('campaigns with their own folders', () => {
+  const ask = (route, body) => mountedPathAnswer(route, Buffer.from(JSON.stringify(body)))
+  const refused = { status: 409, body: { error: CAMPAIGN_FOLDER_HINT } }
+
+  it('answers the folder window with where a campaign can keep its files', () => {
+    assert.deepEqual(dockerAnswer('POST', '/api/campaigns/pick'), {
+      status: 200,
+      body: { ok: false, reason: 'unavailable', detail: CAMPAIGN_FOLDER_HINT },
+    })
+  })
+
+  it('refuses a folder that is only inside the container, for a new campaign and for one kept elsewhere', () => {
+    for (const folder of ['/tmp', '/vault', 'D:\\Campaigns']) {
+      assert.deepEqual(ask('/api/campaigns', { name: 'PC-Alpha Road', home: 'elsewhere', folder }), refused)
+      assert.deepEqual(ask('/api/campaigns/folder', { id: 'campaign-1', folder }), refused)
+    }
+  })
+
+  it('lets a campaign with a folder inside the Output folder through', () => {
+    assert.equal(ask('/api/campaigns', { name: 'PC-Alpha Road', home: 'own' }), null)
   })
 })
 
@@ -236,9 +318,29 @@ describe('the Tusk\'s Lore location', () => {
 
   it('answers the Browse button with where the lore folder is set, since no folder window can open here', () => {
     const answer = dockerAnswer('POST', LORE_PICK_PATH)
-    assert.deepEqual(answer, { status: 200, body: { ok: false, reason: 'error', detail: LORE_LOCATION_HINT } })
-    assert.match(LORE_LOCATION_HINT, /TOMES_LORE_DIR/)
-    assert.match(LORE_LOCATION_HINT, /\/tomes\/Tusks-Lore/)
+    assert.deepEqual(answer, { status: 200, body: { ok: false, reason: 'unavailable', detail: loreLocationHint() } })
+    assert.match(loreLocationHint(), /TOMES_LORE_DIR/)
+    assert.match(loreLocationHint(), /\/tomes\/Tusks-Lore/)
+    assert.match(loreLocationHint(), /Choose-Output-Folder\.bat/)
+    assert.match(loreLocationHint(), /Choose Output Folder\.command/)
+    assert.match(loreLocationHint(), /\.\/tomes\.sh choose-output/)
+  })
+
+  it("names the folder on the owner's own computer, when the launcher passed it, never the container's", () => {
+    const label = 'D:/Campaign/Tusks-Lore'
+    const hint = loreLocationHint(label)
+    assert.match(hint, /^In Docker, Tomes saves to D:\/Campaign\/Tusks-Lore\. To use another folder, run Choose-Output-Folder\.bat/)
+    assert.doesNotMatch(hint, /\/tomes\/Tusks-Lore/)
+    assert.deepEqual(dockerAnswer('POST', LORE_PICK_PATH, { loreLabel: label }), { status: 200, body: { ok: false, reason: 'unavailable', detail: hint } })
+    assert.deepEqual(mountedPathAnswer(LORE_LOCATION_PATH, Buffer.from('{"path":"/tmp"}'), { loreLabel: label }), { status: 400, body: { error: hint } })
+  })
+
+  it('refuses an Output folder that is only inside the container, where Word files would not reach the disk', () => {
+    for (const typed of ['/tmp', BROWSER_COPY_DIR, '/models', '/tomes/Tusks-Tomes/Sessions']) {
+      for (const route of [LORE_PREVIEW_PATH, LORE_LOCATION_PATH]) {
+        assert.notEqual(ask(route, typed), null, `${route} ${typed}`)
+      }
+    }
   })
 
   it('lets the app handle the mounted lore folder, folders inside it, and no path at all', () => {
@@ -251,8 +353,8 @@ describe('the Tusk\'s Lore location', () => {
 
   it('explains a path typed as it is on the computer, in the shape each screen reads', () => {
     for (const typed of ['E:\\Campaign Lore', 'C:/Users/<you>/Lore', '/Users/<you>/Tusks-Lore', '/tomes/Tusks-Lore-other', '/tomes/Tusks-Lore/../home']) {
-      assert.deepEqual(ask(LORE_PREVIEW_PATH, typed), { status: 200, body: { ok: false, error: LORE_LOCATION_HINT } }, typed)
-      assert.deepEqual(ask(LORE_LOCATION_PATH, typed), { status: 400, body: { error: LORE_LOCATION_HINT } }, typed)
+      assert.deepEqual(ask(LORE_PREVIEW_PATH, typed), { status: 200, body: { ok: false, error: loreLocationHint() } }, typed)
+      assert.deepEqual(ask(LORE_LOCATION_PATH, typed), { status: 400, body: { error: loreLocationHint() } }, typed)
     }
   })
 
@@ -276,14 +378,35 @@ describe('readAppVersion', () => {
 })
 
 describe('pickFolderAnswer', () => {
-  it('offers the vault once anything is in it, ignoring the write-check probe', () => {
+  it('explains how to switch via the launcher when the mounted folder has files, instead of silently re-selecting it', () => {
     const vault = mkdtempSync(path.join(os.tmpdir(), 'tomes-gate-pick-'))
     try {
-      assert.equal(pickFolderAnswer(path.join(vault, 'absent')).ok, false)
+      const absent = pickFolderAnswer(path.join(vault, 'absent'))
+      assert.equal(absent.ok, false)
+      assert.equal(absent.reason, 'unavailable')
+      assert.match(absent.detail, /keeps a copy of the folder you pick/)
+      assert.match(absent.detail, /with no copy, press Cancel and run Choose-Obsidian-Vault\.bat/)
+      assert.doesNotMatch(absent.detail, /is reading/)
+
       writeFileSync(path.join(vault, '.tomes-write-test-1'), '')
-      assert.equal(pickFolderAnswer(vault).ok, false)
+      const probeOnly = pickFolderAnswer(vault)
+      assert.equal(probeOnly.ok, false)
+      assert.equal(probeOnly.reason, 'unavailable')
+      assert.doesNotMatch(probeOnly.detail, /is reading/)
+
       writeFileSync(path.join(vault, 'Note.md'), '')
-      assert.deepEqual(pickFolderAnswer(vault), { ok: true, path: vault })
+      const mounted = pickFolderAnswer(vault)
+      assert.equal(mounted.ok, false)
+      assert.equal(mounted.reason, 'unavailable')
+      assert.match(mounted.detail, /Choose-Obsidian-Vault\.bat/)
+      assert.match(mounted.detail, /Choose Obsidian Vault\.command/)
+      assert.match(mounted.detail, /\.\/tomes\.sh choose-vault/)
+
+      const labelled = pickFolderAnswer(vault, 'D:/Campaign/Notes')
+      assert.equal(labelled.ok, false)
+      assert.equal(labelled.reason, 'unavailable')
+      assert.match(labelled.detail, /D:\/Campaign\/Notes/)
+      assert.doesNotMatch(labelled.detail, /\/tomes\/obsidian-vault/)
     } finally {
       rmSync(vault, { recursive: true, force: true })
     }
@@ -394,6 +517,10 @@ describe('pure helpers', () => {
     assert.equal(parseCookies(`a=1; ${cookieName(5180)}=xyz; b=2`).get(cookieName(5180)), 'xyz')
     assert.equal(stripToken('/library?tomes_token=abc&tab=2'), '/library?tab=2')
     assert.equal(stripToken('/?tomes_token=abc'), '/')
+    assert.equal(afterSignIn('//a//evil.example/x?tomes_token=abc'), '/evil.example/x', 'an address on this computer only')
+    assert.equal(afterSignIn('/.//evil.example/?tomes_token=abc'), '/evil.example/')
+    assert.equal(afterSignIn('/library?tomes_token=abc&tab=2'), '/library?tab=2')
+    assert.equal(stripToken('/.//api/updater/apply'), '//api/updater/apply', 'passed on as it was asked')
   })
 
   it('names the cookie after the port, so two copies of Tomes keep separate sign-ins', () => {
@@ -401,10 +528,18 @@ describe('pure helpers', () => {
     assert.notEqual(cookieName(5180), cookieName(5181))
   })
 
-  it('says how to sign in as plain text, and marks the launchers up only when asked', () => {
+  it('says how to sign in as plain text, and as steps on a page', () => {
     assert.match(signInHint(), /Start-Tomes\.bat on Windows, Start Tomes\.command on a Mac, \.\/tomes\.sh start on Linux/)
     assert.doesNotMatch(signInHint(), /[<>]/)
-    assert.match(signInHint((launcher) => `<b>${launcher}</b>`), /<b>Start-Tomes\.bat<\/b> on Windows/)
+    assert.match(signInSteps(), /<b>Start-Tomes\.bat<\/b> on Windows/)
+  })
+
+  it('names no launcher to someone who started Tomes with one line and has none', () => {
+    for (const text of [signInHint(true), signInSteps(true), dockerUpdaterStatus('3.1.0', { byLine: true }).blockedReason]) {
+      assert.match(text, /[Pp]aste the line you started Tomes with again/)
+      assert.doesNotMatch(text, /launcher|\.bat|tomes\.sh/i)
+    }
+    assert.equal(dockerUpdaterStatus('3.1.0', { byLine: true }).blockedReason, LINE_UPDATE_HINT)
   })
 
   it('addresses forwarded requests to the app and drops only the gate cookies', () => {
@@ -426,17 +561,23 @@ describe('the gate in front of a stand-in app', () => {
   let gate
   const opts = { token: TOKEN, publicPort: 0, appHost: '127.0.0.1', appPort: 0 }
   const seen = []
+  let appIsReady = true
 
   before(async () => {
     app = http.createServer((req, res) => {
       seen.push({ url: req.url, headers: req.headers })
+      if (req.url === '/api/health') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ok: true, ready: appIsReady }))
+        return
+      }
       if (req.url === '/sse') {
         res.writeHead(200, { 'content-type': 'text/event-stream' })
         res.write('data: one\n\n')
         setTimeout(() => { res.write('data: two\n\n'); res.end() }, 300)
         return
       }
-      if (req.url === OBSIDIAN_CONFIG_PATH || req.url === LORE_LOCATION_PATH) {
+      if (req.url === INPUT_FOLDER_PATH || req.url === LORE_LOCATION_PATH) {
         let received = ''
         req.on('data', (c) => { received += c })
         req.on('end', () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ received })) })
@@ -485,6 +626,43 @@ describe('the gate in front of a stand-in app', () => {
 
   let cookie
 
+  it('lets the dice recorder in Foundry reach its two addresses without a sign-in, as itself', async () => {
+    const origin = 'https://table-alpha.example'
+    for (const door of FOUNDRY_DOORS) {
+      for (const method of ['POST', 'OPTIONS']) {
+        seen.length = 0
+        const res = await request(door, { method, headers: { origin, cookie, authorization: 'Bearer key' } })
+        assert.equal(res.status, 200, `${method} ${door}`)
+        assert.equal(seen[0].headers.origin, origin)
+        assert.equal(seen[0].headers.authorization, 'Bearer key')
+        assert.equal(seen[0].headers.cookie, undefined)
+      }
+    }
+  })
+
+  it('lets nothing through that only resembles those addresses', async () => {
+    const origin = 'https://table-alpha.example'
+    seen.length = 0
+    const [link, sessions] = FOUNDRY_DOORS
+    const near = ['/api/foundry/links', '/api/foundry/received', '/api/foundry/code', '/api/settings', `${link}/`, `${sessions}?x=1`, `${sessions}/../../settings`,
+      '/api/foundry/%73essions', `/${sessions}`, `http://localhost${sessions}`, sessions.toUpperCase()]
+    for (const address of near) assert.equal((await request(address, { method: 'POST', headers: { origin } })).status, 401, address)
+    for (const method of ['GET', 'PUT', 'DELETE']) assert.equal((await request(sessions, { method, headers: { origin } })).status, 401, method)
+    assert.notEqual((await request(sessions, { method: 'POST', headers: { origin, host: 'rebound.example' } })).status, 200)
+    assert.equal(seen.length, 0)
+  })
+
+  it('asks again by itself, once, when Foundry opens the Tomes window', async () => {
+    seen.length = 0
+    const first = await request(FROM_FOUNDRY_PAGE)
+    assert.equal(first.status, 200)
+    assert.match(first.body, /http-equiv="refresh" content="0;url=\/from-foundry\?again"/)
+    assert.equal(seen.length, 0)
+    assert.equal((await request(`${FROM_FOUNDRY_PAGE}?again`)).status, 401)
+    assert.equal((await request(FROM_FOUNDRY_PAGE, { method: 'POST' })).status, 401)
+    assert.equal((await request(`${FROM_FOUNDRY_PAGE}?again`, { headers: { cookie } })).status, 200)
+  })
+
   it('refuses a request with no sign-in, naming the launcher on every system', async () => {
     const res = await request('/', { headers: { accept: 'text/html' } })
     assert.equal(res.status, 401)
@@ -493,22 +671,30 @@ describe('the gate in front of a stand-in app', () => {
     assert.match(res.body, /tomes\.sh start/)
   })
 
-  it('answers the folder picker itself, from the mounted vault, without asking the app', async () => {
+  it('answers the folder picker itself, explaining how to switch a mounted vault without asking the app', async () => {
     const vault = mkdtempSync(path.join(os.tmpdir(), 'tomes-gate-vault-'))
     try {
       opts.vaultDir = vault
+      opts.inputLabel = 'D:/Campaign/Notes'
       seen.length = 0
       const headers = { cookie, origin: `http://localhost:${opts.publicPort}` }
       const empty = JSON.parse((await request(PICK_FOLDER_PATH, { method: 'POST', headers })).body)
       assert.equal(empty.ok, false)
       assert.equal(empty.reason, 'unavailable')
-      assert.match(empty.detail, /Choose Obsidian Vault/)
+      assert.match(empty.detail, /with no copy, press Cancel and run Choose-Obsidian-Vault/)
+      assert.doesNotMatch(empty.detail, /is reading/)
       writeFileSync(path.join(vault, 'Note.md'), '# A note\n')
-      const chosen = JSON.parse((await request(PICK_FOLDER_PATH, { method: 'POST', headers })).body)
-      assert.deepEqual(chosen, { ok: true, path: vault })
+      const mounted = JSON.parse((await request(PICK_FOLDER_PATH, { method: 'POST', headers })).body)
+      assert.equal(mounted.ok, false)
+      assert.equal(mounted.reason, 'unavailable')
+      assert.match(mounted.detail, /D:\/Campaign\/Notes/)
+      assert.match(mounted.detail, /Choose-Obsidian-Vault\.bat/)
+      assert.match(mounted.detail, /Choose Obsidian Vault\.command/)
+      assert.match(mounted.detail, /\.\/tomes\.sh choose-vault/)
       assert.equal(seen.length, 0)
     } finally {
       delete opts.vaultDir
+      delete opts.inputLabel
       rmSync(vault, { recursive: true, force: true })
     }
   })
@@ -527,7 +713,7 @@ describe('the gate in front of a stand-in app', () => {
       const check = JSON.parse((await request('/api/updater/check', { method: 'POST', headers })).body)
       assert.equal(check.fetchOk, true)
       assert.equal(check.updateGuide.available, true)
-      assert.equal(check.updateGuide.latestVersion, '10.0.0')
+      assert.equal(check.updateGuide.latestVersion, 'v10.0.0')
       const apply = await request(UPDATER_APPLY_PATH, { method: 'POST', headers, body: '{}' })
       assert.equal(apply.status, 412)
       assert.equal(JSON.parse(apply.body).error, DOCKER_UPDATE_HINT)
@@ -542,13 +728,13 @@ describe('the gate in front of a stand-in app', () => {
   it('answers a computer path for the Obsidian vault itself, and passes the mounted vault through unchanged', async () => {
     const headers = { cookie, origin: `http://localhost:${opts.publicPort}`, 'content-type': 'application/json' }
     seen.length = 0
-    const typed = await request(OBSIDIAN_CONFIG_PATH, { method: 'POST', headers, body: JSON.stringify({ vaultPath: 'D:\\Obsidian', enabled: true }) })
+    const typed = await request(INPUT_FOLDER_PATH, { method: 'PUT', headers, body: JSON.stringify({ path: 'D:\\Obsidian' }) })
     assert.equal(typed.status, 400)
-    assert.match(JSON.parse(typed.body).error, /Choose Obsidian Vault/)
+    assert.match(JSON.parse(typed.body).error, /pick your Input folder in your browser/)
     assert.equal(seen.length, 0)
 
-    const sent = JSON.stringify({ vaultPath: '/tomes/obsidian-vault', enabled: true, modeB: false })
-    const mounted = await request(OBSIDIAN_CONFIG_PATH, { method: 'POST', headers, body: sent })
+    const sent = JSON.stringify({ path: '/tomes/obsidian-vault' })
+    const mounted = await request(INPUT_FOLDER_PATH, { method: 'PUT', headers, body: sent })
     assert.equal(mounted.status, 200)
     assert.equal(JSON.parse(mounted.body).received, sent)
     assert.equal(seen.length, 1)
@@ -572,10 +758,19 @@ describe('the gate in front of a stand-in app', () => {
     assert.equal(seen.length, 1)
   })
 
-  it('refuses an oversized Obsidian settings request without reaching the app', async () => {
+  it('answers the Output folder picker itself with reason unavailable, without reaching the app', async () => {
+    const headers = { cookie, origin: `http://localhost:${opts.publicPort}` }
+    seen.length = 0
+    const res = await request(LORE_PICK_PATH, { method: 'POST', headers })
+    assert.equal(res.status, 200)
+    assert.deepEqual(JSON.parse(res.body), { ok: false, reason: 'unavailable', detail: loreLocationHint() })
+    assert.equal(seen.length, 0)
+  })
+
+  it('refuses an oversized Input folder settings request without reaching the app', async () => {
     seen.length = 0
     const headers = { cookie, origin: `http://localhost:${opts.publicPort}`, 'content-type': 'application/json' }
-    const res = await request(OBSIDIAN_CONFIG_PATH, { method: 'POST', headers, body: 'x'.repeat(70 * 1024) })
+    const res = await request(INPUT_FOLDER_PATH, { method: 'PUT', headers, body: 'x'.repeat(70 * 1024) })
     assert.equal(res.status, 413)
     assert.equal(seen.length, 0)
   })
@@ -587,7 +782,7 @@ describe('the gate in front of a stand-in app', () => {
       const res = await request(p, { method: 'POST', headers, body: '{"provider":"ollama"}' })
       assert.equal(JSON.parse(res.body).spawned, false, p)
     }
-    const typed = await request('/api/Obsidian/Config/', { method: 'POST', headers, body: JSON.stringify({ vaultPath: 'D:\\Obsidian' }) })
+    const typed = await request('/api/Input-Folder/', { method: 'PUT', headers, body: JSON.stringify({ path: 'D:\\Obsidian' }) })
     assert.equal(typed.status, 400)
     const status = await request('/API/updater/status/', { headers: { cookie } })
     assert.equal(JSON.parse(status.body).blockedReason, DOCKER_UPDATE_HINT)
@@ -598,8 +793,8 @@ describe('the gate in front of a stand-in app', () => {
     await new Promise((resolve) => {
       const sock = net.connect(opts.publicPort, '127.0.0.1', () => {
         sock.write(
-          `POST ${OBSIDIAN_CONFIG_PATH} HTTP/1.1\r\nHost: localhost:${opts.publicPort}\r\nCookie: ${cookie}\r\n` +
-          'Content-Type: application/json\r\nContent-Length: 1000\r\n\r\n{"vaultPath":',
+          `PUT ${INPUT_FOLDER_PATH} HTTP/1.1\r\nHost: localhost:${opts.publicPort}\r\nCookie: ${cookie}\r\n` +
+          'Content-Type: application/json\r\nContent-Length: 1000\r\n\r\n{"path":',
         )
         setTimeout(() => { sock.destroy(); resolve() }, 100)
       })
@@ -618,11 +813,51 @@ describe('the gate in front of a stand-in app', () => {
     assert.equal((await request('/__gate/health')).status, 200)
   })
 
+  it('answers a malformed request with the refusal page for HTML and JSON error for API callers', async () => {
+    const html = await request('http://[', { headers: { accept: 'text/html' } })
+    assert.equal(html.status, 400)
+    assert.match(html.headers['content-type'], /^text\/html\b/)
+    assert.equal(html.headers['cache-control'], 'no-store')
+    assert.match(html.body, /^<!doctype html>/i)
+    assert.match(html.body, /<body style=/)
+    assert.match(html.body, /<h1>.*<\/h1>/)
+    assert.match(html.body, /Bad request\./)
+
+    const json = await request('http://[', { headers: { accept: 'application/json' } })
+    assert.equal(json.status, 400)
+    assert.match(json.headers['content-type'], /^application\/json\b/)
+    assert.equal(json.headers['cache-control'], 'no-store')
+    assert.deepEqual(JSON.parse(json.body), { error: 'Bad request.' })
+  })
+
   it('answers the local-model launch route without reaching the app', async () => {
     seen.length = 0
     const headers = { cookie, origin: `http://localhost:${opts.publicPort}`, 'content-type': 'application/json' }
     const res = await request('/api/local/launch', { method: 'POST', headers, body: '{"provider":"ollama"}' })
     assert.equal(JSON.parse(res.body).spawned, false)
+    assert.equal(seen.length, 0)
+  })
+
+  it('answers the whisper.cpp status route itself without reaching the app', async () => {
+    seen.length = 0
+    const unauth = await request('/api/whisper-cpp/status')
+    assert.equal(unauth.status, 401)
+    const res = await request('/api/whisper-cpp/status', { headers: { cookie } })
+    assert.equal(res.status, 200)
+    assert.deepEqual(JSON.parse(res.body), {
+      unavailable: true,
+      configured: false,
+      binaryPath: null,
+      modelPath: null,
+      binaryOk: false,
+      version: null,
+      modelOk: false,
+      modelSizeMb: null,
+      backends: null,
+      summary: WHISPER_CPP_HINT,
+    })
+    const head = await request('/api/whisper-cpp/status', { method: 'HEAD', headers: { cookie } })
+    assert.equal(head.status, 200)
     assert.equal(seen.length, 0)
   })
 
@@ -642,6 +877,14 @@ describe('the gate in front of a stand-in app', () => {
       headers: { cookie, origin: 'https://evil.example' },
     })
     assert.equal(foreign.status, 403)
+  })
+
+  it('passes an address on as it was asked, never as another one', async () => {
+    const own = { cookie, origin: `http://localhost:${opts.publicPort}` }
+    for (const asked of ['/.//api/updater/apply', '/a/..//api/updater/apply']) {
+      await request(asked, { method: 'POST', headers: own })
+      assert.equal(seen.at(-1).url, '//api/updater/apply')
+    }
   })
 
   it('swaps a link token for a cookie and removes it from the address', async () => {
@@ -665,6 +908,68 @@ describe('the gate in front of a stand-in app', () => {
   it('refuses a Host that does not name this machine', async () => {
     const res = await request('/api/thing', { headers: { host: `evil.example:${opts.publicPort}`, cookie } })
     assert.equal(res.status, 421)
+  })
+
+  it('names the public port in the wrong-host refusal page and JSON error', async () => {
+    const expected = `http://localhost:${opts.publicPort}.`
+    const html = await request('/', { headers: { host: 'localhost', accept: 'text/html' } })
+    assert.equal(html.status, 421)
+    assert.match(html.body, new RegExp(`Use http://localhost:${opts.publicPort}\\.`))
+    const json = await request('/api/thing', {
+      headers: { host: `evil.example:${opts.publicPort}`, accept: 'application/json', cookie },
+    })
+    assert.equal(json.status, 421)
+    assert.equal(JSON.parse(json.body).error, `This address is not one Tusk's Tomes answers on. Use ${expected}`)
+  })
+
+  it('serves refusal and starting HTML pages through one shared shell with specific titles', async () => {
+    const signedOut = await request('/', { headers: { accept: 'text/html' } })
+    const wrongHost = await request('/', { headers: { host: 'localhost', accept: 'text/html' } })
+    const crossSite = await request('/api/thing', {
+      method: 'POST',
+      headers: { cookie, origin: 'http://evil.example', accept: 'text/html' },
+      body: '{}',
+    })
+
+    const closed = net.createServer()
+    closed.listen(0, '127.0.0.1')
+    await once(closed, 'listening')
+    const closedPort = closed.address().port
+    closed.close()
+    await once(closed, 'close')
+
+    const originalAppPort = opts.appPort
+    opts.appPort = closedPort
+    let startingRes
+    try {
+      startingRes = await request('/', { headers: { cookie, accept: 'text/html' } })
+    } finally {
+      opts.appPort = originalAppPort
+    }
+
+    const pages = [
+      [signedOut, 401, 'Sign in once'],
+      [wrongHost, 421, 'Wrong address'],
+      [crossSite, 403, 'Request refused'],
+      [startingRes, 503, 'Starting up'],
+    ]
+
+    const bodyStyles = new Set()
+    for (const [res, status, label] of pages) {
+      assert.equal(res.status, status, label)
+      assert.match(res.body, /<html lang="en">/, label)
+      assert.match(res.body, /<meta name="viewport" content="width=device-width,initial-scale=1">/, label)
+      assert.match(res.body, new RegExp(`<title>${label} — Tusk's Tomes</title>`), label)
+      assert.match(res.body, new RegExp(`<h1>${label}</h1>`), label)
+      const styleMatch = res.body.match(/<body style="([^"]+)">/)
+      assert.ok(styleMatch, `${label} body style`)
+      assert.match(styleMatch[1], /line-height:1\.5/, label)
+      assert.match(styleMatch[1], /padding:/, label)
+      bodyStyles.add(styleMatch[1])
+    }
+    assert.equal(bodyStyles.size, 1, 'refusal and starting pages share the exact same body style')
+    assert.match(startingRes.body, /<meta http-equiv="refresh" content="2">/)
+    assert.equal(startingRes.headers['retry-after'], '2')
   })
 
   it('refuses a write from another website even with the cookie', async () => {
@@ -730,26 +1035,26 @@ describe('the gate in front of a stand-in app', () => {
     assert.deepEqual(seen, [])
   })
 
-  it('checks the Obsidian vault path in a body that starts with a byte-order mark', async () => {
+  it('checks the Input folder path in a body that starts with a byte-order mark', async () => {
     seen.length = 0
-    const res = await request(OBSIDIAN_CONFIG_PATH, {
-      method: 'POST',
+    const res = await request(INPUT_FOLDER_PATH, {
+      method: 'PUT',
       headers: { cookie, origin: `http://localhost:${opts.publicPort}`, 'content-type': 'application/json' },
-      body: `\uFEFF${JSON.stringify({ vaultPath: 'D:\\Notes\\Vault' })}`,
+      body: `\uFEFF${JSON.stringify({ path: 'D:\\Notes\\Vault' })}`,
     })
     assert.equal(res.status, 400)
-    assert.match(JSON.parse(res.body).error, /Choose Obsidian Vault/)
+    assert.match(JSON.parse(res.body).error, /pick your Input folder in your browser/)
     assert.deepEqual(seen, [])
   })
 
-  it('does not pass on Obsidian settings it cannot read as the app would', async () => {
+  it('does not pass on Input folder settings it cannot read as the app would', async () => {
     seen.length = 0
     const origin = `http://localhost:${opts.publicPort}`
     for (const extra of [{ 'content-encoding': 'gzip' }, { 'content-type': 'application/json; charset=utf-16' }]) {
-      const res = await request(OBSIDIAN_CONFIG_PATH, {
-        method: 'POST',
+      const res = await request(INPUT_FOLDER_PATH, {
+        method: 'PUT',
         headers: { cookie, origin, 'content-type': 'application/json', ...extra },
-        body: JSON.stringify({ vaultPath: 'D:\\Notes\\Vault' }),
+        body: JSON.stringify({ path: 'D:\\Notes\\Vault' }),
       })
       assert.equal(res.status, 415)
     }
@@ -795,35 +1100,250 @@ describe('the gate in front of a stand-in app', () => {
     assert.equal(res.status, 200)
     assert.deepEqual(JSON.parse(res.body), { ok: true })
   })
+
+  it('reports not healthy while Tomes is still starting', async () => {
+    appIsReady = false
+    try {
+      const res = await request('/__gate/health')
+      assert.equal(res.status, 503)
+      assert.deepEqual(JSON.parse(res.body), { ok: false })
+    } finally {
+      appIsReady = true
+    }
+  })
 })
 
 describe('publicLogLine', () => {
-  it("shows the address people open, not the app's inside port", () => {
-    assert.equal(
-      publicLogLine("  Tusk's Tomes — http://127.0.0.1:5173 (starting…)", 5173, 5180),
-      "  Tusk's Tomes — http://localhost:5180 (starting…)",
-    )
+  const shown = (line) => publicLogLine(line, 5173, 5180, 'the ready block')
+  it('gives no address to open while Tomes is still starting', () => {
+    assert.equal(shown("  Tusk's Tomes — http://127.0.0.1:5173 (starting…)"), null)
   })
-  it('says how to sign in on the ready line', () => {
-    assert.equal(
-      publicLogLine('  READY in 0.31s — http://127.0.0.1:5173', 5173, 5180),
-      '  READY in 0.31s — http://localhost:5180 (open it with the start launcher, which signs this browser in)',
-    )
+  it("has the ready block in place of the app's own ready line", () => {
+    assert.equal(shown('  READY in 0.31s — http://127.0.0.1:5173'), 'the ready block')
   })
-  it('leaves other lines alone', () => {
-    assert.equal(publicLogLine('[addons] "Audio Transcription" loaded', 5173, 5180), '[addons] "Audio Transcription" loaded')
-    assert.equal(publicLogLine('see http://127.0.0.1:11434', 5173, 5180), 'see http://127.0.0.1:11434')
+  it('shows the published address anywhere else, and leaves other lines alone', () => {
+    assert.equal(shown('see http://127.0.0.1:5173/x'), 'see http://localhost:5180/x')
+    assert.equal(shown('  [2/3] +0.20s loading add-ons'), '  [2/3] +0.20s loading add-ons')
+    assert.equal(shown('see http://127.0.0.1:11434'), 'see http://127.0.0.1:11434')
   })
 })
 
-describe('signInLinkLine', () => {
-  it('names the published address with the key the Support launcher removes', () => {
-    const line = signInLinkLine(5180, TOKEN)
-    assert.equal(line, `[gate] Sign in once from Docker Desktop: open http://localhost:5180/?tomes_token=${TOKEN}`)
-    assert.equal(line.replace(/(tomes_token=)[A-Za-z0-9_-]+/, '$1<removed>').includes(TOKEN), false)
+describe('scriptPaths', () => {
+  it('names the scripts of the system the folder is on', () => {
+    assert.equal(scriptPaths('/srv/my tomes/docker').start, 'bash "/srv/my tomes/docker/tomes.sh" start')
+    assert.equal(scriptPaths('\\\\nas\\share\\docker').start, '\\\\nas\\share\\docker\\Start-Tomes.bat')
+  })
+  it('is null with no folder, and lets no control character into the log', () => {
+    assert.equal(scriptPaths(''), null)
+    assert.equal(scriptPaths('D:\\a\u001b[31m\nb').start, 'D:\\a[31mb\\Start-Tomes.bat')
+  })
+})
+
+describe('readyBlock', () => {
+  const linesOf = (block) => block.split('\n').map((l) => l.trim())
+  const LINK = `http://localhost:5999/?tomes_token=${TOKEN}`
+
+  it('leads with the sign-in link on the first start, and with the address after that', () => {
+    const first = linesOf(readyBlock(5999, { token: TOKEN, first: true }))
+    assert.ok(first.includes("WELCOME TO TUSK'S TOMES. One step left:"))
+    assert.ok(first.indexOf(LINK) > first.indexOf('First time in this browser? Click this link:'))
+    assert.ok(first.indexOf(LINK) < first.indexOf('http://localhost:5999'))
+    const later = linesOf(readyBlock(5999, { token: TOKEN }))
+    assert.ok(later.includes("Tusk's Tomes is ready. Open:"))
+    assert.ok(later.indexOf('http://localhost:5999') < later.indexOf(LINK), 'a new browser still finds its link')
+  })
+  it('colours headings only, so nothing can end up inside a link', () => {
+    for (const first of [true, false]) {
+      const coloured = readyBlock(5999, { token: TOKEN, first, colour: true })
+      assert.match(coloured, /\x1b\[/)
+      assert.ok(linesOf(coloured).includes(LINK) && linesOf(coloured).includes('http://localhost:5999'))
+      assert.equal(coloured.replace(/\x1b\[[\d;]*m/g, ''), readyBlock(5999, { token: TOKEN, first }), 'the same words without it')
+    }
+  })
+  it('has a key only the Support launcher has to remove, and none where the log may not show it', () => {
+    assert.equal(readyBlock(5999, { token: TOKEN }).replace(/(tomes_token=)[A-Za-z0-9_-]+/, '$1<removed>').includes(TOKEN), false)
+    assert.match(readyBlock(5180), /First time in this browser\? Run the start launcher\./)
+    assert.doesNotMatch(readyBlock(5180), /tomes_token/)
+  })
+  it('gives both scripts by their full path when the launcher handed its folder over', () => {
+    const windows = 'D:\\My Games\\Tomes\\docker'
+    for (const first of [true, false]) {
+      const lines = linesOf(readyBlock(5999, { token: TOKEN, first, kitDir: `${windows}\\` }))
+      assert.ok(lines.includes(`${windows}\\Start-Tomes.bat`), 'alone on its line, ready to copy')
+      assert.ok(lines.includes(`${windows}\\Choose-Obsidian-Vault.bat`))
+    }
+    assert.match(readyBlock(5999, { first: true, kitDir: windows }), /Next time, press Start in Docker Desktop/)
+    assert.match(readyBlock(5999, { first: true }), /run Choose-Obsidian-Vault\. It is with\n {2}Start-Tomes, in the docker folder of your Tomes download/)
+  })
+  it('the sign-in page, which anyone on the computer can open, names no folder', () => {
+    assert.doesNotMatch(signInHint() + signInSteps(), /[A-Z]:\\/)
   })
   it('the sign-in page says where the link is', () => {
-    assert.match(signInHint(), /Docker Desktop\? Open the sign-in link in this container's Logs/)
+    assert.match(signInHint(), /open this container's Logs and click the link under "First time in this browser\?" \(near the end\)\. Or run/)
+    const page = signInSteps()
+    assert.ok(page.indexOf('Docker Desktop') < page.indexOf('Start-Tomes.bat'), 'the Docker Desktop way comes first')
+    assert.match(page, /<b>Logs<\/b>[\s\S]*<b>First time in this browser\?<\/b>/)
+  })
+})
+
+describe('where this install keeps its work', () => {
+  const dirs = []
+  const dir = () => dirs[dirs.push(mkdtempSync(path.join(os.tmpdir(), 'gate-kept-'))) - 1]
+  after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })))
+
+  it('a new install is what it was started as, and stays that', () => {
+    for (const inside of [true, false]) {
+      const home = dir()
+      assert.equal(keptBefore(home, inside, true), null)
+      assert.equal(keptBefore(home, inside, false), null)
+      assert.equal(keptBefore(home, !inside, false), inside ? 'inside' : 'folder', 'started the other way round')
+      assert.equal(keptBefore(home, inside, false), null, 'asking changed nothing')
+    }
+  })
+  it('an install from before this was written down kept its work in a folder', () => {
+    const home = dir()
+    assert.equal(keptBefore(home, true, false), 'folder')
+    assert.equal(keptBefore(home, false, false), null)
+  })
+  it('an install whose sign-in link was cancelled is not taken for a new one', async () => {
+    const home = dir()
+    mkdirSync(path.join(home, '.tomes-gate'))
+    const gate = spawn(process.execPath, [fileURLToPath(new URL('./gate.mjs', import.meta.url))], {
+      env: { ...process.env, HOME: home, TMPDIR: home, GATE_TOKEN_FILE: undefined, GATE_PORT: '0', GATE_LISTEN: '127.0.0.1', FORWARD_PORTS: '', GATE_KEPT_INSIDE: '1', APP_DIR: home, APP_ENTRY: 'none.js' },
+    })
+    let said = ''
+    try {
+      await new Promise((resolve) => {
+        gate.stdout.on('data', (chunk) => { said += chunk; if (/\n  To see this/.test(said)) resolve() })
+        gate.on('exit', resolve)
+      })
+      assert.match(said, /Your work is in a folder on your computer/)
+    } finally {
+      gate.kill('SIGKILL')
+    }
+  })
+  it('checks only the folders that are there', () => {
+    assert.ok(writableDirs({}).includes('/tomes/tusks-vault'))
+    assert.ok(!writableDirs({}).includes('/tomes/copy'))
+    const inside = { GATE_KEPT_INSIDE: '1', TUSKS_BACKUP_DIR: '' }
+    assert.ok(!writableDirs(inside).some((d) => d === '/tomes/copy' || d === '/tomes/tusks-vault'))
+    assert.ok(writableDirs({ ...inside, TUSKS_BACKUP_DIR: '/tomes/copy' }).includes('/tomes/copy'))
+  })
+  it('sends nobody to a folder launcher when everything is inside Docker', () => {
+    assert.match(loreLocationHint('', true), /Settings, Storage and backup/)
+    assert.doesNotMatch(loreLocationHint('', true), /Choose-Output-Folder/)
+  })
+
+  it('asks instead of showing an empty Library, and starts only on the owner\'s word', async () => {
+    let kept = 0
+    const opts = { token: TOKEN, publicPort: 0, appHost: '127.0.0.1', appPort: 1, kept: 'folder', keep() { kept++; opts.kept = null } }
+    const server = createGateServer(opts)
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    opts.publicPort = server.address().port
+    const at = `http://127.0.0.1:${opts.publicPort}`
+    const cookie = `${cookieName(opts.publicPort)}=${TOKEN}`
+    const ask = (init = {}, where = '/') => fetch(at + where, { redirect: 'manual', ...init })
+    try {
+      assert.equal((await ask({}, '/__gate/health')).status, 200, 'the launchers and Docker see it as up')
+      assert.equal((await ask({ method: 'POST' }, KEEP_PATH)).status, 401, 'not without signing in')
+      const shown = await ask({ headers: { cookie, accept: 'text/html' } })
+      assert.match(shown.headers.get('content-security-policy'), /^frame-ancestors 'none'; script-src 'sha256-[^' ]+'$/)
+      const page = await shown.text()
+      assert.match(page, /Your work is in a folder on your computer/)
+      assert.match(page, /Start-Tomes\.bat/)
+      assert.ok(page.indexOf('the way you did before') < page.indexOf('<button'), 'the way back comes first')
+      assert.equal((await ask({ headers: { cookie } }, '/api/health')).status, 503)
+      assert.equal((await ask({ method: 'POST', headers: { cookie, origin: 'http://evil.example' } }, KEEP_PATH)).status, 403)
+      assert.equal((await ask({ headers: { cookie } }, KEEP_PATH)).status, 503, 'a link cannot press the button')
+      assert.equal(kept, 0)
+      assert.equal((await ask({ method: 'POST', headers: { cookie, origin: at } }, KEEP_PATH)).status, 303)
+      assert.equal(kept, 1)
+    } finally {
+      server.close()
+    }
+  })
+  describe('the one line, for an install that has folders', () => {
+    // As the app's own shared/lib/startLine answers; engineering/tests/start-line.test.ts
+    // puts the real one behind this page.
+    const lines = {
+      cleanFolder: (typed) => typed.trim().replace(/^"(.*)"$/, '$1'),
+      folderProblem: (folder, windows) => ((windows ? /^[A-Z]:/.test(folder) : folder.startsWith('/')) ? null : 'full address, please'),
+      startLineWith: (line, folders, more) => JSON.stringify({ line, ...folders, ...more }),
+    }
+    const start = { startLine: 'the line' }
+    const make = (typed, windows = false) => lineWithFolders(new URLSearchParams(typed), { start, publicPort: 5180, lines, windows })
+    it('takes the data folder as Windows copies it', () => {
+      const { line } = make({ data: '"D:\\My Tomes\\docker\\data\\"' }, true)
+      assert.deepEqual(JSON.parse(line), { line: 'the line', copyFolder: '', notesFolder: '', outputFolder: 'D:\\My Tomes\\docker\\data\\Tusks-Lore', savedFolder: 'D:\\My Tomes\\docker\\data\\Sessions', windows: true, port: '5180' })
+    })
+    it('takes another Output folder and the notes as they are, and says what is wrong', () => {
+      const { line } = make({ data: '/t/data', output: '/lore', notes: '/notes' })
+      assert.deepEqual([JSON.parse(line).outputFolder, JSON.parse(line).notesFolder], ['/lore', '/notes'])
+      assert.match(make({ data: '' }).problem, /data folder first/)
+      assert.match(make({ data: 'D:\\x', notes: 'notes' }, true).problem, /full address/)
+      assert.equal(JSON.parse(make({ data: 'D:\\x', notes: 'G:\\' }, true).line).notesFolder, 'G:\\')
+    })
+    it('quotes for the computer it is on, whatever is typed', () => {
+      assert.match(make({ data: '/a', output: "/a'; more; '" }, true).problem, /full address/)
+      assert.match(make({ data: 'D:\\x' }).problem, /full address/)
+    })
+    it('asks on the page, shows the line, and prints nothing typed as mark-up', async () => {
+      const opts = { token: TOKEN, publicPort: 0, appHost: '127.0.0.1', appPort: 1, kept: 'folder', byLine: true, start, lines, keep() {} }
+      const server = createGateServer(opts)
+      await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+      opts.publicPort = server.address().port
+      const at = `http://localhost:${opts.publicPort}`
+      const headers = { cookie: `${cookieName(opts.publicPort)}=${TOKEN}`, accept: 'text/html' }
+      const page = async (query = '') => (await fetch(`${at}/${query}`, { headers })).text()
+      const send = (typed, origin = at) => fetch(`${at}${FOLDERS_PATH}`, { method: 'POST', headers: { ...headers, origin }, body: new URLSearchParams(typed) })
+      try {
+        assert.match(await page(), /Where is your folder\?/)
+        assert.doesNotMatch(await page(), /Your line/)
+        assert.match(await (await send({ data: '/t/data' })).text(), /Your line is ready[^]*\/t\/data\/Tusks-Lore[^]*Copy the line[^]*names no notes folder/)
+        const sly = await (await send({ data: '/a"><script>x</script>' })).text()
+        assert.ok(!sly.includes('<script>x') && !sly.includes('a">'))
+        // A link fills in nothing, and another page can't send the form.
+        const linked = await page('?data=/t/data')
+        assert.ok(!linked.includes('/t/data') && !linked.includes('Your line'))
+        assert.equal((await send({ data: '/t/data' }, 'http://localhost:1')).status, 403)
+      } finally {
+        server.close()
+      }
+    })
+    it('stops at a folder Tomes never saved into, once there is an install to lose', () => {
+      const dir = mkdtempSync(path.join(os.tmpdir(), 'gate-folder-'))
+      const used = { byLine: true, inside: false, newInstall: false }
+      assert.equal(folderIsNew(dir, used), true)
+      assert.equal(folderIsNew(dir, { ...used, newInstall: true }), false)
+      assert.equal(folderIsNew(dir, { ...used, byLine: false }), false)
+      writeFileSync(path.join(dir, 'tusks-lore.json'), '{}')
+      assert.equal(folderIsNew(dir, used), false)
+      rmSync(dir, { recursive: true })
+    })
+    it('gives a launcher install its own line, where the line can do the same', () => {
+      const empty = mkdtempSync(path.join(os.tmpdir(), 'gate-notes-'))
+      const env = { TUSKS_KIT_DIR_LABEL: 'D:\\t\\docker', TUSKS_LORE_DIR_LABEL: 'D:\\lore', TUSKS_INPUT_DIR_LABEL: 'D:\\notes', TUSKS_DIAGNOSE_DIR_LABEL: 'D:\\t\\docker\\data\\diagnose' }
+      const from = (more = {}, vaultDir = empty, hasCard = false) => startFrom({ ...env, ...more }, { vaultDir, hasCard })
+      assert.deepEqual(from(), { startLine: startLine(), byLine: false, copyFolder: '', notesFolder: '', outputFolder: 'D:\\lore', savedFolder: 'D:\\t\\docker\\data\\Sessions' })
+      assert.equal(from({}, empty, true).startLine, startLine(':gpu'))
+      writeFileSync(path.join(empty, 'note.md'), 'x')
+      assert.equal(from().notesFolder, 'D:\\notes')
+      assert.equal(from({ GATE_LISTEN: '127.0.0.1' }), null, 'Linux without Docker Desktop')
+      assert.equal(from({ TUSKS_KIT_DIR_LABEL: '' }), null, 'no full addresses to name')
+      const line = from({ TUSKS_START_LINE: 'mine', GATE_KEPT_INSIDE: '1', TUSKS_BACKUP_DIR_LABEL: 'D:\\copy' })
+      assert.deepEqual([line.startLine, line.byLine, line.copyFolder, line.outputFolder, line.savedFolder], ['mine', true, 'D:\\copy', '', ''])
+      rmSync(empty, { recursive: true })
+    })
+    it('sends nobody who pasted it to a launcher', () => {
+      for (const said of [inputFolderPathHint(VAULT_DIR, '', true), pickFolderAnswer('/none', '', '', true).detail, loreLocationHint('D:\\x', false, true), readyBlock(5180, { byLine: true, token: TOKEN }), keptElsewhere('folder', true).goOn])
+        assert.doesNotMatch(said, /\.bat|\.command|tomes\.sh|launcher|Start-Tomes/)
+    })
+  })
+  it('says the same in the log, with the link that opens it', () => {
+    const block = readyBlock(5999, { token: TOKEN, asking: keptElsewhere('inside') })
+    assert.match(block, /Your work is inside Docker\./)
+    assert.ok(block.includes(`http://localhost:5999/?tomes_token=${TOKEN}`))
+    assert.doesNotMatch(block, /is ready/)
   })
 })
 
@@ -834,11 +1354,24 @@ describe('the Docker update check', () => {
     assert.deepEqual(status.updateGuide, { url: DOCKER_UPDATE_GUIDE })
     assert.match(DOCKER_UPDATE_GUIDE, /^https:\/\/kochitusker\.github\.io\/Tusks-Tomes\/.*#updating$/)
   })
-  it('says an update is available when the released version is newer', async () => {
+  it('says an update is available when the released version is newer, using one version format', async () => {
     const latest = await latestReleasedVersion(pkg('2.10.0'))
     const check = dockerUpdaterStatus('2.9.1', { check: true, latest })
     assert.equal(check.fetchOk, true)
-    assert.deepEqual(check.updateGuide, { url: DOCKER_UPDATE_GUIDE, latestVersion: '2.10.0', available: true })
+    assert.equal(check.head.shortSha, 'v2.9.1')
+    assert.deepEqual(check.updateGuide, { url: DOCKER_UPDATE_GUIDE, latestVersion: 'v2.10.0', available: true })
+    assert.equal(dockerUpdaterStatus('v2.9.1', { check: true, latest }).head.shortSha, 'v2.9.1')
+  })
+  it('treats a missing or unparseable installed version as unknown instead of claiming an update is available', async () => {
+    const latest = await latestReleasedVersion(pkg('2.10.0'))
+    for (const missing of [null, undefined, '', 'unknown']) {
+      const check = dockerUpdaterStatus(missing, { check: true, latest })
+      assert.equal(check.fetchOk, false, String(missing))
+      assert.match(check.fetchError, /unknown/i, String(missing))
+      assert.match(check.fetchError, /v2\.10\.0/, String(missing))
+      assert.deepEqual(check.updateGuide, { url: DOCKER_UPDATE_GUIDE }, String(missing))
+      assert.equal(check.updateGuide.available, undefined, String(missing))
+    }
   })
   it('says up to date on the same or an older release', async () => {
     for (const v of ['2.9.1', '2.9.0']) {
@@ -852,5 +1385,21 @@ describe('the Docker update check', () => {
     assert.equal(check.fetchOk, false)
     assert.match(check.fetchError, /could not reach GitHub/)
     assert.deepEqual(check.updateGuide, { url: DOCKER_UPDATE_GUIDE })
+  })
+})
+
+describe('the mounted Input folder the app is told about', () => {
+  it('is the folder the pick route answers with, named in the image for the app', () => {
+    // The app moves a saved Input folder that was a gone browser copy to this
+    // folder (TUSKS_INPUT_DIR); it must be the one Change… picks.
+    const dockerfile = readFileSync(new URL('../image/Dockerfile', import.meta.url), 'utf8')
+    assert.match(dockerfile, new RegExp(`^ENV TUSKS_INPUT_DIR=${VAULT_DIR}$`, 'm'))
+  })
+})
+
+describe('the speech library in the image', () => {
+  it('has its usage reporting off for anything that loads it, not only transcription', () => {
+    const dockerfile = readFileSync(new URL('../image/Dockerfile', import.meta.url), 'utf8')
+    assert.match(dockerfile, /^\s+ORT_DISABLE_TELEMETRY=1 \\$/m)
   })
 })

@@ -1,7 +1,7 @@
 // On-disk run checkpoints for the pause/resume feature.
 //
 // Each {configDir}/runs/{runId}.json is a full RunCheckpoint payload
-// (schema in src/features/pipeline/lib/runCheckpoint.ts). The endpoints here let the client
+// (schema in shared/engine/pipeline/runCheckpoint.ts). The endpoints here let the client
 // list summaries, read a full checkpoint to resume, write a new
 // checkpoint, and delete one after a successful completion.
 //
@@ -16,6 +16,7 @@ import { ensureDir, readJson, runCheckpointFile, runsDir, writeJson } from '../.
 import { isValidRunId } from '../../../platform/validators.js'
 import type { CheckpointPhaseId, RunCheckpointSummary } from '../../../../shared/contracts/runCheckpoint.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
 /** 20 MB cap — a 3hr session's transcript + chronicle measures in the
  *  low MB, well within budget. The cap is mostly a guard against
@@ -185,7 +186,7 @@ export function runsRouter(): Router {
       res.json(data)
     } catch (err) {
       console.error('[api/runs GET :id] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 
@@ -217,7 +218,7 @@ export function runsRouter(): Router {
         return
       }
       console.error('[api/runs PUT] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 
@@ -237,7 +238,7 @@ export function runsRouter(): Router {
         return
       }
       console.error('[api/runs DELETE] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 

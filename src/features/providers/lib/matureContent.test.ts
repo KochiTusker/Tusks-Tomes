@@ -3,7 +3,7 @@ import {
   MATURE_CONTENT_MEASURED_OK,
   MATURE_CONTENT_NATIVE_OK,
   handlesMatureContent,
-} from './openrouterModelsClient'
+} from '@shared/engine/providers/openrouterModelsClient'
 
 describe('which models are known to carry mature content', () => {
   it('recognises a model by its catalogue id', () => {
@@ -11,19 +11,22 @@ describe('which models are known to carry mature content', () => {
   })
 
   it('recognises the direct Gemini key, which is not in the catalogue at all', () => {
-    // The gap this closes: the catalogue card only knows OpenRouter ids, so a
-    // user reading it would conclude their own Gemini key was the one route
-    // that might sanitise their session. Measured three ways — with BLOCK_NONE,
-    // without any safety settings, and via OpenRouter — it does not.
-    expect(handlesMatureContent('gemini-pro-latest')).toBe(true)
-    expect(handlesMatureContent('gemini-flash-latest')).toBe(true)
+    // The catalogue only knows OpenRouter ids, so a user reading it would
+    // conclude their own Gemini key was the one route that might sanitise
+    // their session.
+    expect(handlesMatureContent('gemini-3.1-pro-preview')).toBe(true)
+    expect(handlesMatureContent('gemini-3.8-flash')).toBe(true)
+    expect(handlesMatureContent('gemini-2.5-flash')).toBe(true)
   })
 
-  it('covers the floating latest aliases, not only the pinned ids', () => {
-    // routing.json stores the alias, so checking only pinned ids would miss
-    // the exact string the app actually routes through.
-    expect(handlesMatureContent('~google/gemini-pro-latest')).toBe(true)
-    expect(handlesMatureContent('~google/gemini-flash-latest')).toBe(true)
+  it('claims nothing for a name whose model changes, or one released since the runs', () => {
+    for (const id of [
+      'gemini-pro-latest', 'gemini-flash-latest', 'gemini-flash-lite-latest',
+      '~google/gemini-pro-latest', '~google/gemini-flash-latest',
+      'gemini-4-hydrogen', 'gemini-helium', 'google/gemini-helium',
+    ]) {
+      expect(handlesMatureContent(id), id).toBe(false)
+    }
   })
 
   it('says nothing about an unmeasured model rather than guessing', () => {

@@ -4,14 +4,14 @@
 //
 // Two callers, two different qualities of input, hence the `basis` prop.
 // From OutputPicker the chronicle does not exist yet (that step sits after
-// Phase 2 audit and before Phase 3), so the caller passes a figure scaled
-// off the grounded transcript and the preview labels itself an estimate.
+// Phase 2 audit and before Phase 3), so the caller passes an estimate and the
+// preview says it is one.
 // From the Reforge panel the chronicle is in hand and the count is exact.
 // Either way Phase 6 recomputes the target from the real chronicle at
 // runtime, so the user's percentage choice holds regardless.
 
 import { Wand2 } from 'lucide-react'
-import { computeCondenseTarget } from '@/platform/lib/wordCount'
+import { computeCondenseTarget, roughly } from '@shared/engine/platform/wordCount'
 
 type Props = {
   /** Current slider value, 0-100 in steps of 5. */
@@ -19,10 +19,8 @@ type Props = {
   /** Fired when the user moves the slider. */
   onChange: (next: number) => void
   /** The chronicle's word count. Exact when the caller holds the chronicle
-   *  text; otherwise the caller's best estimate of what Phase 3 will write
-   *  — see estimateChronicleWords() in @/lib/wordCount, which is calibrated
-   *  for that case. Do NOT pass a raw transcript word count: the chronicle
-   *  runs well under it. */
+   *  text; otherwise what useChronicleLength() expects of its transcript. 0
+   *  while there is nothing to go by. */
   estimatedChronicleWords: number
   /** Whether the number above is measured or predicted. Drives the caption
    *  only; the arithmetic is the same. Defaults to 'estimate'. */
@@ -38,6 +36,8 @@ export function CondenseSlider({ value, onChange, estimatedChronicleWords, basis
   // localStorage value slips through with an odd number, we still render.
   const safeValue = Math.max(MIN, Math.min(MAX, Math.round(value / STEP) * STEP))
   const estimatedWords = computeCondenseTarget(estimatedChronicleWords, safeValue)
+  const shownWords = basis === 'actual' ? estimatedWords.toLocaleString() : roughly(estimatedWords)
+  const known = estimatedChronicleWords > 0
   const showHighWarning = safeValue >= 90
   const showZeroNote = safeValue === 0
 
@@ -73,7 +73,7 @@ export function CondenseSlider({ value, onChange, estimatedChronicleWords, basis
         aria-valuemin={MIN}
         aria-valuemax={MAX}
         aria-valuenow={safeValue}
-        aria-valuetext={`${safeValue}% — about ${estimatedWords} words`}
+        aria-valuetext={known ? `${safeValue}% — about ${shownWords} words` : `${safeValue}% of the chronicle`}
         className="w-full cursor-pointer accent-purple-600"
         style={{
           // Custom-coloured track gradient that lights up to the thumb.
@@ -87,12 +87,12 @@ export function CondenseSlider({ value, onChange, estimatedChronicleWords, basis
 
       <div className="mt-2 flex items-center justify-between text-xs">
         <span className="font-mono text-purple-700 dark:text-purple-300">
-          {safeValue}% ≈ {estimatedWords.toLocaleString()} words
+          {known ? `${safeValue}% ≈ ${shownWords} words` : `${safeValue}% of the chronicle`}
         </span>
         <span className="text-muted-foreground">
           {basis === 'actual'
             ? '(from this chronicle’s word count)'
-            : '(rough estimate; the real target is computed from the chronicle at Phase 5 start)'}
+            : known && '(an estimate: it is measured again from the finished chronicle)'}
         </span>
       </div>
 

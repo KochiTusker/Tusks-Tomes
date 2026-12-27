@@ -6,6 +6,7 @@ import express, { type Router } from 'express'
 import { runProbe } from '../services/localProbe/runner.js'
 import { upsertProbeResult } from './localLLM.js'
 import { validateLocalBaseUrl } from '../../../platform/validators.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
 export function probeRouter(): Router {
   const router = express.Router()
@@ -24,7 +25,7 @@ export function probeRouter(): Router {
     try {
       await validateLocalBaseUrl(body.baseUrl)
     } catch (err) {
-      return res.status(400).json({ error: (err as Error).message })
+      return res.status(400).json(faultReply(err))
     }
     try {
       const result = await runProbe({ baseUrl: body.baseUrl, modelId: body.modelId })
@@ -32,7 +33,7 @@ export function probeRouter(): Router {
       res.json(result)
     } catch (err) {
       console.error('[api/local-llm/probe] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 

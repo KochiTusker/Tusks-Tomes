@@ -3,12 +3,12 @@
 // route, and returns { text, usage }. No rate limit, no prefix cache.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GenerateRequest } from './llm'
+import type { GenerateRequest } from '@shared/engine/providers/providers/llm'
 
 // Control the strictFraming guardrail without depending on localStorage
 // (this file runs in the node env where localStorage is absent).
 const guard = vi.hoisted(() => ({ strictFraming: false }))
-vi.mock('../../../guardrails/lib/guardrails', () => ({
+vi.mock('@shared/engine/guardrails/guardrails', () => ({
   getGuardrails: () => ({
     harassment: false,
     hateSpeech: false,
@@ -18,7 +18,7 @@ vi.mock('../../../guardrails/lib/guardrails', () => ({
   }),
 }))
 
-import { ClaudeCodeProvider } from './claudeCode'
+import { ClaudeCodeProvider } from '@shared/engine/providers/providers/claudeCode'
 
 const baseReq: GenerateRequest = {
   systemPrompt: 'SYS',

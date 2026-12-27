@@ -13,21 +13,28 @@
 // drain asks hundreds of times in a row.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WhisperCppStatus } from '../../routes/whisperCpp.js'
-import { activeEngine, chooseEngine, invalidateWhisperCppStatus } from './invoke.js'
+import type { WhisperCppStatus } from './whisperCppBridge.js'
+import { activeEngine, buildInitialPrompt, chooseEngine, invalidateWhisperCppStatus, transcribeFile } from './invoke.js'
 
 const statusMock = vi.hoisted(() => vi.fn<() => Promise<WhisperCppStatus>>())
-const engineConfig = vi.hoisted(() => ({ engine: 'local' as 'local' | 'openrouter', fail: false }))
+const engineConfig = vi.hoisted(() => ({ engine: 'local' as 'local' | 'openrouter', fail: false, fastMode: false }))
+const workerRequests = vi.hoisted(() => [] as Array<{ fast?: boolean }>)
 
-vi.mock('../../routes/transcriptionEngine.js', () => ({
+vi.mock('./worker.js', () => ({
+  getGpuWorker: () => ({ transcribe: async (o: { fast?: boolean }) => (workerRequests.push(o), {}) }),
+  getCpuWorker: () => ({ transcribe: async () => ({}) }),
+  recordEngineInfo: () => {},
+}))
+
+vi.mock('./engineConfig.js', () => ({
   readEngineConfig: async () => {
     if (engineConfig.fail) throw new Error('unreadable')
-    return { version: 1, engine: engineConfig.engine, cutSilence: false, cloudConcurrency: 8 }
+    return { version: 1, engine: engineConfig.engine, cutSilence: false, fastMode: engineConfig.fastMode, laughter: false, cloudConcurrency: 8 }
   },
   openRouterKey: async () => null,
 }))
 
-vi.mock('../../routes/whisperCpp.js', () => ({
+vi.mock('./whisperCppBridge.js', () => ({
   whisperCppStatus: statusMock,
   // The marker file older releases wrote is absent here, and the bridge is
   // still chosen below: configuration is the whole of the rule.
@@ -204,5 +211,42 @@ describe('activeEngine', () => {
     statusMock.mockResolvedValue(configuredAndWorking)
     expect(await activeEngine()).toBe('whisper-cpp')
     expect(statusMock).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('fast mode', () => {
+  it('reaches the faster-whisper worker only when switched on', async () => {
+    statusMock.mockResolvedValue(unconfigured)
+    invalidateWhisperCppStatus()
+    engineConfig.engine = 'local'
+    for (const on of [false, true]) {
+      engineConfig.fastMode = on
+      await transcribeFile({ audio: 'a.flac' })
+    }
+    engineConfig.fastMode = false
+    expect(workerRequests.map((r) => r.fast)).toEqual([false, true])
+  })
+})
+
+describe('the first-window prompt', () => {
+  it('lists distinct names in order, within what fits', () => {
+    expect(buildInitialPrompt(['Ilvaryn', ' Ilvaryn ', '', 'Duskmere'])).toBe(
+      'A campaign log featuring characters and places: Ilvaryn, Duskmere.',
+    )
+    const many = Array.from({ length: 400 }, (_, i) => `Name${i}`)
+    expect(buildInitialPrompt(many).length).toBeLessThanOrEqual(801)
+    expect(buildInitialPrompt(many)).toContain(': Name0, Name1, ')
+  })
+})
+
+describe('fast mode on a retry or the processor', () => {
+  it('is not used', async () => {
+    statusMock.mockResolvedValue(unconfigured)
+    invalidateWhisperCppStatus()
+    engineConfig.fastMode = true
+    workerRequests.length = 0
+    await transcribeFile({ audio: 'a.flac', fast: false })
+    engineConfig.fastMode = false
+    expect(workerRequests.map((r) => r.fast)).toEqual([false])
   })
 })

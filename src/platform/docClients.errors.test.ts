@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getGlossary, putGlossary } from '@/features/corrections/lib/glossary'
+import { getGlossary, putGlossary } from '@shared/engine/corrections/glossary'
 import { getSpeakers, putSpeakers } from '@/features/corrections/lib/speakers'
 import { deletePersona, getPersonas, setSelectedPersona } from '@/features/personas/lib/personas'
 import { getSystemInfo } from '@/features/maintenance/lib/system'

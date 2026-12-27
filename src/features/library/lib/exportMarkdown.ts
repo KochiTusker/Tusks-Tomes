@@ -1,80 +1,20 @@
-// Markdown export for the chronicle view + partial-state export from the
-// rate-limit dialog. Extracted from ChronicleView so both call sites share
-// one renderer.
+// What a saved session's Markdown is made from, and the partial export from the
+// rate-limit dialog. The Markdown itself: shared/engine/pipeline/chronicleMarkdown.ts.
 
-import type { CondenseOutput, ExtrasOutput, Quote, RefinementState } from '@/features/pipeline'
+import { transcriptToRead } from '@shared/contracts/transcriptMarkers'
+import { readyToShare } from '@shared/engine/pipeline/readyToShare'
+import { buildMarkdown, type MarkdownArgs } from '@shared/engine/pipeline/chronicleMarkdown'
+import type { SavedChronicle } from './chronicleLibrary'
+import type { RefinementState } from '@/features/pipeline'
 
-export type MarkdownArgs = {
-  campaign: string
-  sessionNumber: number
-  chronicle: string
-  extras: ExtrasOutput | null
-  condensed: CondenseOutput | null
-}
-
-/** One quote as markdown list lines. A single-line quote is one bullet; an
- *  exchange is a participant bullet with the turns nested beneath it, so the
- *  back-and-forth reads in order instead of collapsing to one run-on line. */
-function quoteMarkdown(q: Quote): string[] {
-  if (!q.exchange?.length) {
-    const suffix = q.context ? ` — _${q.context}_` : ''
-    return [`- **${q.speaker}:** "${q.line}"${suffix}`]
-  }
-  const head = q.context ? `- **${q.speaker}** — _${q.context}_` : `- **${q.speaker}**`
-  return [head, ...q.exchange.map((t) => `  - **${t.speaker}:** "${t.line}"`)]
-}
-
-/** Build a markdown export of a completed chronicle. Tolerates partial
- *  state — empty/missing sections are omitted or filled with placeholders.
- *  The original (pre-extraction) renderer lived in ChronicleView.tsx. */
-export function buildMarkdown(args: MarkdownArgs): string {
-  const { campaign, sessionNumber, chronicle, extras, condensed } = args
-  const lines: string[] = []
-  lines.push(`# ${campaign || 'Campaign'} — Session ${sessionNumber}`)
-  lines.push('')
-  lines.push('## Chronicle')
-  lines.push('')
-  lines.push(chronicle.trim() || '_(empty)_')
-  if (condensed) {
-    if (condensed.narrative.trim()) {
-      lines.push('\n## Condensed Chronicle')
-      lines.push('')
-      lines.push(condensed.narrative.trim())
-    }
-    if (condensed.bulletPoints.length) {
-      lines.push('\n## Catch-up Recap')
-      condensed.bulletPoints.forEach((b) => lines.push(`- ${b}`))
-    }
-  }
-  if (extras) {
-    if (extras.jests.length) {
-      lines.push('\n## Jests')
-      extras.jests.forEach((j) => lines.push(`- ${j}`))
-    }
-    if (extras.gore.length) {
-      lines.push('\n## Gore')
-      extras.gore.forEach((g) => lines.push(`- ${g}`))
-    }
-    if (extras.quotes.length) {
-      const groups = {
-        funny: extras.quotes.filter((q) => (q.kind ?? 'funny') === 'funny'),
-        stupid: extras.quotes.filter((q) => q.kind === 'stupid'),
-        dark: extras.quotes.filter((q) => q.kind === 'dark'),
-      }
-      lines.push('\n## Quotes')
-      for (const [label, list] of [
-        ['Funny', groups.funny],
-        ['Stupid', groups.stupid],
-        ['Dark', groups.dark],
-      ] as const) {
-        if (!list.length) continue
-        lines.push(`\n### ${label}`)
-        list.forEach((q) => lines.push(...quoteMarkdown(q)))
-      }
-    }
-  }
-  return lines.join('\n')
-}
+/** What a saved session's files are made from. */
+export const written = ({ campaign, sessionNumber, chronicle, extras, condensed }: Pick<SavedChronicle, 'campaign' | 'sessionNumber' | 'chronicle' | 'extras' | 'condensed'>): MarkdownArgs => ({
+  campaign,
+  sessionNumber,
+  chronicle,
+  extras: extras ?? null,
+  condensed: condensed ?? null,
+})
 
 /** Highest pipeline phase that has produced output in the current state.
  *  Used by the partial-export header so the reader knows where the run
@@ -91,9 +31,10 @@ export function lastCompletedPhase(state: RefinementState): 0 | 1 | 2 | 3 | 4 | 
 /**
  * Render the in-progress state as markdown. Includes whatever phases
  * completed plus the grounded transcript when no chronicle exists yet
- * (so even a phase-1-only stop produces something usable).
+ * (so even a phase-1-only stop produces something usable). `playerNames` keeps
+ * the players' names in a finished chronicle's parts; a transcript has them.
  */
-export function buildPartialMarkdown(state: RefinementState): string {
+export function buildPartialMarkdown(state: RefinementState, playerNames: boolean): string {
   const last = lastCompletedPhase(state)
   const header = [
     `# ${state.campaign || 'Campaign'} — Session ${state.sessionNumber}`,
@@ -112,9 +53,7 @@ export function buildPartialMarkdown(state: RefinementState): string {
       buildMarkdown({
         campaign: state.campaign,
         sessionNumber: state.sessionNumber,
-        chronicle: state.chronicle,
-        extras: state.extras,
-        condensed: state.condensed,
+        ...readyToShare(state, { playerNames, transcript: state.groundedTranscript }),
       })
         // strip the duplicate title the full renderer adds back
         .split('\n')
@@ -129,20 +68,22 @@ export function buildPartialMarkdown(state: RefinementState): string {
   if (state.groundedTranscript.trim()) {
     lines.push('## Grounded Transcript (Phase 1 output)')
     lines.push('')
-    lines.push(state.groundedTranscript.trim())
+    lines.push(transcriptToRead(state.groundedTranscript.trim()))
   } else {
     lines.push('## Raw Transcript')
     lines.push('')
-    lines.push(state.rawTranscript.trim() || '_(empty)_')
+    lines.push(transcriptToRead(state.rawTranscript.trim()) || '_(empty)_')
   }
   if (state.dmQuestions.length > 0) {
     lines.push('')
     lines.push('## DM Clarifications (Phase 2)')
     state.dmQuestions.forEach((q, i) => {
       lines.push(`${i + 1}. **${q.question}**`)
+      if (q.moment) lines.push(`   ${q.moment}`)
       if (q.context) lines.push(`   _"${q.context}"_`)
       const answer = state.dmAnswers[q.id]
       if (answer) lines.push(`   → ${answer}`)
+      else if (q.settled) lines.push(`   → ${q.settled.answer} (from the session: "${q.settled.line}")`)
     })
   }
   return lines.join('\n')

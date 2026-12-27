@@ -54,7 +54,7 @@
         it writes a word.
       </p>
       <p class="cta">
-        <a class="btn primary" href="{{BASE}}/docs/getting-started/installation/">Install it</a>
+        <a class="btn primary" href="{{BASE}}/docs/getting-started/docker/">Install it</a>
         <a class="btn" href="#writes">Read what it writes</a>
       </p>
       <ul class="runestones">
@@ -72,7 +72,7 @@
       <div class="grounding-row is-before">
         <p class="grounding-label">What the microphone heard</p>
         <p class="grounding-line">
-          &ldquo;<span class="mis">Kaz eel</span> swears on the <span class="mis">crimson cathedral</span>
+          &ldquo;<span class="mis">Quill father</span> swears on the <span class="mis">obsidian&rsquo;s pyre</span>
           and draws the <span class="mis">sun blaid</span>&rdquo;
         </p>
       </div>
@@ -82,7 +82,7 @@
       <div class="grounding-row is-after">
         <p class="grounding-label">What Tomes wrote down</p>
         <p class="grounding-line">
-          &ldquo;<span class="fix">Kaziel</span> swears on the <span class="fix">Crimson Cathedral</span>
+          &ldquo;<span class="fix">Quillfeather</span> swears on the <span class="fix">Obsidian Spire</span>
           and draws the <span class="fix">Sun Blade</span>&rdquo;
         </p>
       </div>
@@ -148,7 +148,7 @@
        II — What comes back.
        One session fans out into five artefacts, drawn rather than listed,
        and one paragraph of the real prose to prove the tone. The full set
-       of samples is its own page: five stacked collapsibles here read as a
+       of samples is its own page: six stacked collapsibles here read as a
        wall to get past rather than as evidence.
        =================================================================== -->
   <section class="leaf" id="writes" aria-labelledby="writes-h">
@@ -205,11 +205,11 @@
         </figcaption>
       </figure>
 
-      <h3 class="lead-in">And this is how it reads</h3>
+      <h3 class="lead-in">And this is how it looks</h3>
 {{EXCERPT}}
       <p class="outro measure">
         That is one paragraph of one scene.
-        <a href="{{BASE}}/examples/">Read a full session, the recap and the quotes &rarr;</a>
+        <a href="{{BASE}}/examples/">See the recap, the lists and the quotes &rarr;</a>
       </p>
     </div>
   </section>
@@ -262,7 +262,7 @@
       <h2 id="compare-h">Why not use something that already exists?</h2>
       <p class="measure">
         Often you should. Most people find this page having already tried a meeting transcriber &mdash;
-        good software, built for standups, where nobody is called Vellichor the Pale, nobody needs
+        good software, built for standups, where nobody is called Nettlecombe the Pale, nobody needs
         the joke from hour two written down, and &ldquo;the group discussed next steps&rdquo; is a
         useful sentence.
       </p>
@@ -340,7 +340,7 @@
               <td class="m"><i class="mark yes" aria-hidden="true">&#10003;</i><span class="vh">Yes</span></td>
             </tr>
             <tr>
-              <th scope="row">The recording never leaves your machine</th>
+              <th scope="row">The recording stays on your machine by default</th>
               <td class="m is-us"><i class="mark yes" aria-hidden="true">&#10003;</i><span class="vh">Yes</span></td>
               <td class="m"><i class="mark no" aria-hidden="true">&#10007;</i><span class="vh">No</span></td>
               <td class="m"><i class="mark no" aria-hidden="true">&#10007;</i><span class="vh">No</span></td>
@@ -504,7 +504,7 @@
            rather than claimed. Source: site/diagrams/how-names-get-corrected.excalidraw. -->
       <figure class="diagram is-portrait">
         <img src="{{BASE}}/assets/diagrams/how-names-get-corrected.svg" width="506" height="870"
-             alt="Two transcript lines as captured: Music, we reach hollow mirror; Laughter, then Hollow Mear gate. Before any model runs, with no AI and no cost, the Music and Laughter markers are stripped and names are swapped from your glossary. Then the model pass, pass 1, reads your lore from the Tome of Lore or a vault and corrects the names, so both misheard spellings become Hollowmere in the grounded transcript. Pass 2, the audit, turns whatever it cannot settle into questions for you."
+             alt="Two transcript lines as captured: Music, we reach hollow mirror; Laughter, then Hollow Mear gate. Before any model runs, with no AI and no cost, the Music and Laughter markers are stripped and names are swapped from your glossary. Then the model pass, pass 1, reads the lore in your Input folder or vault and corrects the names, so both misheard spellings become Hollowmere in the grounded transcript. Pass 2, the audit, turns whatever it cannot settle into questions for you."
              loading="lazy" decoding="async">
         <figcaption>
           Two misheard lines through pass 1. Your glossary fixes what it can before any model runs;
@@ -593,11 +593,11 @@
           <h3>Record it and transcribe it yourself</h3>
           <p>
             A Discord multitrack, a Zoom export, or a phone on the table. Whisper runs locally, so the
-            audio never goes anywhere. Record each player to their own track and every line in the
+            audio stays with you. Record each player to their own track and every line in the
             finished chronicle stays attached to the right character — one track means one person, and
             nothing has to guess. It also transcribes what was actually said, swearing included.
           </p>
-          <p class="option-needs"><strong>Wants</strong> an NVIDIA GPU to be quick (a processor works, slowly), and one module installed.</p>
+          <p class="option-needs"><strong>Wants</strong> an NVIDIA GPU to be quick (a processor works, slowly), and one module installed (built in with Docker). Without the card, paid cloud transcription is an option, off unless you turn it on.</p>
           <p class="cta"><a class="btn" href="{{BASE}}/docs/importing/session-audio/">The audio route</a></p>
         </article>
 
@@ -712,6 +712,7 @@
 
       <ul class="nevers">
         <li>No account, no sign-up, no licence check.</li>
+        <li>Audio is uploaded only if you turn on cloud transcription, which sends the speech to OpenRouter.</li>
         <li>No telemetry, no analytics, nothing phoning home. Ever.</li>
         <li>Keys encrypted at rest and tied to the machine — copying the file elsewhere gains nothing.</li>
         <li>MIT licensed, every line readable, including the setup scripts.</li>
@@ -755,15 +756,14 @@
     <div class="leaf-body">
       <h2 id="start-h">Two things, then one command</h2>
       <p class="measure">
-        You need <strong>Node 22 or newer</strong> and <strong>Git</strong>. That is the whole
-        requirement to install it. Writing a chronicle also needs a way to reach a model: an API key, a subscription you already have, or a model on your own machine. Node 22 applies from version 2.7.0; earlier releases run on Node 20. Python and a graphics card matter only if you later want the machine to
-        transcribe audio for you, and you can add them whenever.
+        <strong>The recommended way is Docker.</strong> No Node, Git or Python to set up, and the same
+        install on every computer. It is proven on Windows; the macOS and Linux launchers are not yet
+        proven on real machines. <a href="{{BASE}}/docs/getting-started/docker/">Install with Docker</a>.
       </p>
       <p class="measure">
-        <strong>An easier install is on the way.</strong> A Docker version of Tomes is in testing:
-        no Node, Git or Python to set up, the same install on every computer, and clearer messages
-        when something goes wrong. Windows first, with macOS and Linux to follow.
-        <a href="{{BASE}}/docs/about/roadmap/">The roadmap</a> says where it stands.
+        Without Docker, you need <strong>Node 22 or newer</strong> and <strong>Git</strong>. That is the whole
+        requirement to install it. Writing a chronicle also needs a way to reach a model: an API key, a subscription you already have, or a model on your own machine. Node 22 applies from version 2.7.0; earlier releases run on Node 20. Python and a graphics card matter only if you later want the machine to
+        transcribe audio for you, and you can add them whenever.
       </p>
 
       <!-- The whole road from nothing to a first chronicle, with the Windows
@@ -771,16 +771,16 @@
            page has the Windows-only version. Source: site/diagrams/start-road.excalidraw. -->
       <figure class="diagram is-portrait">
         <img src="{{BASE}}/assets/diagrams/start-road.svg" width="550" height="1168"
-             alt="The road from nothing to a first chronicle, as eight numbered steps in three stretches. Once, on your computer: 1, install Node.js and Git from nodejs.org and git-scm.com; 2, download Tusk's Tomes by cloning it or taking the ZIP; 3, run setup once, setup.bat on Windows or ./setup.sh on macOS and Linux. Each time you start it: 4, start it and keep it open, with Start_Tusks_Tomes.bat or ./start.sh, then wait for READY; 5, your browser opens the app. In the app: 6, add a way to reach a model, a Gemini or OpenRouter key or Claude Code or Codex; 7, add your lore and players; then 8, chronicle a session. A dashed box before step 8 marks an optional step with no number: audio transcription, with Python first and then Install."
+             alt="The road without Docker from nothing to a first chronicle, as eight numbered steps in three stretches. Once, on your computer: 1, install Node.js and Git from nodejs.org and git-scm.com; 2, download Tusk's Tomes by cloning it or taking the ZIP; 3, run setup once, setup.bat on Windows or ./setup.sh on macOS and Linux. Each time you start it: 4, start it and keep it open, with Start_Tusks_Tomes.bat or ./start.sh, then wait for READY; 5, your browser opens the app. In the app: 6, add a way to reach a model, a Gemini or OpenRouter key or Claude Code or Codex; 7, add your lore and players; then 8, chronicle a session. A dashed box before step 8 marks an optional step with no number: audio transcription, with Python first and then Install."
              loading="lazy" decoding="async">
         <figcaption>
-          The first three steps happen once. After that, starting Tomes is one double-click, or one
+          The road without Docker. The first three steps happen once. After that, starting Tomes is one double-click, or one
           command.
         </figcaption>
       </figure>
 
       <p class="cta">
-        <a class="btn primary" href="{{BASE}}/docs/getting-started/installation/">Install it</a>
+        <a class="btn primary" href="{{BASE}}/docs/getting-started/docker/">Install it</a>
         <a class="btn" href="{{BASE}}/docs/getting-started/without-a-terminal/">I've never used a terminal</a>
       </p>
 

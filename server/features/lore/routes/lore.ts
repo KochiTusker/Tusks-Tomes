@@ -4,80 +4,68 @@
 //   POST   /api/lore/location/pick    — native folder dialog + what choosing it would do
 //   POST   /api/lore/location/preview — what choosing a typed path would do
 //   PUT    /api/lore/location         — make a folder the lore folder (set it up if needed)
-//   DELETE /api/lore/location         — forget the chosen folder
 //   POST   /api/lore/save-chronicle — render a chronicle as .docx and
 //                                     drop it under <loreRoot>/Sessions/
-//   GET    /api/lore/documents      — list + parse all .md/.txt/.pdf/.docx
-//                                     under the lore root (incl. Sessions/),
-//                                     used as the KB source for grounding
-//   POST   /api/lore/documents      — multipart upload OR JSON migration,
-//                                     writes the file under <loreRoot>/
-//   DELETE /api/lore/documents      — delete a file by relPath (within root)
+//   GET    /api/lore/documents      — what grounding reads: the Input folder's
+//                                     documents (an Obsidian vault's notes, or
+//                                     any folder's .md/.txt/.pdf/.docx), or
+//                                     the Output folder's when no Input folder
+//                                     is chosen or it cannot be read now
+//   GET    /api/lore/index          — the alias index of the same
+//   GET    /api/lore/cards          — the lore cards of the same (pipeline G4)
+//
+// The Output folder is the lore folder: where Tomes saves. Tomes never writes
+// into the Input folder (routes/inputFolder.ts).
 
 import express, { type Router } from 'express'
-import multer from 'multer'
 import path from 'node:path'
-import { promises as fs } from 'node:fs'
-import { randomBytes } from 'node:crypto'
 import {
   chooseLoreFolder,
-  clearChosenLoreFolder,
+  countDocxFiles,
   detectLore,
   previewLoreChoice,
-  LORE_MARKER_FILENAME,
   type LoreStatus,
 } from '../services/detection.js'
 import {
   renderChronicleDocx,
+  writeBeside,
   type ChronicleDocxArgs,
 } from '../../library/index.js'
+import { readLoreFolder } from '../services/documents.js'
+import { campaignOnDisk, isValidId, sessionOnDisk } from '../../../platform/validators.js'
+import { findCampaign, readCampaignList } from '../../../platform/campaigns.js'
+import { foldersIn, foldersOf } from '../../../platform/campaignFolders.js'
 import {
-  SUPPORTED_DOC_EXTS,
-  invalidateDocCache,
-  listLoreDocuments,
-  normalizeMigrationName,
-  safeResolveInside,
-  walkFiles,
-} from '../services/documents.js'
-import { docxBufferToMarkdown } from '../services/docxToMarkdown.js'
-import { sanitizeSegment } from '../../../platform/validators.js'
-import { autoApplyFrontmatter } from '../services/entityExtraction.js'
-import {
-  forceRebuild,
   getCachedAliasIndex,
   getCurrentLoreRoot,
 } from '../services/aliasIndexManager.js'
-import { resolveObsidianSource } from '../services/source/resolver.js'
+import { resolveInputSource } from '../services/source/inputFolder.js'
 import { buildObsidianAliasIndex } from '../services/obsidian/vaultAdapter.js'
+import { readAndBuildAliasIndex } from '../services/aliasIndex.js'
 import { listObsidianDocuments } from '../services/obsidian/vaultKb.js'
-import { readVaultClaudeMd } from '../services/obsidian/vaultClaudeMd.js'
 import { readStoredVaultMap } from '../services/obsidian/vaultMapStore.js'
+import { isWithin } from '../../../../shared/contracts/folderChoices.js'
 import { renderVaultMap, VAULT_MAP_DOC_ID } from '../../../../shared/contracts/vaultMap.js'
-import { spawn } from 'node:child_process'
-import { repoRoot } from '../../../platform/repoRoot.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
 import { loopbackOnly } from '../../../platform/loopbackGate.js'
 import { pickFolder } from '../services/folderDialog.js'
 import { initAliasIndexManager } from '../services/aliasIndexManager.js'
+import { activeLoreCards } from '../services/loreCards.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
-
-async function writeBufferAtomic(absPath: string, buf: Buffer): Promise<void> {
-  await fs.mkdir(path.dirname(absPath), { recursive: true })
-  const tmp = `${absPath}.${randomBytes(6).toString('hex')}.tmp`
-  await fs.writeFile(tmp, buf)
-  await fs.rename(tmp, absPath)
-}
-
-async function fileExists(absPath: string): Promise<boolean> {
-  try {
-    await fs.stat(absPath)
-    return true
-  } catch {
-    return false
-  }
-}
 
 type DetectedLore = LoreStatus & { loreRoot: string }
+
+/** A folder's documents for the client. The files that could not be read are
+ *  named only when there are some. */
+async function folderDocuments(root: string, excludeDirs?: readonly string[]) {
+  const { documents, problems } = await readLoreFolder(root, excludeDirs)
+  return { documents, ...(problems.length ? { problems } : {}) }
+}
+
+/** The campaign a request asks the lore of. While campaigns are kept apart the
+ *  page always names one; '' is the one lore of all (resolveInputSource). */
+const campaignAsked = (req: express.Request): string => (isValidId(req.query.campaign) ? req.query.campaign : '')
 
 /** Detect the lore folder for a write/delete route; send a 404 and return
  *  null if it's missing. GET /documents skips this — it answers 200 with
@@ -95,10 +83,16 @@ async function requireLoreStatus(res: express.Response): Promise<DetectedLore | 
   return status as DetectedLore
 }
 
-const docUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 20 * 1024 * 1024 },
-})
+/** Where the open campaign saves, when that is a folder of its own. */
+async function openCampaignFolder() {
+  const list = await readCampaignList()
+  const campaign = list.campaigns.find((c) => c.id === list.currentId)
+  if (!campaign || campaign.home === 'shared') return null
+  const { saveRoot, sessionsDir } = await foldersIn(list, campaign)
+  if (!saveRoot) return null
+  const within = campaign.home === 'own' ? path.basename(saveRoot) : null
+  return { path: saveRoot, within, sessionsCount: sessionsDir ? await countDocxFiles(sessionsDir) : 0 }
+}
 
 export function loreRouter(): Router {
   const router = express.Router()
@@ -106,7 +100,8 @@ export function loreRouter(): Router {
   // Detection status + diagnostics. The UI reads this on Settings load and
   // after a choice, so it always reflects the current folder state.
   router.get('/status', asyncRoute('api/lore/status', async (_req, res) => {
-    res.json(await detectLore())
+    const campaign = await openCampaignFolder()
+    res.json({ ...(await detectLore()), ...(campaign ? { campaign } : {}) })
   }))
 
   // Choosing where the lore folder lives. Every one of these is loopback
@@ -138,30 +133,30 @@ export function loreRouter(): Router {
     res.json({ ok: true, action: result.action, chosen: result.status.loreRoot, ...effective })
   }))
 
-  router.delete('/location', loopbackOnly(), asyncRoute('api/lore/location DELETE', async (_req, res) => {
-    const status = await clearChosenLoreFolder()
-    await initAliasIndexManager(status.found ? status.loreRoot ?? null : null)
-    res.json({ ok: true, ...status })
-  }))
-
   // Render + save a chronicle .docx into <loreRoot>/Sessions/<campaign>/.
   router.post('/save-chronicle', asyncRoute('api/lore/save-chronicle', async (req, res) => {
     const body = req.body as Partial<ChronicleDocxArgs> & { campaign?: string }
-    const campaign = sanitizeSegment(body.campaign ?? '')
-    if (!campaign) {
+    if (!campaignOnDisk(body.campaign ?? '')) {
       return res.status(400).json({ error: 'campaign is required' })
     }
-    const sessionNumber = Math.floor(Number(body.sessionNumber))
+    const sessionNumber = Number(body.sessionNumber)
     if (!Number.isFinite(sessionNumber) || sessionNumber <= 0) {
-      return res.status(400).json({ error: 'sessionNumber must be a positive integer' })
+      return res.status(400).json({ error: 'sessionNumber must be a positive number' })
     }
     if (typeof body.chronicle !== 'string') {
       return res.status(400).json({ error: 'chronicle is required (string)' })
     }
     const mode: 'full' | 'condensed' = body.mode === 'condensed' ? 'condensed' : 'full'
 
-    const status = await requireLoreStatus(res)
-    if (!status?.sessionsDir) return
+    const of = await findCampaign({ campaign: body.campaign })
+    const folders = await foldersOf(of, body.campaign)
+    if (!folders.reachable) {
+      return res.status(409).json({
+        error: `Nothing was saved: Tomes can't reach the folder of ${of?.name}. Connect its drive, then save again.`,
+      })
+    }
+    if (!folders.sessionsDir && !(await requireLoreStatus(res))) return
+    if (!folders.sessionsDir || !folders.saveRoot) return res.status(409).json({ error: 'There is no folder to save this in.' })
 
     const buf = await renderChronicleDocx({
       campaign: body.campaign ?? '',
@@ -173,56 +168,47 @@ export function loreRouter(): Router {
     })
 
     const dateStr = new Date().toISOString().slice(0, 10) // YYYY-MM-DD
-    const sn = sessionNumber.toString().padStart(2, '0')
-    const fileName = `Session-${sn}-${dateStr}-${mode}.docx`
-    const targetDir = path.join(status.sessionsDir, campaign)
-    const absPath = path.join(targetDir, fileName)
-    await writeBufferAtomic(absPath, buf)
+    const fileName = `Session-${sessionOnDisk(sessionNumber)}-${dateStr}-${mode}.docx`
+    // Beside any other file of that name: someone may have edited it in Word.
+    const { absPath } = await writeBeside(path.join(folders.sessionsDir, fileName), buf)
 
     const relative = path
-      .relative(status.loreRoot!, absPath)
+      .relative(folders.saveRoot, absPath)
       .split(path.sep)
       .join('/')
     res.json({ ok: true, written: absPath, relativeToLore: relative, mode })
   }))
 
-  // List + parse every supported document under the lore root. The client's
-  // useLoreDocuments hook calls this on app start (auto-load) and when the
-  // user presses "Refresh from Tusks-Lore". Parse output is mtime-cached so
-  // repeated refreshes are cheap unless files actually changed on disk.
-  router.get('/documents', asyncRoute('api/lore/documents GET', async (_req, res) => {
-    // Read-only Obsidian vault override (bake-off / add-on path).
-    const obsidian = await resolveObsidianSource()
+  // What grounding reads. The client's useLoreDocuments hook calls this on app
+  // start (auto-load) and when the user presses Refresh on the Folders card.
+  // With an Input folder chosen and readable, that is it: an Obsidian vault's
+  // notes (read through the vault readers) or any other folder's documents.
+  // Otherwise, and whenever the Input folder cannot be read right now (it
+  // moved, a drive is away, a browser copy has not been read again), the
+  // Output folder's documents, as before the setting existed. Parse output is
+  // mtime-cached so repeated refreshes are cheap unless files changed.
+  router.get('/documents', asyncRoute('api/lore/documents GET', async (req, res) => {
+    const input = await resolveInputSource(campaignAsked(req))
+    if (input?.kind === 'folder') {
+      return res.json({
+        found: true,
+        loreRoot: input.path,
+        ...(await folderDocuments(input.path, input.excludeDirs)),
+        ...(input.isOutput ? {} : { source: 'input-folder' }),
+      })
+    }
+    const obsidian = input
     if (obsidian) {
-      const documents = await listObsidianDocuments(obsidian.vaultPath, {
-        modeB: obsidian.modeB,
+      const documents = await listObsidianDocuments(obsidian.path, {
         excludeDirs: obsidian.excludeDirs,
       })
-      // Opt-in (default OFF): prepend the vault's CLAUDE.md as a bounded
-      // navigation-guide context block so grounding/chronicle phases have the
-      // vault's own description of its lore. CLAUDE.md is excluded from the
-      // note walk, so this is the only way it reaches grounding — by explicit
-      // choice. Bounded by readVaultClaudeMd (≤40 lines / 4 KB).
-      if (obsidian.useClaudeMdContext) {
-        const guide = await readVaultClaudeMd(obsidian.vaultPath)
-        if (guide.present && guide.summary) {
-          documents.unshift({
-            id: '__vault-claude-md__',
-            name: 'Vault Guide (CLAUDE.md)',
-            relPath: 'CLAUDE.md',
-            type: 'md',
-            text: guide.summary,
-            sizeBytes: Buffer.byteLength(guide.summary, 'utf8'),
-            modifiedAt: guide.modifiedAt ?? new Date().toISOString(),
-          })
-        }
-      }
       // The vault map, when one has been written, goes first. It carries only
       // what the map pass saw (folder names, titles, headings) plus the
       // model's reading of them. The audit and chronicle phases lift it out
-      // by id and put it ahead of the lore in every chunk prompt.
-      const stored = await readStoredVaultMap(obsidian.vaultPath)
-      if (stored) {
+      // by id and put it ahead of the lore in every chunk prompt. One written
+      // before a folder was left out may tell of it, so it waits for a new one.
+      const stored = await readStoredVaultMap(obsidian.path)
+      if (stored && (obsidian.leftOut ?? []).every((dir) => stored.leftOut?.some((known) => isWithin(dir, known)))) {
         const text = renderVaultMap(stored.map, obsidian.excludeDirs)
         documents.unshift({
           id: VAULT_MAP_DOC_ID,
@@ -236,7 +222,7 @@ export function loreRouter(): Router {
       }
       return res.json({
         found: true,
-        loreRoot: obsidian.vaultPath,
+        loreRoot: obsidian.path,
         documents,
         source: 'obsidian-vault',
       })
@@ -249,281 +235,36 @@ export function loreRouter(): Router {
         notes: status.notes ?? [],
       })
     }
-    const documents = await listLoreDocuments(status.loreRoot)
-    res.json({ found: true, loreRoot: status.loreRoot, documents })
+    res.json({ found: true, loreRoot: status.loreRoot, ...(await folderDocuments(status.loreRoot)) })
   }))
 
-  // Two upload shapes share this endpoint:
-  //   - multipart/form-data with a "file" field → drag-and-drop in the UI
-  //   - application/json with { name, text } → migration of localStorage
-  //     KB docs (already extracted, write as .txt)
-  router.post(
-    '/documents',
-    docUpload.single('file'),
-    async (req, res) => {
+  // GET /api/lore/index — the alias index of what grounding reads. For the
+  // Input folder it is built fresh from the folder, in memory (nothing is ever
+  // written into it); for the Output folder it is the cached snapshot. Returns
+  // 200 with a small `{ status: 'no-lore' }` body when there is neither, so
+  // the client doesn't have to special-case a 404.
+  router.get('/index', asyncRoute('api/lore/index', async (req, res) => {
+    const input = await resolveInputSource(campaignAsked(req))
+    if (input?.kind === 'folder') {
       try {
-        const status = await requireLoreStatus(res)
-        if (!status) return
-
-        let buffer: Buffer
-        let name: string
-        if (req.file) {
-          buffer = req.file.buffer
-          name = req.file.originalname
-        } else if (req.body && typeof req.body.text === 'string' && typeof req.body.name === 'string') {
-          // Migration path: text was already extracted from the original
-          // file by the old localStorage KB. normalizeMigrationName forces
-          // a .txt extension regardless of the original — see commit
-          // 3b45cf8 / documents.test.ts for the regression case.
-          buffer = Buffer.from(req.body.text, 'utf8')
-          name = normalizeMigrationName(req.body.name)
-        } else {
-          return res.status(400).json({ error: 'Provide either a multipart "file" or JSON { name, text }.' })
-        }
-
-        const safeName = sanitizeSegment(name)
-        if (!safeName) {
-          return res.status(400).json({ error: 'File name resolved to empty after sanitization.' })
-        }
-        const ext = path.extname(safeName).toLowerCase()
-        if (!SUPPORTED_DOC_EXTS.has(ext)) {
-          return res.status(415).json({ error: `Unsupported file type: ${ext || '(none)'}` })
-        }
-
-        const absPath = path.join(status.loreRoot, safeName)
-        const overwrite = String(req.query.overwrite ?? '') === '1'
-        if (!overwrite && (await fileExists(absPath))) {
-          return res.status(409).json({ error: `"${safeName}" already exists. Pass ?overwrite=1 to replace.` })
-        }
-        await writeBufferAtomic(absPath, buffer)
-        invalidateDocCache(absPath)
-        res.json({ ok: true, name: safeName, sizeBytes: buffer.length })
-      } catch (err) {
-        console.error('[api/lore/documents POST] failed:', err)
-        res.status(500).json({ error: (err as Error).message })
-      }
-    },
-  )
-
-  // ─── Bulk .docx → .md conversion ─────────────────────────────────────────
-  //
-  // POST /api/lore/convert-docx
-  //
-  // Walks the lore root, finds every .docx that doesn't already have a
-  // sibling .md, and writes a converted .md beside it. Excludes the
-  // Sessions/ subdirectory — those are the app's own chronicle exports,
-  // not user lore, and round-tripping them through markdown would lose
-  // formatting in a way users don't expect.
-  //
-  // Never deletes anything. Re-running is safe: any .docx that already
-  // has a sibling .md (whether from a previous convert run or hand-written
-  // by the user) is skipped, so existing .md files are never overwritten.
-  //
-  // Returns a per-file report so the UI can show which files were
-  // converted, skipped, or failed.
-  router.post('/convert-docx', asyncRoute('api/lore/convert-docx POST', async (_req, res) => {
-    const status = await requireLoreStatus(res)
-    if (!status) return
-
-    type Outcome =
-      | {
-          relPath: string
-          status: 'converted'
-          mdRelPath: string
-          sizeBytes: number
-          entitiesAutoIndexed?: number
-          headingsPromoted?: boolean
-        }
-      | { relPath: string; status: 'skipped_existing_md'; mdRelPath: string }
-      | { relPath: string; status: 'error'; error: string }
-    const report: Outcome[] = []
-
-    for await (const { absPath, relPath } of walkFiles(status.loreRoot, status.loreRoot)) {
-      if (path.extname(absPath).toLowerCase() !== '.docx') continue
-      // Exclude Sessions/ — those are the app's own .docx chronicle
-      // exports. Converting them would lose docx-specific formatting
-      // (headers, page breaks) and the user didn't ask for that.
-      if (relPath.startsWith('Sessions/')) continue
-
-      const mdAbs = absPath.replace(/\.docx$/i, '.md')
-      const mdRelPath = relPath.replace(/\.docx$/i, '.md')
-      if (await fileExists(mdAbs)) {
-        report.push({ relPath, status: 'skipped_existing_md', mdRelPath })
-        continue
-      }
-      try {
-        const buf = await fs.readFile(absPath)
-        const md = await docxBufferToMarkdown(buf)
-        // Auto-apply YAML frontmatter so the converted .md is indexed
-        // immediately. The user-facing requirement is "no web form" — this
-        // is the path that delivers it: drop a .docx, get an indexed .md
-        // back with no manual step. Frontmatter is stripped from the
-        // AI-bound KB (see buildKbConcat in src/features/pipeline/lib/pipeline.ts) so the
-        // cost stays neutral vs the old direct-docx-to-prose flow.
-        const augmented = autoApplyFrontmatter(md, path.basename(mdAbs))
-        const body = Buffer.from(augmented.markdown, 'utf8')
-        await writeBufferAtomic(mdAbs, body)
-        invalidateDocCache(mdAbs)
-        // The .docx itself isn't touched and still parses on next run.
-        // The user opts into removal via /remove-docx below.
-        report.push({
-          relPath,
-          status: 'converted',
-          mdRelPath,
-          sizeBytes: body.length,
-          entitiesAutoIndexed: augmented.result.entities.length,
-          headingsPromoted: augmented.result.promotedHeadings,
-        })
-      } catch (err) {
-        report.push({ relPath, status: 'error', error: (err as Error).message })
-      }
-    }
-    // Force a rebuild of the alias index after any conversions so the
-    // /api/lore/index endpoint reflects the new entities immediately.
-    if (report.some((r) => r.status === 'converted')) {
-      try {
-        await forceRebuild()
-      } catch (err) {
-        console.warn('[api/lore/convert-docx] post-convert index rebuild failed:', err)
-      }
-    }
-    res.json({ ok: true, loreRoot: status.loreRoot, report })
-  }))
-
-  // ─── Opt-in removal of converted .docx originals ─────────────────────────
-  //
-  // POST /api/lore/remove-docx
-  //   body: { relPaths: string[] }   // .docx files the user explicitly OK'd
-  //
-  // Safety rules (all enforced server-side; the UI hint is informational):
-  //   1. Path must resolve inside the lore root (no traversal).
-  //   2. File extension must be exactly `.docx` (case-insensitive).
-  //   3. A sibling `.md` file with the same base name MUST exist. This is
-  //      the load-bearing safety check: it guarantees the .docx's content
-  //      is preserved as markdown somewhere on disk before we delete it.
-  //   4. The file in Sessions/ subdirectory is rejected — same reasoning
-  //      as convert-docx, those are chronicle exports not user lore.
-  //   5. Uses fs.unlink on individual files. NEVER fs.rm({recursive,force}).
-  //      The audit guard in scripts/audit-dangerous-fs-rm.test.mjs would
-  //      catch a regression that introduced rm here.
-  //
-  // Returns a per-file report so the user sees exactly what was removed.
-  router.post('/remove-docx', asyncRoute('api/lore/remove-docx POST', async (req, res) => {
-    const status = await requireLoreStatus(res)
-    if (!status) return
-
-    const body = req.body as { relPaths?: unknown }
-    if (!Array.isArray(body.relPaths)) {
-      return res.status(400).json({ error: 'relPaths must be an array.' })
-    }
-    const inputs = body.relPaths.filter((p): p is string => typeof p === 'string')
-    if (inputs.length === 0) {
-      return res.status(400).json({ error: 'relPaths is empty.' })
-    }
-
-    type Outcome =
-      | { relPath: string; status: 'removed' }
-      | { relPath: string; status: 'skipped'; reason: string }
-    const report: Outcome[] = []
-
-    for (const relPath of inputs) {
-      const abs = safeResolveInside(status.loreRoot, relPath)
-      if (!abs) {
-        report.push({ relPath, status: 'skipped', reason: 'path escapes lore root' })
-        continue
-      }
-      if (path.extname(abs).toLowerCase() !== '.docx') {
-        report.push({ relPath, status: 'skipped', reason: 'not a .docx file' })
-        continue
-      }
-      const normalised = relPath.split(path.sep).join('/')
-      if (normalised.startsWith('Sessions/')) {
-        report.push({
-          relPath,
-          status: 'skipped',
-          reason: 'Sessions/ chronicle exports are protected',
-        })
-        continue
-      }
-      const mdAbs = abs.replace(/\.docx$/i, '.md')
-      if (!(await fileExists(mdAbs))) {
-        report.push({
-          relPath,
-          status: 'skipped',
-          reason: 'no sibling .md found; refusing to delete without a markdown copy',
-        })
-        continue
-      }
-      try {
-        await fs.unlink(abs)
-        invalidateDocCache(abs)
-        report.push({ relPath, status: 'removed' })
-      } catch (err) {
-        const code = (err as NodeJS.ErrnoException).code
-        if (code === 'ENOENT') {
-          report.push({ relPath, status: 'skipped', reason: 'file already gone' })
-        } else {
-          report.push({ relPath, status: 'skipped', reason: (err as Error).message })
-        }
-      }
-    }
-    res.json({ ok: true, report })
-  }))
-
-  router.delete('/documents', async (req, res) => {
-    try {
-      const status = await requireLoreStatus(res)
-      if (!status) return
-      const relPath = typeof req.query.relPath === 'string' ? req.query.relPath : ''
-      if (!relPath) {
-        return res.status(400).json({ error: 'relPath query param is required.' })
-      }
-      const abs = safeResolveInside(status.loreRoot, relPath)
-      if (!abs) {
-        return res.status(400).json({ error: 'relPath escapes the lore root.' })
-      }
-      if (path.basename(abs) === LORE_MARKER_FILENAME) {
-        return res.status(400).json({ error: 'The lore marker file cannot be deleted via this endpoint.' })
-      }
-      await fs.unlink(abs)
-      invalidateDocCache(abs)
-      res.json({ ok: true })
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code
-      if (code === 'ENOENT') {
-        return res.status(404).json({ error: 'File not found.' })
-      }
-      console.error('[api/lore/documents DELETE] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
-    }
-  })
-
-  // GET /api/lore/template — serves the canonical lore-doc template. Users
-  // download this from the Tome of Lore UI, fill in their entities, and drop
-  // the result into the lore folder. Self-documenting markdown — every
-  // optional field is annotated with a comment that the YAML parser ignores.
-  // Resolves the source template from the repo root.
-  router.get('/template', asyncRoute('api/lore/template', async (_req, res) => {
-    const templatePath = path.join(repoRoot(), 'server', 'features', 'lore', 'services', 'loreTemplate.md')
-    const content = await fs.readFile(templatePath, 'utf8')
-    res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
-    res.setHeader('Content-Disposition', 'attachment; filename="lore-template.md"')
-    res.send(content)
-  }))
-
-  // GET /api/lore/index — the cached alias-index snapshot. Returns 200 with
-  // a small `{ status: 'no-lore' }` body when the lore root isn't detected
-  // so the client doesn't have to special-case a 404.
-  router.get('/index', async (_req, res) => {
-    // Read-only Obsidian vault override — build the index fresh from the vault
-    // (cached layer is a follow-up; the vault is never written to).
-    const obsidian = await resolveObsidianSource()
-    if (obsidian) {
-      try {
-        const built = await buildObsidianAliasIndex(obsidian.vaultPath, obsidian.excludeDirs)
         return res.json({
           status: 'ok',
-          loreRoot: obsidian.vaultPath,
+          loreRoot: input.path,
+          index: await readAndBuildAliasIndex(input.path, input.excludeDirs),
+          ...(input.isOutput ? {} : { source: 'input-folder' }),
+        })
+      } catch (err) {
+        console.error('[api/lore/index input-folder] failed:', err)
+        return res.status(500).json(faultReply(err))
+      }
+    }
+    const obsidian = input
+    if (obsidian) {
+      try {
+        const built = await buildObsidianAliasIndex(obsidian.path, obsidian.excludeDirs)
+        return res.json({
+          status: 'ok',
+          loreRoot: obsidian.path,
           index: built.index,
           source: 'obsidian-vault',
           // The folder roles retrieval weighs notes by. Only present when the
@@ -532,7 +273,7 @@ export function loreRouter(): Router {
         })
       } catch (err) {
         console.error('[api/lore/index obsidian] failed:', err)
-        return res.status(500).json({ error: (err as Error).message })
+        return res.status(500).json(faultReply(err))
       }
     }
     const loreRoot = getCurrentLoreRoot()
@@ -541,98 +282,15 @@ export function loreRouter(): Router {
     }
     const index = getCachedAliasIndex()
     res.json({ status: 'ok', loreRoot, index })
-  })
+  }))
 
-  // GET /api/lore/migration/preview — dry-run the extract-aliases helper
-  // and surface the proposed frontmatter per file. NEVER writes. The client
-  // shows this as a diff in the "Lore Migration" card.
-  router.get('/migration/preview', async (_req, res) => {
-    const status = await requireLoreStatus(res)
-    if (!status) return
-    try {
-      const report = await runExtractAliases(status.loreRoot, false)
-      res.json({ ok: true, report })
-    } catch (err) {
-      console.error('[api/lore/migration/preview] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
-    }
-  })
-
-  // POST /api/lore/migration/apply — write the frontmatter in place.
-  // Each modified file gets a .bak sibling so the UI can offer per-file
-  // revert. Triggers an alias-index rebuild on success.
-  router.post('/migration/apply', async (_req, res) => {
-    const status = await requireLoreStatus(res)
-    if (!status) return
-    try {
-      const report = await runExtractAliases(status.loreRoot, true)
-      await forceRebuild()
-      res.json({ ok: true, report })
-    } catch (err) {
-      console.error('[api/lore/migration/apply] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
-    }
-  })
-
-  // POST /api/lore/migration/revert — restore <file>.bak → <file>.
-  // Body: { relPath: "Characters.md" }. The .bak file is removed after a
-  // successful restore.
-  router.post('/migration/revert', express.json(), async (req, res) => {
-    const status = await requireLoreStatus(res)
-    if (!status) return
-    const relPath = typeof req.body?.relPath === 'string' ? req.body.relPath : ''
-    if (!relPath) return res.status(400).json({ error: 'relPath required' })
-    const abs = safeResolveInside(status.loreRoot, relPath)
-    if (!abs) return res.status(400).json({ error: 'relPath escapes the lore root' })
-    const backup = `${abs}.bak`
-    try {
-      await fs.access(backup)
-    } catch {
-      return res.status(404).json({ error: 'No backup found for this file' })
-    }
-    try {
-      const original = await fs.readFile(backup, 'utf8')
-      await fs.writeFile(abs, original, 'utf8')
-      await fs.unlink(backup).catch(() => {})
-      invalidateDocCache(abs)
-      await forceRebuild()
-      res.json({ ok: true, relPath })
-    } catch (err) {
-      console.error('[api/lore/migration/revert] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
-    }
-  })
+  // GET /api/lore/cards — one short card per character, place or thing in the
+  // same lore, and the relationships it states ("Lore cards", pipeline goal
+  // G4). Code only, built from the files as they are now; read-only.
+  router.get('/cards', asyncRoute('api/lore/cards', async (req, res) => {
+    const cards = await activeLoreCards(campaignAsked(req))
+    res.json(cards ? { status: 'ok', cards } : { status: 'no-lore', cards: null })
+  }))
 
   return router
-}
-
-/** Invoke the extract-aliases.mjs script as a subprocess and return the
- *  parsed migration report. Spawning keeps the script's edit logic in one
- *  place (it's also useful as a CLI) instead of duplicating it in the
- *  router. The subprocess is short-lived and stays within the lore root. */
-async function runExtractAliases(
-  loreRoot: string,
-  apply: boolean,
-): Promise<unknown> {
-  // The script lives at <repoRoot>/scripts/lore/extract-aliases.mjs.
-  const scriptPath = path.join(repoRoot(), 'scripts', 'lore', 'extract-aliases.mjs')
-  const args = [scriptPath, loreRoot]
-  if (apply) args.push('--apply')
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(process.execPath, args, {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    let stderrBuf = ''
-    child.stderr.on('data', (b) => {
-      stderrBuf += b.toString('utf8')
-    })
-    child.on('error', reject)
-    child.on('exit', (code) => {
-      if (code === 0) resolve()
-      else reject(new Error(`extract-aliases exited ${code}: ${stderrBuf}`))
-    })
-  })
-  const reportPath = path.join(loreRoot, '.tusks-lore-migration.json')
-  const raw = await fs.readFile(reportPath, 'utf8')
-  return JSON.parse(raw)
 }

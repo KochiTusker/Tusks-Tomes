@@ -20,6 +20,7 @@
 // Isomorphic: the server stores and sanitises maps, the client builds the
 // request from a structure and renders the map into prompts.
 
+import { isWithin } from './folderChoices.js'
 import {
   cleanVaultRelPath,
   isFolderRole,
@@ -38,6 +39,8 @@ export type VaultFolderShape = {
   sampleTitles: string[]
   /** The most common section headings across a few of the folder's notes. */
   headings: string[]
+  /** How many smaller folders in it are described with it. */
+  joined?: number
 }
 
 /** Everything the map pass is allowed to see. Built read-only on the server;
@@ -48,6 +51,8 @@ export type VaultStructure = {
   aliasNoteCount: number
   /** Sorted by path. */
   folders: VaultFolderShape[]
+  /** Every one of them, also those described with the folder they are in. */
+  folderPaths: string[]
   /** Values of the `type:` frontmatter field, most common first. */
   noteTypes: Array<{ type: string; count: number }>
   /** Frontmatter keys observed across notes, most common first. */
@@ -73,9 +78,13 @@ export type StoredVaultMap = {
   fingerprint: string
   builtAt: string
   map: VaultMap
+  /** The folders the user left out as it was written: it says nothing of them. */
+  leftOut?: string[]
+  /** Of those, the ones left out before the user said so. */
+  excluded?: string[]
 }
 
-/** Answer of GET /api/obsidian/vault-map. */
+/** Answer of GET /api/input-folder/vault-map. */
 export type VaultMapStatus = {
   structure: VaultStructure
   fingerprint: string
@@ -136,7 +145,7 @@ export function renderVaultMap(map: VaultMap, excludeDirs: readonly string[] = [
   const lines: string[] = [
     'How this campaign vault is organised. Use it to decide which notes below are worth reading for this part of the session.',
   ]
-  const folders = map.folders.filter((f) => !excludeDirs.some((d) => f.path === d || f.path.startsWith(`${d}/`)))
+  const folders = map.folders.filter((f) => !excludeDirs.some((d) => isWithin(f.path, d)))
   if (folders.length > 0) {
     lines.push('', 'Folders:')
     for (const f of folders) {
@@ -167,6 +176,9 @@ export function renderVaultMap(map: VaultMap, excludeDirs: readonly string[] = [
  *   built-in list) covers, is written as `exclude`: a model that skips a row,
  *   or a vault with more folders than the map holds, must not turn template
  *   and planning folders into lore.
+ * - A folder is not excluded over one in it that the model gave another role, nor
+ *   over one that was only described with it (`joined`): that would take out
+ *   notes the model never said it of.
  * - The `(root)` row has no key in the format and is left out.
  *
  * Null when the model gave no role at all (a map written before roles
@@ -176,6 +188,7 @@ export function layoutFromMap(
   builtAt: string,
   scannedFolders: readonly string[],
   defaultExcludes: readonly string[],
+  joined: readonly string[] = [],
 ): VaultLayout | null {
   const scanned = new Set(scannedFolders.filter((f) => f !== '(root)' && cleanVaultRelPath(f) === f))
   const roles: Record<string, FolderRole> = {}
@@ -183,9 +196,14 @@ export function layoutFromMap(
     if (f.role && scanned.has(f.path)) roles[f.path] = f.role
   }
   if (Object.keys(roles).length === 0) return null
+  for (const [folder, role] of Object.entries(roles)) {
+    const inside = (f: string) => f !== folder && isWithin(f, folder)
+    const mixed = joined.some(inside) || Object.entries(roles).some(([f, other]) => inside(f) && other !== 'exclude')
+    if (role === 'exclude' && mixed) delete roles[folder]
+  }
   for (const folder of scanned) {
     if (roles[folder]) continue
-    if (defaultExcludes.some((d) => folder === d || folder.startsWith(`${d}/`))) roles[folder] = 'exclude'
+    if (defaultExcludes.some((d) => isWithin(folder, d))) roles[folder] = 'exclude'
   }
   return { version: VAULT_LAYOUT_VERSION, writtenBy: 'tusks-tomes', builtAt, roles }
 }

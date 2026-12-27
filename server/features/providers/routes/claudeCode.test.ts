@@ -1,73 +1,22 @@
-// Tests for the Claude Code subscription router + its pure helpers.
+// Tests for the Claude Code subscription router.
 //
 // Key invariants:
 //   - ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN are stripped from the child
 //     env so the CLI always resolves to the user's subscription, never a
 //     stray API key (which would silently bill the API).
-//   - `--output-format json` payloads parse into { text, usage, costUsd }.
 //   - A non-zero exit / is_error / malformed JSON surface as actionable
 //     HTTP errors rather than an empty 200.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockSpawn, resetSpawnMock, spawnCalls, whenCommand } from '../../../testing/spawnMock.js'
-import { claudeCodeArgs } from './claudeCode.js'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import os from 'node:os'
+import { claudeCodeArgs } from '../services/claudeCodeCli.js'
 import { withRouter } from '../../../testing/httpFixture.js'
 
 vi.mock('node:child_process', () => mockSpawn())
 
 beforeEach(() => resetSpawnMock())
-
-describe('parseClaudeJson', () => {
-  it('extracts text + usage + cost from a success payload', async () => {
-    const { parseClaudeJson } = await import('./claudeCode.js')
-    const out = parseClaudeJson(
-      JSON.stringify({
-        type: 'result',
-        is_error: false,
-        result: 'the chronicle',
-        usage: { input_tokens: 11, output_tokens: 22 },
-        total_cost_usd: 0.0042,
-      }),
-    )
-    expect(out).toEqual({
-      text: 'the chronicle',
-      usage: { inputTokens: 11, outputTokens: 22 },
-      costUsd: 0.0042,
-    })
-  })
-
-  it('defaults usage to zero when absent', async () => {
-    const { parseClaudeJson } = await import('./claudeCode.js')
-    const out = parseClaudeJson(JSON.stringify({ result: 'x' }))
-    expect(out.usage).toEqual({ inputTokens: 0, outputTokens: 0 })
-  })
-
-  it('throws on is_error with the CLI message', async () => {
-    const { parseClaudeJson } = await import('./claudeCode.js')
-    expect(() => parseClaudeJson(JSON.stringify({ is_error: true, result: 'usage limit reached' }))).toThrow(
-      /usage limit reached/,
-    )
-  })
-
-  it('throws on malformed JSON', async () => {
-    const { parseClaudeJson } = await import('./claudeCode.js')
-    expect(() => parseClaudeJson('not json')).toThrow(/valid JSON/)
-  })
-})
-
-describe('childEnvWithoutApiKeys', () => {
-  it('strips ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN, keeps others', async () => {
-    const { childEnvWithoutApiKeys } = await import('./claudeCode.js')
-    const out = childEnvWithoutApiKeys({
-      ANTHROPIC_API_KEY: 'sk-ant-secret',
-      ANTHROPIC_AUTH_TOKEN: 'tok',
-      PATH: '/usr/bin',
-    })
-    expect(out.ANTHROPIC_API_KEY).toBeUndefined()
-    expect(out.ANTHROPIC_AUTH_TOKEN).toBeUndefined()
-    expect(out.PATH).toBe('/usr/bin')
-  })
-})
 
 describe('POST /generate', () => {
   const savedKey = process.env.ANTHROPIC_API_KEY
@@ -112,6 +61,95 @@ describe('POST /generate', () => {
     expect(call?.options.cwd).toBeTruthy()
     expect(String(call?.options.cwd)).toContain('tusks-tomes-claude-sandbox')
     expect(String(call?.options.cwd)).not.toBe(process.cwd())
+  })
+
+  it('hands the stable part over as a system-prompt file, never on argv, and removes the file', async () => {
+    let seenFile = ''
+    let seenText = ''
+    whenCommand('claude', (call) => {
+      const i = call.args.indexOf('--append-system-prompt-file')
+      seenFile = String(call.args[i + 1]).replace(/^"|"$/g, '')
+      seenText = readFileSync(seenFile, 'utf8')
+      return { code: 0, stdout: JSON.stringify({ result: 'ok', usage: { input_tokens: 1, output_tokens: 1 } }) }
+    })
+    const { claudeCodeRouter } = await import('./claudeCode.js')
+    await withRouter('/api/claude-code', claudeCodeRouter(), async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'sonnet', system: 'LORE; rm -rf "$HOME" & echo %PATH%', prompt: 'chunk one' }),
+      })
+      expect(res.status).toBe(200)
+    })
+    const call = spawnCalls().find((c) => c.command === 'claude')
+    expect(seenText).toBe('LORE; rm -rf "$HOME" & echo %PATH%')
+    expect(call?.args.join(' ')).not.toContain('LORE')
+    expect(call?.args.slice(0, claudeCodeArgs('sonnet', process.platform).length)).toEqual(
+      claudeCodeArgs('sonnet', process.platform),
+    )
+    // Only the per-chunk part goes over stdin.
+    expect(call?.stdin).toBe('chunk one')
+    // The file is gone once the CLI has finished.
+    await new Promise((r) => setTimeout(r, 20))
+    expect(existsSync(seenFile)).toBe(false)
+  })
+
+  it('sends everything in one piece over stdin when the path cannot be passed safely', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    const tmp = process.env.TMP
+    const tmpdir = process.env.TMPDIR
+    // A temp folder cmd.exe would still read inside quotes.
+    process.env.TMPDIR = process.env.TMP = `${os.tmpdir()}/100%`
+    mkdirSync(process.env.TMPDIR, { recursive: true })
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    try {
+      whenCommand('claude', () => ({ code: 0, stdout: JSON.stringify({ result: 'ok', usage: {} }) }))
+      const { claudeCodeRouter } = await import('./claudeCode.js')
+      await withRouter('/api/claude-code', claudeCodeRouter(), async (baseUrl) => {
+        const res = await fetch(`${baseUrl}/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'sonnet', system: 'LORE', prompt: 'chunk one' }),
+        })
+        expect(res.status).toBe(200)
+      })
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+      if (tmp === undefined) delete process.env.TMP
+      else process.env.TMP = tmp
+      if (tmpdir === undefined) delete process.env.TMPDIR
+      else process.env.TMPDIR = tmpdir
+    }
+    const call = spawnCalls().find((c) => c.command === 'claude')
+    expect(call?.args).not.toContain('--append-system-prompt-file')
+    expect(call?.stdin).toBe('LORE\n\nchunk one')
+  })
+
+  it('names the switch when a CLI too old for the system-prompt file refuses it', async () => {
+    whenCommand('claude', () => ({ code: 1, stderr: "error: unknown option '--append-system-prompt-file'" }))
+    const { claudeCodeRouter } = await import('./claudeCode.js')
+    await withRouter('/api/claude-code', claudeCodeRouter(), async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'sonnet', system: 'LORE', prompt: 'chunk one' }),
+      })
+      expect(res.status).toBe(502)
+      expect((await res.json()).error).toMatch(/Cache the lore on Claude Code/)
+    })
+  })
+
+  it('rejects a system part that is not text', async () => {
+    const { claudeCodeRouter } = await import('./claudeCode.js')
+    await withRouter('/api/claude-code', claudeCodeRouter(), async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'sonnet', system: ['x'], prompt: 'hello' }),
+      })
+      expect(res.status).toBe(400)
+    })
+    expect(spawnCalls().length).toBe(0)
   })
 
   it('does NOT kill a slow child when the request body stream closes early (regression)', async () => {
@@ -237,57 +275,6 @@ describe('POST /generate', () => {
 // under test are the DOCUMENTED CLI outputs (docs + issue tracker, 2026-08):
 // the JSON wrapper's { is_error, result, api_error_status } and the known
 // human message strings, plus the legacy "…limit reached|<epoch>" form.
-describe('detectUsageLimit', () => {
-  it('flags the documented JSON wrapper with api_error_status 429', async () => {
-    const { detectUsageLimit } = await import('./claudeCode.js')
-    const out = detectUsageLimit(
-      JSON.stringify({
-        type: 'result',
-        is_error: true,
-        result: "This request would exceed your account's rate limit. Please try again later.",
-        api_error_status: 429,
-      }),
-    )
-    expect(out.limited).toBe(true)
-  })
-
-  it('flags the known human limit messages in plain text (stderr path)', async () => {
-    const { detectUsageLimit } = await import('./claudeCode.js')
-    expect(detectUsageLimit("You've hit your limit · resets 3:45pm").limited).toBe(true)
-    expect(detectUsageLimit("You're out of extra usage. Add more at claude.ai/settings/usage").limited).toBe(true)
-    expect(detectUsageLimit('Claude AI usage limit reached|1754500000').limited).toBe(true)
-  })
-
-  it('parses the legacy reset epoch into ISO (seconds and millis)', async () => {
-    const { detectUsageLimit } = await import('./claudeCode.js')
-    const secs = detectUsageLimit('Claude AI usage limit reached|1754500000')
-    expect(secs.resetsAt).toBe(new Date(1754500000 * 1000).toISOString())
-    const millis = detectUsageLimit('Claude AI usage limit reached|1754500000000')
-    expect(millis.resetsAt).toBe(new Date(1754500000000).toISOString())
-  })
-
-  it('NEVER flags generated content inside a successful JSON payload', async () => {
-    const { detectUsageLimit } = await import('./claudeCode.js')
-    // The result field of a success payload is MODEL OUTPUT. A chronicle
-    // that happens to mention rate limits must not read as exhaustion.
-    const out = detectUsageLimit(
-      JSON.stringify({
-        type: 'result',
-        is_error: false,
-        result: 'The wizard explained the rate limit on teleportation, a usage limit reached only by gods.',
-      }),
-    )
-    expect(out.limited).toBe(false)
-  })
-
-  it('ignores ordinary failures', async () => {
-    const { detectUsageLimit } = await import('./claudeCode.js')
-    expect(detectUsageLimit('Invalid API key · Please run /login').limited).toBe(false)
-    expect(detectUsageLimit('').limited).toBe(false)
-    expect(detectUsageLimit('terminated by signal SIGKILL').limited).toBe(false)
-  })
-})
-
 describe('POST /generate — usage-limit → typed 429', () => {
   it('classifies a non-zero exit with limit text on stderr as 429 usage_limit', async () => {
     whenCommand('claude', () => ({ code: 1, stderr: "You've hit your limit · resets 3:45pm" }))
@@ -364,95 +351,6 @@ describe('POST /generate — usage-limit → typed 429', () => {
   })
 })
 
-describe('isPromptTooLong', () => {
-  it('matches the structured terminal_reason the CLI wrapper carries', async () => {
-    const { isPromptTooLong } = await import('./claudeCode.js')
-    const payload =
-      '{"is_error":true,"duration_api_ms":0,"num_turns":1,' +
-      '"stop_reason":"stop_sequence","terminal_reason":"prompt_too_long"}'
-    expect(isPromptTooLong(payload)).toBe(true)
-  })
-
-  it('matches the prose forms the API returns', async () => {
-    const { isPromptTooLong } = await import('./claudeCode.js')
-    expect(isPromptTooLong('prompt is too long: 781019 tokens > 200000 maximum')).toBe(true)
-    expect(isPromptTooLong('input length and `max_tokens` exceed context limit')).toBe(true)
-  })
-
-  it('does not fire on an unrelated failure', async () => {
-    const { isPromptTooLong } = await import('./claudeCode.js')
-    expect(isPromptTooLong('Claude Code CLI not found')).toBe(false)
-    expect(isPromptTooLong('')).toBe(false)
-  })
-
-  it('is distinct from a usage limit — the two need opposite advice', async () => {
-    const { isPromptTooLong, detectUsageLimit } = await import('./claudeCode.js')
-    const limit = '{"is_error":true,"result":"You have hit your limit","api_error_status":429}'
-    expect(isPromptTooLong(limit)).toBe(false)
-    expect(detectUsageLimit(limit).limited).toBe(true)
-  })
-})
-
-describe('promptTooLongMessage', () => {
-  it('states the size that was sent and the setting that reduces it', async () => {
-    const { promptTooLongMessage } = await import('./claudeCode.js')
-    const msg = promptTooLongMessage(2_733_566, 'claude-opus-5')
-    expect(msg).toContain('claude-opus-5')
-    expect(msg).toContain('2,733,566')
-    expect(msg).toContain('Trim lore to what the session references')
-  })
-})
-
-describe('cliErrorMessage', () => {
-  // The real wrapper puts ~600 characters of usage counters before `result`.
-  const wrapper = (result: string) =>
-    JSON.stringify({
-      is_error: true,
-      usage: { input_tokens: 0, output_tokens: 0, padding: 'x'.repeat(700) },
-      terminal_reason: 'api_error',
-      result,
-    })
-
-  it('surfaces the message that raw truncation would cut off', async () => {
-    const { cliErrorMessage } = await import('./claudeCode.js')
-    expect(cliErrorMessage(wrapper('model not available on your plan'))).toBe(
-      'model not available on your plan',
-    )
-  })
-
-  it('tells the user to sign in again when the session has expired', async () => {
-    const { cliErrorMessage } = await import('./claudeCode.js')
-    const msg = cliErrorMessage(
-      wrapper('Failed to authenticate: OAuth session expired and could not be refreshed'),
-    )
-    expect(msg).toContain('OAuth session expired')
-    expect(msg).toContain('Sign in again under Settings')
-  })
-
-  it('returns null for output that is not an error wrapper', async () => {
-    const { cliErrorMessage } = await import('./claudeCode.js')
-    expect(cliErrorMessage('not json')).toBeNull()
-    expect(cliErrorMessage(JSON.stringify({ is_error: false, result: 'ok' }))).toBeNull()
-  })
-})
-
-describe('claudeCodeArgs', () => {
-  const flags = (none: string) => [
-    '-p', '--output-format', 'json', '--model', 'sonnet',
-    '--tools', none,
-    '--strict-mcp-config',
-    '--disable-slash-commands',
-    '--setting-sources', none,
-  ]
-  it('passes a real empty string for "no tools / no setting sources" off Windows', () => {
-    expect(claudeCodeArgs('sonnet', 'linux')).toEqual(flags(''))
-    expect(claudeCodeArgs('sonnet', 'darwin')).toEqual(flags(''))
-  })
-  it('passes a literal pair of quotes on Windows so cmd.exe keeps the empty value', () => {
-    expect(claudeCodeArgs('sonnet', 'win32')).toEqual(flags('""'))
-  })
-})
-
 describe('sign-in and sign-out from Settings', () => {
   it('sign-in starts `claude auth login` without API keys, and a bad code is refused before Claude Code sees it', async () => {
     process.env.ANTHROPIC_API_KEY = 'sk-ant-should-be-stripped'
@@ -489,7 +387,29 @@ describe('sign-in and sign-out from Settings', () => {
     expect(spawnCalls().some((c) => c.command === 'claude' && c.args.join(' ') === 'auth logout')).toBe(true)
   })
 
-  it('counts a long-lived token in CLAUDE_CODE_OAUTH_TOKEN as signed in', async () => {
+  it.each([
+    ['an account on a plan', { loggedIn: true, authMethod: 'claude.ai' }, true],
+    ['a long-lived token', { loggedIn: true, authMethod: 'oauth_token' }, true],
+    ['an API key', { loggedIn: true, authMethod: 'api_key' }, false],
+    ['a way of paying it did not have before', { loggedIn: true, authMethod: 'something_new' }, false],
+    ['nobody', { loggedIn: false, authMethod: 'none' }, false],
+  ])('asks Claude Code who is signed in: %s', async (_who, answer, authenticated) => {
+    whenCommand('claude', (call) =>
+      call.args[0] === 'auth'
+        ? { code: answer.loggedIn ? 0 : 1, stdout: JSON.stringify(answer) }
+        : { code: 0, stdout: '2.1.358 (Claude Code)' })
+    const { claudeCodeStatus } = await import('./claudeCode.js')
+    process.env.ANTHROPIC_API_KEY = 'sk-ant-should-be-stripped'
+    try {
+      expect(await claudeCodeStatus(true)).toMatchObject({ installed: true, authenticated })
+    } finally {
+      delete process.env.ANTHROPIC_API_KEY
+    }
+    const asked = spawnCalls().find((c) => c.args.join(' ') === 'auth status')
+    expect(asked?.options.env).not.toHaveProperty('ANTHROPIC_API_KEY')
+  })
+
+  it('counts a long-lived token in CLAUDE_CODE_OAUTH_TOKEN as signed in, with a version that cannot be asked', async () => {
     whenCommand('claude', () => ({ code: 0, stdout: '2.1.330 (Claude Code)' }))
     const { claudeCodeStatus } = await import('./claudeCode.js')
     process.env.CLAUDE_CODE_OAUTH_TOKEN = 'sk-ant-oat01-test'
@@ -498,5 +418,36 @@ describe('sign-in and sign-out from Settings', () => {
     } finally {
       delete process.env.CLAUDE_CODE_OAUTH_TOKEN
     }
+  })
+})
+
+describe('POST /generate: Claude declined', () => {
+  const answerTo = async (run: { code: number; stdout?: string; stderr?: string }) => {
+    whenCommand('claude', () => run)
+    const { claudeCodeRouter } = await import('./claudeCode.js')
+    let answer: { status: number; code?: string } = { status: 0 }
+    await withRouter('/api/claude-code', claudeCodeRouter(), async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'sonnet', prompt: 'hello' }),
+      })
+      answer = { status: res.status, code: ((await res.json()) as { code?: string }).code }
+    })
+    return answer
+  }
+  const said = 'API Error: Claude Code is unable to respond to this request, which appears to violate our Usage Policy'
+
+  it.each([
+    ['an error reply at exit 1', { code: 1, stdout: JSON.stringify({ is_error: true, result: said }) }],
+    ['an error reply at exit 0', { code: 0, stdout: JSON.stringify({ is_error: true, result: said }) }],
+    ['words on stderr', { code: 1, stderr: said }],
+    ['a refusal stop reason', { code: 0, stdout: JSON.stringify({ is_error: false, result: '', stop_reason: 'refusal' }) }],
+  ])('answers %s as refused', async (_name, run) => {
+    expect(await answerTo(run)).toEqual({ status: 422, code: 'refused' })
+  })
+
+  it('leaves a reply that uses the same words alone', async () => {
+    expect((await answerTo({ code: 0, stdout: JSON.stringify({ is_error: false, result: said }) })).status).toBe(200)
   })
 })

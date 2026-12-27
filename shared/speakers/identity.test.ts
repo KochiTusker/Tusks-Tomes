@@ -105,21 +105,21 @@ describe('findSpeakerFor', () => {
   // track-index id. Without the display-name fallback every player and
   // character name they had entered would stop applying to new uploads.
   const saved = [
-    { discordUserId: '3', discordDisplayName: 'dicegoblin', characterName: 'Brody' },
-    { discordUserId: 'u_abc', discordDisplayName: 'lanternfly', characterName: 'Kaziel' },
+    { discordUserId: '3', discordDisplayName: 'dicegoblin', characterName: 'PC-Alpha' },
+    { discordUserId: 'u_abc', discordDisplayName: 'lanternfly', characterName: 'PC-Beta' },
     { discordUserId: '9', characterName: 'No display name' },
   ]
 
   it('matches on id when present', () => {
-    expect(findSpeakerFor(saved, 'u_abc', 'lanternfly')?.characterName).toBe('Kaziel')
+    expect(findSpeakerFor(saved, 'u_abc', 'lanternfly')?.characterName).toBe('PC-Beta')
   })
 
   it('falls back to display name for a legacy-keyed row', () => {
-    expect(findSpeakerFor(saved, 'u_new', 'dicegoblin')?.characterName).toBe('Brody')
+    expect(findSpeakerFor(saved, 'u_new', 'dicegoblin')?.characterName).toBe('PC-Alpha')
   })
 
   it('is case-insensitive on the display name', () => {
-    expect(findSpeakerFor(saved, 'u_new', ' DiceGoblin ')?.characterName).toBe('Brody')
+    expect(findSpeakerFor(saved, 'u_new', ' DiceGoblin ')?.characterName).toBe('PC-Alpha')
   })
 
   it('prefers an id match over a display-name match', () => {
@@ -141,19 +141,19 @@ describe('findSpeakerFor', () => {
 // whitespace folding, ambiguity, and both "no match" paths.
 describe('findSpeakerFor — lookup order', () => {
   const ROWS = [
-    { discordUserId: '3', discordDisplayName: 'dicegoblin', characterName: 'Brody' },
-    { discordUserId: 'u_abc', discordDisplayName: 'lanternfly', characterName: 'Kaziel' },
+    { discordUserId: '3', discordDisplayName: 'dicegoblin', characterName: 'PC-Alpha' },
+    { discordUserId: 'u_abc', discordDisplayName: 'lanternfly', characterName: 'PC-Beta' },
     { discordUserId: '9', characterName: 'no-display-name' },
     { discordUserId: 'x', discordDisplayName: 'dup', characterName: 'first-dup' },
     { discordUserId: 'y', discordDisplayName: 'dup', characterName: 'second-dup' },
     { discordUserId: 'z', discordDisplayName: '  Padded  ', characterName: 'padded' },
   ]
   const CASES: [string, string | undefined, string | undefined][] = [
-    ['u_abc', 'lanternfly', 'Kaziel'],
-    ['u_new', 'dicegoblin', 'Brody'],
-    ['u_new', ' DiceGoblin ', 'Brody'],
+    ['u_abc', 'lanternfly', 'PC-Beta'],
+    ['u_new', 'dicegoblin', 'PC-Alpha'],
+    ['u_new', ' DiceGoblin ', 'PC-Alpha'],
     ['u_new', 'PADDED', 'padded'],
-    ['3', 'anything', 'Brody'],
+    ['3', 'anything', 'PC-Alpha'],
     ['9', undefined, 'no-display-name'],
     ['9', '', 'no-display-name'],
     ['unknown', undefined, undefined],

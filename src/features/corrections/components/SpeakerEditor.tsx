@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { LoadFailed } from './LoadFailed'
 import { Plus, Save, Trash2 } from 'lucide-react'
 import { Button } from '@/platform/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/platform/ui/card'
@@ -8,35 +9,65 @@ import { Label } from '@/platform/ui/label'
 import {
   getSpeakers,
   putSpeakers,
+  latestSpeakers,
   subscribeSpeakers,
   type Speaker,
   type SpeakersDocument,
 } from '@/features/corrections/lib/speakers'
+import { CHANGED_ELSEWHERE, rowsAfterSave, unsavedEdits, withChangesElsewhere } from '@/features/corrections/lib/unsavedEdits'
+import { placeName } from '@/platform/lib/look'
 
 const EMPTY: SpeakersDocument = { version: 1, speakers: [] }
+
+const unsavedSpeakers = unsavedEdits<SpeakersDocument>()
+
+/** A row the user has typed in that cannot be saved until it has a Speaker ID. */
+function needsId(s: Speaker): boolean {
+  return (
+    !s.discordUserId.trim() &&
+    !!(s.discordDisplayName?.trim() || s.playerName.trim() || s.characterName.trim())
+  )
+}
 
 export function SpeakerEditor() {
   const [doc, setDoc] = useState<SpeakersDocument>(EMPTY)
   const [loading, setLoading] = useState(true)
+  // A list that never loaded looks empty. Saving that would replace the real
+  // one, so there is nothing to edit or save until it has loaded.
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
+  // The saved list this editor started from.
+  const base = useRef(EMPTY)
 
   useEffect(() => {
     let cancelled = false
     getSpeakers()
       .then((d) => {
         if (cancelled) return
-        setDoc(d)
+        base.current = d
+        const back = unsavedSpeakers.bringBack(d)
+        if (back === 'changed elsewhere') toast.warning(`The speaker list ${CHANGED_ELSEWHERE}`)
+        const edits = back && back !== 'changed elsewhere' ? back.doc : null
+        setDoc(edits ?? d)
+        setDirty(edits !== null)
+        setFailed(false)
         setLoading(false)
       })
-      .catch((err) => {
+      .catch(() => {
+        // The card says so, in place of the list.
         if (cancelled) return
-        toast.error(`Failed to load speakers: ${(err as Error).message}`)
+        setFailed(true)
         setLoading(false)
       })
     const unsubscribe = subscribeSpeakers((next) => {
+      setFailed(false)
       setDirty((isDirty) => {
-        if (!isDirty) setDoc(next)
+        if (!isDirty) {
+          base.current = next
+          setDoc(next)
+        }
         return isDirty
       })
     })
@@ -44,11 +75,12 @@ export function SpeakerEditor() {
       cancelled = true
       unsubscribe()
     }
-  }, [])
+  }, [attempt])
 
   function update(next: SpeakersDocument) {
     setDoc(next)
     setDirty(true)
+    unsavedSpeakers.keep(base.current, next)
   }
 
   function updateRow(index: number, patch: Partial<Speaker>) {
@@ -78,9 +110,14 @@ export function SpeakerEditor() {
   async function save() {
     setSaving(true)
     try {
+      const now = await latestSpeakers()
+      const elsewhere = JSON.stringify(now.speakers) !== JSON.stringify(base.current.speakers)
+      const all = elsewhere
+        ? withChangesElsewhere(base.current.speakers, doc.speakers, now.speakers, (s) => s.discordUserId, (s) => !!s.discordUserId.trim())
+        : doc.speakers
       const cleaned: SpeakersDocument = {
         version: 1,
-        speakers: doc.speakers
+        speakers: all
           .map((s) => ({
             discordUserId: s.discordUserId.trim(),
             discordDisplayName: s.discordDisplayName?.trim() || undefined,
@@ -90,9 +127,26 @@ export function SpeakerEditor() {
           .filter((s) => s.discordUserId),
       }
       const saved = await putSpeakers(cleaned)
-      setDoc(saved)
-      setDirty(false)
-      toast.success('Speakers saved.')
+      // Rows without an ID stay on screen, in place, so nothing typed is lost.
+      const speakers = rowsAfterSave(all, saved.speakers, {
+        ready: (s) => !!s.discordUserId.trim(),
+        begun: needsId,
+      })
+      const unsaved = speakers.filter(needsId).length
+      base.current = saved
+      setDoc({ ...saved, speakers })
+      setDirty(unsaved > 0)
+      if (unsaved > 0) unsavedSpeakers.keep(saved, { ...saved, speakers })
+      else unsavedSpeakers.drop()
+      if (unsaved === 0) {
+        toast.success(elsewhere ? 'Speakers saved, with the changes from your other window.' : 'Speakers saved.')
+      } else {
+        toast.warning(
+          unsaved === 1
+            ? '1 speaker is not saved: it has no Speaker ID. Add one, then Save.'
+            : `${unsaved} speakers are not saved: they have no Speaker ID. Add one to each, then Save.`
+        )
+      }
     } catch (err) {
       toast.error(`Save failed: ${(err as Error).message}`)
     } finally {
@@ -106,17 +160,15 @@ export function SpeakerEditor() {
         <div>
           <CardTitle>Speakers</CardTitle>
           <CardDescription>
-            Map speaker IDs to player and character names. When you upload
-            a Craig zip the speaker IDs are populated automatically from
-            the per-track filenames; you fill in the player and character
-            names. The transcriber uses this to tag each line with the
-            speaker.
+            Who plays whom, so the transcript says who spoke. Names
+            you save beside a recording&apos;s transcript are kept here, and
+            used again next time. One list for every campaign for now.
           </CardDescription>
         </div>
         <Button
           variant="default"
           size="sm"
-          disabled={!dirty || saving || loading}
+          disabled={!dirty || saving || loading || failed}
           onClick={save}
         >
           <Save className="mr-2 h-4 w-4" />
@@ -126,6 +178,14 @@ export function SpeakerEditor() {
       <CardContent className="space-y-4">
         {loading ? (
           <p className="text-sm text-muted-foreground">Loading speakers…</p>
+        ) : failed ? (
+          <LoadFailed
+            what="speaker list"
+            onRetry={() => {
+              setLoading(true)
+              setAttempt((n) => n + 1)
+            }}
+          />
         ) : (
           <>
             <div className="flex items-center justify-end">
@@ -136,9 +196,8 @@ export function SpeakerEditor() {
             </div>
             {doc.speakers.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No speakers yet. Upload a Craig multitrack zip via the
-                Sessions tab to auto-populate this list, or add rows
-                manually.
+                No speakers yet. Add a recording on the {placeName('upload')} and
+                save its names there, or add them here.
               </p>
             ) : (
               <ul className="space-y-3">
@@ -192,7 +251,7 @@ export function SpeakerEditor() {
                           <Label htmlFor={`display-${i}`}>Track display name</Label>
                           <Input
                             id={`display-${i}`}
-                            placeholder="wyldfyre_dm"
+                            placeholder="tidelament_dm"
                             value={speaker.discordDisplayName ?? ''}
                             onChange={(e) =>
                               updateRow(i, { discordDisplayName: e.target.value })
@@ -203,7 +262,7 @@ export function SpeakerEditor() {
                           <Label htmlFor={`player-${i}`}>Player name</Label>
                           <Input
                             id={`player-${i}`}
-                            placeholder="Wyldfyre"
+                            placeholder="Tidelament"
                             value={speaker.playerName}
                             onChange={(e) =>
                               updateRow(i, { playerName: e.target.value })
@@ -214,7 +273,7 @@ export function SpeakerEditor() {
                           <Label htmlFor={`character-${i}`}>Character name</Label>
                           <Input
                             id={`character-${i}`}
-                            placeholder="Oskar"
+                            placeholder="Kacper"
                             value={speaker.characterName}
                             onChange={(e) =>
                               updateRow(i, { characterName: e.target.value })

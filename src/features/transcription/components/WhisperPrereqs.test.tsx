@@ -47,9 +47,28 @@ async function renderGate(info: SystemInfo | Error) {
 }
 
 describe('WhisperInstallPrecheck', () => {
+  it('a driver too old says so and what to update, and does not promise the card', async () => {
+    await renderGate(
+      sys({ gpu: { detected: true, name: 'RTX 3060', vramGb: 12, driver: '472.12', driverOk: false, source: 'nvidia-smi' } }),
+    )
+    expect(screen.getByText(/driver \(472\.12\) is too old/)).toBeTruthy()
+    expect(screen.getByText(/version 525 or newer/)).toBeTruthy()
+    expect(screen.queryByText(/transcription will use it/)).toBeNull()
+    const install = screen.getByRole('button', { name: /Download and install/i }) as HTMLButtonElement
+    expect(install.disabled).toBe(false)
+  })
+
+  it('a new enough driver still names the card and says it will be used', async () => {
+    await renderGate(
+      sys({ gpu: { detected: true, name: 'RTX 3060', vramGb: 12, driver: '552.44', driverOk: true, source: 'nvidia-smi' } }),
+    )
+    expect(screen.getByText(/transcription will use it/)).toBeTruthy()
+    expect(screen.queryByText(/too old/)).toBeNull()
+  })
+
   it('unsupported Python blocks before the download — no install button at all', async () => {
     await renderGate(sys({ python: { found: true, version: '3.13.12', supported: false } }))
-    expect(screen.getByText(/3\.13\.12 can't run Whisper/)).toBeTruthy()
+    expect(screen.getByText(/3\.13\.12 can't run transcription/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Download and install/i })).toBeNull()
     expect(screen.getByRole('button', { name: /Close/i })).toBeTruthy()
   })
@@ -73,6 +92,8 @@ describe('WhisperInstallPrecheck', () => {
 
   it('no NVIDIA card: the acknowledgement checkbox gates the install', async () => {
     const onProceed = await renderGate(sys({ gpu: { detected: false, source: null } }))
+    // The paid cloud route is named, with what leaves the computer.
+    expect(screen.getByText(/paid cloud option/).textContent).toMatch(/recording leaves this computer\. It is off unless you choose it/)
     expect(screen.getByText(/No dedicated graphics card/i)).toBeTruthy()
     const btn = screen.getByRole('button', { name: /Download and install/i }) as HTMLButtonElement
     expect(btn.disabled).toBe(true)

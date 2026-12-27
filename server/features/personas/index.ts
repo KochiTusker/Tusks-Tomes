@@ -4,3 +4,4 @@
 // they use; an import that would loop back through here stays deep and is
 // listed, with its reason, in engineering/tests/boundaries.allowlist.json.
 export { registerPersonasRoutes } from './routes/personas.js'
+export { buildSeedDocument } from './services/seed.js'

@@ -25,8 +25,8 @@
 // since that pattern is already production-validated.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GlossaryDocument } from '../../corrections/lib/glossary'
-import type { KBDocument } from './types'
+import type { GlossaryDocument } from '@shared/engine/corrections/glossary'
+import type { KBDocument } from '@shared/engine/lore/kbDocument'
 import { DEFAULT_RETRIEVAL_MAX_CHARS } from '@/features/lore'
 
 const mockProviderRef: { current: import('../../providers/lib/providers/mockProvider').MockProvider | null } = {
@@ -38,8 +38,8 @@ const glossaryDoc: GlossaryDocument = {
   contextualHints: [],
 }
 
-vi.mock('../../providers/lib/providers', async () => {
-  const actual = await vi.importActual<typeof import('../../providers/lib/providers')>('../../providers/lib/providers')
+vi.mock('@shared/engine/providers/providers/index', async () => {
+  const actual = await vi.importActual<typeof import('@shared/engine/providers/providers/index')>('@shared/engine/providers/providers/index')
   return {
     ...actual,
     ensureProvidersInitialized: vi.fn(async () => undefined),
@@ -54,8 +54,8 @@ vi.mock('../../providers/lib/providers', async () => {
   }
 })
 
-vi.mock('../../providers/lib/providers/settings', async () => {
-  const actual = await vi.importActual<typeof import('../../providers/lib/providers/settings')>('../../providers/lib/providers/settings')
+vi.mock('@shared/engine/providers/providers/settings', async () => {
+  const actual = await vi.importActual<typeof import('@shared/engine/providers/providers/settings')>('@shared/engine/providers/providers/settings')
   return {
     ...actual,
     isLocalProvider: vi.fn(() => false),
@@ -67,13 +67,13 @@ vi.mock('../../providers/lib/providers/settings', async () => {
   }
 })
 
-vi.mock('../../corrections/lib/glossary', () => ({
+vi.mock('@shared/engine/corrections/glossary', () => ({
   getGlossary: vi.fn(async () => glossaryDoc),
   subscribeGlossary: vi.fn(() => () => {}),
   putGlossary: vi.fn(),
 }))
 
-vi.mock('../../lore/lib/aliasIndexClient', () => ({
+vi.mock('@shared/engine/lore/aliasIndexClient', () => ({
   getAliasIndex: vi.fn(async () => null),
   getRetrievalProfile: vi.fn(async () => null),
 }))
@@ -85,11 +85,11 @@ import {
   runPhase4,
   runPhase6,
   type PipelineEvent,
-} from './pipeline'
+} from '@shared/engine/pipeline/pipeline'
 import { MockProvider, mockResponse } from '../../providers/lib/providers/mockProvider'
-import { chunkSizeFor } from './chunking'
+import { chunkSizeFor } from '@shared/engine/providers/chunking'
 import { TRANSCRIPT_24KB } from '../../../../test/fixtures/transcript-24kb'
-import type { PhaseId, DMQuestion, ExtrasOutput } from '@/features/pipeline/lib/types'
+import type { PhaseId, DMQuestion, ExtrasOutput } from '@shared/engine/pipeline/types'
 
 // ────────────────────── Mock responses per phase ──────────────────────
 //
@@ -98,8 +98,8 @@ import type { PhaseId, DMQuestion, ExtrasOutput } from '@/features/pipeline/lib/
 // (phase, chunkIndex) so we can assert per-call dispatch.
 
 const GROUNDED_PROSE_PER_CHUNK = (i: number) =>
-  `[Eamon (Aurelio)] In Waterdeep, Eamon rolls a perception check while Ingrid watches. ` +
-  `The party glances at the Sun Blade. The Crimson Cathedral looms over the square. ` +
+  `[Meera (Gaetan)] In Waterdeep, Meera rolls a perception check while Osagie watches. ` +
+  `The party glances at the Sun Blade. The Obsidian Spire looms over the square. ` +
   // Pad past 100 chars so the no-silent-empty assertion clears with margin.
   `Chunk #${i} grounded — additional canonical narrative padding to keep response length stable.`
 
@@ -107,23 +107,24 @@ const PHASE2_QUESTIONS_PER_CHUNK = (i: number) =>
   JSON.stringify([
     {
       id: `q-${i}-1`,
-      question: `What did Eamon actually do at the Crimson Cathedral in chunk ${i}?`,
+      question: `What did Meera actually do at the Obsidian Spire in chunk ${i}?`,
       context: `The grounded transcript suggests a perception check, but the raw says lunge.`,
     },
   ])
 
 const CHRONICLE_PROSE_PER_CHUNK = (i: number) =>
-  `The chronicle of chunk ${i} unfolds: Eamon stepped through the gates of the Crimson ` +
-  `Cathedral, the Sun Blade humming faintly at his hip. Ingrid followed, axe gleaming. ` +
-  `The party paused at the inscription, weighing what to do next under Waterdeep's red sun.`
+  `The chronicle of chunk ${i} unfolds: Meera stepped through the gates of the Obsidian ` +
+  `Spire, the Sun Blade humming faintly at his hip. Osagie followed, axe gleaming. ` +
+  // As long as a real part's prose: a sentence or two is taken for cut short.
+  `The party paused at the inscription, weighing what to do next under Waterdeep's red sun. `.repeat(8)
 
 const PHASE4_EXTRAS_PER_CHUNK = (i: number) =>
   JSON.stringify({
-    jests: [`Chunk ${i}: Eamon forgot to bring rope, again.`],
+    jests: [`Chunk ${i}: Meera forgot to bring rope, again.`],
     gore: [`Chunk ${i}: a guard fell from the rampart, splattering on cobblestone.`],
     quotes: [
       {
-        speaker: 'Eamon',
+        speaker: 'Meera',
         line: `That's the third time this week, chunk ${i}.`,
         kind: 'funny',
       },
@@ -133,14 +134,14 @@ const PHASE4_EXTRAS_PER_CHUNK = (i: number) =>
 const PHASE6_CONDENSE_PER_CHUNK = (i: number) =>
   JSON.stringify({
     narrative:
-      `Chunk ${i}: the party entered the Crimson Cathedral under Waterdeep's red sun, ` +
-      `Eamon leading with the Sun Blade. Ingrid followed, axe drawn. They paused at the ` +
+      `Chunk ${i}: the party entered the Obsidian Spire under Waterdeep's red sun, ` +
+      `Meera leading with the Sun Blade. Osagie followed, axe drawn. They paused at the ` +
       `inscription. Bones cracked under boots. A guard fell from the rampart. The party ` +
       `pressed on, weighing the riddle of the Withering Staff against the lure of gold. ` +
       `By the third bell they had decided — into the crypt, weapons ready, hope thin.`,
     bulletPoints: [
-      `Chunk ${i} — bullet A: party entered Cathedral`,
-      `Chunk ${i} — bullet B: Eamon found the inscription`,
+      `Chunk ${i} — bullet A: party entered the Spire`,
+      `Chunk ${i} — bullet B: Meera found the inscription`,
     ],
   })
 
@@ -151,7 +152,8 @@ function installPhaseHandler(provider: MockProvider, phase: PhaseId): void {
     // phase at a time with a fresh provider per phase.
     switch (phase) {
       case 'phase1_ground':
-        return mockResponse(GROUNDED_PROSE_PER_CHUNK(callIndex))
+        // With the part itself, as a grounding answers: less is taken for cut short.
+        return mockResponse(`${GROUNDED_PROSE_PER_CHUNK(callIndex)}\n${req.userPrompt}`)
       case 'phase2_audit':
         return mockResponse(PHASE2_QUESTIONS_PER_CHUNK(callIndex))
       case 'phase3_chronicle':
@@ -216,7 +218,7 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
     expect(TRANSCRIPT_24KB.length).toBeGreaterThan(20_000)
     expect(TRANSCRIPT_24KB.length).toBeLessThan(30_000)
     // Speaker brackets are present so the detach-pass has work to do.
-    expect(TRANSCRIPT_24KB).toMatch(/^\[Eamon \(Player\)\]/)
+    expect(TRANSCRIPT_24KB).toMatch(/^\[Meera \(Player\)\]/)
   })
 
   describe('Phase 1 — ground', () => {
@@ -497,6 +499,41 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
       expect(events.filter((e) => e.type === 'phase_complete')).toHaveLength(1)
     })
 
+    it('keeps the lines behind a jest only when the transcript has them, through curation too', async () => {
+      const said = [
+        { speaker: 'Meera', line: 'Did you feed the mule?' },
+        { speaker: 'Ragnhild', line: 'I always feed the mule.' },
+      ]
+      const p = makeProvider('phase4_extras')
+      p.generate = async (req) => ({
+        usage: { inputTokens: 1, outputTokens: 1 },
+        text: req.userPrompt.includes('You are the final editor')
+          ? '{"keep":["J1","J2"]}'
+          : JSON.stringify({
+              quotes: [],
+              jests: [
+                { moment: 'The mule was fed.', exchange: said },
+                { moment: 'The mule was not fed.', exchange: [said[0], { speaker: 'Ragnhild', line: 'Never once.' }] },
+              ],
+              gore: [{ moment: 'Teeth.', exchange: said }],
+            }),
+      })
+      const extras = await runPhase4({
+        kb: [],
+        groundedTranscript: '[Meera] Did you feed the mule?\n[Ragnhild] I always feed the mule.',
+        dmAnswers: {},
+        callbacks: { onEvent: () => {} },
+        cloudProvider: 'gemini',
+        geminiTier: 'paid',
+      })
+      expect(extras).toEqual({
+        jests: ['The mule was fed.', 'The mule was not fed.'],
+        gore: [],
+        quotes: [],
+        exchanges: { 'The mule was fed.': said },
+      })
+    })
+
     it('asks for only the chosen categories and keeps the others empty', async () => {
       const p = makeProvider('phase4_extras')
 
@@ -521,13 +558,13 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
   })
 
   describe('Phase 6 — condense', () => {
-    it('returns CondenseOutput { narrative, bulletPoints } when chronicle is supplied', async () => {
+    it('returns the condensed prose, without the bullets the reply had, when chronicle is supplied', async () => {
       makeProvider('phase6_condense')
       const cap = captureEvents()
       // Use the chronicle-shaped string from Phase 3's expected output as
       // the input here — it's all that matters; Phase 6 chunks on this.
       const chronicle = (
-        'Eamon walked into the Crimson Cathedral. Ingrid followed, axe in hand. ' +
+        'Meera walked into the Obsidian Spire. Osagie followed, axe in hand. ' +
         'The party paused at the inscription. They debated, then descended into the crypt. '
       ).repeat(30) // ~6000 chars so we definitely have ≥1 chunk
 
@@ -543,8 +580,7 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
       })
 
       expect(condensed.narrative.length).toBeGreaterThan(100)
-      expect(Array.isArray(condensed.bulletPoints)).toBe(true)
-      expect(condensed.bulletPoints.length).toBeGreaterThanOrEqual(1)
+      expect(condensed.bulletPoints).toEqual([])
 
       const events = eventsForPhase(cap.events, 'phase6_condense')
       expect(events.filter((e) => e.type === 'phase_start')).toHaveLength(1)
@@ -555,7 +591,7 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
     // multi-chunk condense.
     const TWO_CHUNK_CHRONICLE = Array.from(
       { length: 1300 },
-      (_, i) => `Paragraph ${i}: the party crossed the Crimson Cathedral's nave and argued about the Sun Blade.`,
+      (_, i) => `Paragraph ${i}: the party crossed the Obsidian Spire's nave and argued about the Sun Blade.`,
     ).join('\n\n')
 
     const runTwoChunkCondense = () =>
@@ -590,7 +626,6 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
 
       expect(provider.calls).toHaveLength(3)
       expect(condensed.narrative).toBe('OPENING of the session.\n\nLATER in the session.')
-      expect(condensed.bulletPoints).toEqual(['Opening bullet.', 'Later bullet.'])
     })
 
     it('fails loudly when a chunk is still unreadable after its retry', async () => {
@@ -604,7 +639,7 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
         ),
       )
 
-      await expect(runTwoChunkCondense()).rejects.toThrow(/chunk 1\/2 could not be read/)
+      await expect(runTwoChunkCondense()).rejects.toThrow(/part 1 of 2 of the short version could not be read/)
       expect(provider.calls).toHaveLength(3)
     })
 
@@ -719,6 +754,56 @@ describe('pipeline integration — all 6 phases on the 24KB fixture', () => {
         expect(ev.filter((e) => e.type === 'phase_start')).toHaveLength(1)
         expect(ev.filter((e) => e.type === 'phase_complete')).toHaveLength(1)
       }
+    })
+
+    it('hands the chronicle phase output to the condense prompt, and returns what condense wrote as the condensed chronicle', async () => {
+      const provider = new MockProvider({ name: 'gemini', nextDelayMs: 0 })
+      mockProviderRef.current = provider
+      const onEvent = () => {}
+
+      // Phase 3 writes a chronicle whose text can be told apart from anything else.
+      provider.setHandler((_req, i) => mockResponse(`CHRONICLE-HANDOFF-MARKER-${i}: Meera crossed the Obsidian Spire at dusk.${' The road went on.'.repeat(40)}`))
+      const chronicle = await runPhase3({
+        groundedTranscript: TRANSCRIPT_24KB,
+        dmQuestions: [],
+        dmAnswers: {},
+        kb: [],
+        callbacks: { onEvent },
+        cloudProvider: 'gemini',
+        geminiTier: 'paid',
+      })
+      expect(chronicle).toContain('CHRONICLE-HANDOFF-MARKER-0')
+      provider.reset()
+
+      // Phase 6 answers with text of its own.
+      provider.setHandler(() =>
+        mockResponse(
+          JSON.stringify({
+            narrative: 'CONDENSED-NARRATIVE-MARKER: the party crossed the cathedral at dusk.',
+            bulletPoints: ['CONDENSED-BULLET-MARKER: crossed the cathedral'],
+          }),
+        ),
+      )
+      const condensed = await runPhase6({
+        chronicle,
+        kb: [],
+        dmAnswers: {},
+        campaign: 'Test Campaign',
+        sessionNumber: 1,
+        callbacks: { onEvent },
+        cloudProvider: 'gemini',
+        geminiTier: 'paid',
+      })
+
+      // The condense prompt carries the chronicle phase's text.
+      expect(provider.calls.length).toBeGreaterThanOrEqual(1)
+      const sent = provider.calls.map((c) => `${c.req.systemPrompt}\n${c.req.cacheablePrefix ?? ''}\n${c.req.userPrompt}`).join('\n')
+      expect(sent).toContain('CHRONICLE-HANDOFF-MARKER-0: Meera crossed the Obsidian Spire at dusk.')
+
+      // What condense wrote is what comes back: not the chronicle, not a placeholder.
+      expect(condensed.narrative).toBe('CONDENSED-NARRATIVE-MARKER: the party crossed the cathedral at dusk.')
+      expect(condensed.bulletPoints).toEqual([])
+      expect(condensed.narrative).not.toContain('CHRONICLE-HANDOFF-MARKER')
     })
   })
 })

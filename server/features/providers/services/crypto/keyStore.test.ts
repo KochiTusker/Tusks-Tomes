@@ -85,7 +85,7 @@ describe('keystore — round-trip', () => {
 })
 
 describe('keystore — tamper-fail-closed', () => {
-  it('a flipped bit in authTag makes loadKeys throw', async () => {
+  it('a flipped bit in authTag makes loadKeys give nothing', async () => {
     const { setKey } = await import('./keyStore.js')
     await setKey('gemini', 'secret-12345')
 
@@ -110,10 +110,10 @@ describe('keystore — tamper-fail-closed', () => {
       }
     })
     const fresh = await import('./keyStore.js')
-    await expect(fresh.loadKeys()).rejects.toBeTruthy()
+    expect(await fresh.loadKeys()).toEqual({})
   })
 
-  it('a flipped bit in ciphertext makes loadKeys throw', async () => {
+  it('a flipped bit in ciphertext makes loadKeys give nothing', async () => {
     const { setKey } = await import('./keyStore.js')
     await setKey('gemini', 'secret-12345')
 
@@ -136,7 +136,7 @@ describe('keystore — tamper-fail-closed', () => {
       }
     })
     const fresh = await import('./keyStore.js')
-    await expect(fresh.loadKeys()).rejects.toBeTruthy()
+    expect(await fresh.loadKeys()).toEqual({})
   })
 })
 
@@ -147,7 +147,7 @@ describe('keystore — wrong-machine-fail-closed', () => {
   // attack would also rotate hostname/username, but the salt rotation
   // alone changes the derived key and is sufficient to prove the
   // decrypt fails closed.
-  it('a different salt makes loadKeys throw on the existing ciphertext', async () => {
+  it('a different salt makes loadKeys give nothing for the existing ciphertext', async () => {
     const { setKey } = await import('./keyStore.js')
     await setKey('gemini', 'secret-12345')
 
@@ -168,7 +168,7 @@ describe('keystore — wrong-machine-fail-closed', () => {
       }
     })
     const fresh = await import('./keyStore.js')
-    await expect(fresh.loadKeys()).rejects.toBeTruthy()
+    expect(await fresh.loadKeys()).toEqual({})
   })
 })
 
@@ -200,14 +200,14 @@ describe('keystore — missing file', () => {
 })
 
 describe('keystore — corrupt JSON', () => {
-  it('loadKeys rejects with a typed error when providers.enc is not JSON', async () => {
+  it('loadKeys gives nothing when providers.enc is not JSON', async () => {
     const file = path.join(WORK, 'providers.enc')
     await fs.writeFile(file, 'this is not json at all')
     const { loadKeys } = await import('./keyStore.js')
-    await expect(loadKeys()).rejects.toBeTruthy()
+    expect(await loadKeys()).toEqual({})
   })
 
-  it('loadKeys rejects when authTag field is missing', async () => {
+  it('loadKeys gives nothing when authTag field is missing', async () => {
     const { setKey } = await import('./keyStore.js')
     await setKey('gemini', 'g')
     const file = path.join(WORK, 'providers.enc')
@@ -227,10 +227,10 @@ describe('keystore — corrupt JSON', () => {
       }
     })
     const fresh = await import('./keyStore.js')
-    await expect(fresh.loadKeys()).rejects.toBeTruthy()
+    expect(await fresh.loadKeys()).toEqual({})
   })
 
-  it('loadKeys rejects when ciphertext field is missing', async () => {
+  it('loadKeys gives nothing when ciphertext field is missing', async () => {
     const { setKey } = await import('./keyStore.js')
     await setKey('gemini', 'g')
     const file = path.join(WORK, 'providers.enc')
@@ -250,10 +250,10 @@ describe('keystore — corrupt JSON', () => {
       }
     })
     const fresh = await import('./keyStore.js')
-    await expect(fresh.loadKeys()).rejects.toBeTruthy()
+    expect(await fresh.loadKeys()).toEqual({})
   })
 
-  it('loadKeys rejects when iv field is missing', async () => {
+  it('loadKeys gives nothing when iv field is missing', async () => {
     const { setKey } = await import('./keyStore.js')
     await setKey('gemini', 'g')
     const file = path.join(WORK, 'providers.enc')
@@ -273,7 +273,7 @@ describe('keystore — corrupt JSON', () => {
       }
     })
     const fresh = await import('./keyStore.js')
-    await expect(fresh.loadKeys()).rejects.toBeTruthy()
+    expect(await fresh.loadKeys()).toEqual({})
   })
 })
 

@@ -1,4 +1,4 @@
-import { promises as fs } from 'node:fs'
+import { constants, promises as fs } from 'node:fs'
 import path from 'node:path'
 
 export interface FileEntry {
@@ -8,10 +8,22 @@ export interface FileEntry {
   modifiedAt: string
 }
 
+/** A listed file's text. A link put in its place since is not followed. */
+export async function readListedFile(file: FileEntry): Promise<string | null> {
+  // Windows has no such flag.
+  const handle = await fs.open(file.path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)).catch(() => null)
+  try {
+    return handle && (await handle.readFile('utf8'))
+  } finally {
+    await handle?.close()
+  }
+}
+
 /**
  * The files in `dir` whose names pass `accept`, newest first. A missing or
  * unreadable directory is an empty list, and a file that vanishes between the
  * listing and the stat is left out, because the callers show a best-effort panel.
+ * So is anything but a plain file: a link could lead out of the folder.
  */
 export async function listFilesNewestFirst(dir: string, accept: (filename: string) => boolean): Promise<FileEntry[]> {
   let entries: string[]
@@ -23,8 +35,8 @@ export async function listFilesNewestFirst(dir: string, accept: (filename: strin
   const stats = await Promise.all(
     entries.filter(accept).map(async (filename) => {
       const fullPath = path.join(dir, filename)
-      const stat = await fs.stat(fullPath).catch(() => null)
-      if (!stat) return null
+      const stat = await fs.lstat(fullPath).catch(() => null)
+      if (!stat?.isFile()) return null
       return {
         filename,
         path: fullPath,

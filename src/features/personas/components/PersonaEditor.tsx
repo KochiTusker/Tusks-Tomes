@@ -13,6 +13,7 @@ import { Button } from '@/platform/ui/button'
 import { Input } from '@/platform/ui/input'
 import { Label } from '@/platform/ui/label'
 import { Textarea } from '@/platform/ui/textarea'
+import { useAskBeforeLeaving } from '@/platform/lib/leaveGuard'
 import { createPersona, PersonaValidationError, updatePersona } from '@/features/personas/lib/personas'
 import { validatePersona } from '@/features/personas/lib/personas/validate'
 import { PROMPT_SLOTS, REQUIRED_PLACEHOLDER } from '@/features/personas/lib/personas/types'
@@ -21,7 +22,7 @@ import type { Persona, PersonaPrompts, PromptSlot } from '@/features/personas/li
 const SLOT_META: Record<PromptSlot, { label: string; help: string }> = {
   phase3Cloud: {
     label: 'Phase 3 — Chronicle (cloud)',
-    help: 'Used when the active provider is Gemini, Claude, or OpenAI. The main narrative voice.',
+    help: 'Used with Gemini, OpenRouter, Claude Code or Codex. The main narrative voice.',
   },
   phase3Local: {
     label: 'Phase 3 — Chronicle (local LLM)',
@@ -33,7 +34,7 @@ const SLOT_META: Record<PromptSlot, { label: string; help: string }> = {
   },
   phase6Cloud: {
     label: 'Phase 5 — Condense (cloud)',
-    help: 'Produces the condensed narrative + recap bullets when condensing on a cloud provider.',
+    help: 'Produces the condensed narrative when condensing on a cloud provider.',
   },
   phase6Local: {
     label: 'Phase 5 — Condense (local LLM)',
@@ -62,9 +63,12 @@ export function PersonaEditor({ open, onClose, existing, initialDraft, onSaved }
     phase6Local: '',
   })
   const [saving, setSaving] = useState(false)
+  const [typed, setTyped] = useState(false)
+  useAskBeforeLeaving(open && typed)
 
   useEffect(() => {
     if (!open) return
+    setTyped(false)
     if (existing) {
       setName(existing.name)
       setDescription(existing.description)
@@ -129,7 +133,7 @@ export function PersonaEditor({ open, onClose, existing, initialDraft, onSaved }
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-4" onInput={() => setTyped(true)}>
           <div className="grid gap-2 sm:grid-cols-[1fr_2fr]">
             <div className="space-y-1.5">
               <Label htmlFor="persona-name">Name</Label>

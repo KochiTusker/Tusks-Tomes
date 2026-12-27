@@ -29,12 +29,14 @@ import {
   readAvailabilityCache,
   type AvailabilityCache as ProbeCache,
   type SlotAvailability,
-} from '../routes/modelProbe.js'
+} from './availabilityCache.js'
+import { codexSlot, knownCodexModels } from './codexModels.js'
+import { codexModelGone, isCodexModelGone } from '../../../../shared/models/codex.js'
 import { claudeCodeModelsFrom, CLAUDE_CODE_ALIASES, CLAUDE_CODE_BASELINE } from './claudeCodeModels.js'
 import { classifyGeminiTier } from '../../../../shared/models/geminiTier.js'
 import type { GeminiTier } from '../../../../shared/contracts/providers.js'
 import { readCachedCatalogue, type OpenRouterCatalogue } from './openrouterCatalogue.js'
-import { GEMINI_FLASH, GEMINI_FLASH_LITE, GEMINI_PRO, OPENROUTER_GPT_OSS_120B } from '../../../../shared/models/catalogue.js'
+import { GEMINI_FLASH, GEMINI_FLASH_LITE, GEMINI_PRO, OPENROUTER_STARTER_MODELS } from '../../../../shared/models/catalogue.js'
 
 export { classifyGeminiTier, type GeminiModelTier } from '../../../../shared/models/geminiTier.js'
 
@@ -45,9 +47,10 @@ export { classifyGeminiTier, type GeminiModelTier } from '../../../../shared/mod
 export type LegacyCloudProvider = 'gemini' | 'claude' | 'openai' | 'claudeCode' | 'codex' | 'openrouter'
 export type { GeminiTier }
 
-/** The probe cache plus `claudeCode`, a virtual slot with no key and no probe
- *  whose advertised list is derived from the OpenRouter catalogue. */
-export type AvailabilityCache = ProbeCache & { claudeCode?: SlotAvailability }
+/** The probe cache plus two virtual slots with no key and no probe:
+ *  `claudeCode`, whose advertised list is derived from the OpenRouter
+ *  catalogue, and `codex`, whose list is Codex's own. */
+export type AvailabilityCache = ProbeCache & { claudeCode?: SlotAvailability; codex?: SlotAvailability }
 
 /** Static fallback catalog. Only consulted when the probe cache has nothing
  *  for the relevant key slot — i.e. a fresh install, or a key the user has
@@ -56,35 +59,27 @@ export type AvailabilityCache = ProbeCache & { claudeCode?: SlotAvailability }
 export const KNOWN_MODELS: Record<LegacyCloudProvider, ReadonlySet<string>> = {
   gemini: new Set([
     // Floating aliases — always resolve to the newest model in the tier.
-    // Pricing is per TIER not per generation, so tracking latest is free.
     'gemini-pro-latest',
     'gemini-flash-latest',
     'gemini-flash-lite-latest',
     // Pinned ids (verified present on the ListModels API 2026-08).
     'gemini-3.6-flash',
     'gemini-3.5-flash',
-    'gemini-3.5-flash-lite',
-    'gemini-3.1-pro-preview',
     'gemini-3-pro-preview',
     'gemini-3-pro',
     GEMINI_PRO,
     GEMINI_FLASH,
     GEMINI_FLASH_LITE,
+    'gemini-2.5-pro',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
     'gemini-2.0-flash',
     'gemini-2.0-flash-lite',
   ]),
   // OpenRouter model ids are namespaced (`vendor/model`), and the live
   // catalogue at /api/v1/models is the real source — this is only what the
-  // picker falls back to before the first fetch. Kept deliberately short:
-  // every entry is unmoderated, supports structured outputs, and declares an
-  // output ceiling at or above MAX_OUTPUT_TOKENS.
-  openrouter: new Set([
-    OPENROUTER_GPT_OSS_120B,
-    'deepseek/deepseek-v4-flash',
-    'nvidia/nemotron-3.5-lightning',
-    'google/gemini-2.5-flash',
-    'google/gemini-2.5-pro',
-  ]),
+  // picker falls back to before the first fetch.
+  openrouter: new Set(OPENROUTER_STARTER_MODELS),
   claude: new Set([
     'claude-opus-4-7',
     'claude-opus-4-1',
@@ -101,13 +96,8 @@ export const KNOWN_MODELS: Record<LegacyCloudProvider, ReadonlySet<string>> = {
   // The full list is derived from the OpenRouter catalogue at load time —
   // see claudeCodeModels.ts. This is only the no-catalogue floor.
   claudeCode: new Set([...CLAUDE_CODE_ALIASES, ...CLAUDE_CODE_BASELINE]),
-  codex: new Set([
-    'default',
-    'gpt-5-codex',
-    'gpt-5',
-    'gpt-5-mini',
-    'o3',
-  ]),
+  // Codex names its own models (codexModels.ts).
+  codex: new Set(['default']),
 }
 
 /** Static-list check with a tier heuristic for Gemini.
@@ -123,10 +113,9 @@ export function isKnownModel(provider: LegacyCloudProvider, modelId: string): bo
   return false
 }
 
-/** Slot names the availability cache is keyed on. All but `claudeCode` are
- *  keystore slots with a probe behind them; `claudeCode` is virtual (see
- *  AvailabilityCache). `codex` has no slot and falls through to the static
- *  list. */
+/** Slot names the availability cache is keyed on. All but `claudeCode`
+ *  and `codex` are keystore slots with a probe behind them (see
+ *  AvailabilityCache). */
 export type AvailabilitySlot =
   | 'gemini'
   | 'geminiFallback'
@@ -134,6 +123,7 @@ export type AvailabilitySlot =
   | 'openai'
   | 'openrouter'
   | 'claudeCode'
+  | 'codex'
 
 /** Which cache slot(s) speak for a given (provider, tier) pair.
  *
@@ -151,6 +141,7 @@ export function slotsFor(provider: LegacyCloudProvider, tier?: GeminiTier): Avai
   if (provider === 'openai') return ['openai']
   if (provider === 'openrouter') return ['openrouter']
   if (provider === 'claudeCode') return ['claudeCode']
+  if (provider === 'codex') return ['codex']
   return []
 }
 
@@ -196,6 +187,7 @@ export function acceptModel(
 
   if (inaccessible) return inaccessible
   if (advertised) return { ok: true, source: 'advertised' }
+  if (provider === 'codex') return { ok: !isCodexModelGone(modelId, cache.codex), source: 'static' }
   return isKnownModel(provider, modelId)
     ? { ok: true, source: 'static' }
     : { ok: false, source: 'static' }
@@ -214,14 +206,15 @@ export function warningFor(
     return (
       `${field} '${modelId}' was tested against your ${provider} key and could not be reached${why}. ` +
       `Pipeline runs will fail at the LLM call. Pick a model the probe marked accessible, ` +
-      `or re-run the probe in Settings → API Keys if this is stale.`
+      `or re-run the probe in Settings → AI and models if this is stale.`
     )
   }
+  if (provider === 'codex') return codexModelGone(modelId)
   const sample = [...KNOWN_MODELS[provider]].slice(0, 4).join(', ')
   return (
     `${field} '${modelId}' is not in the known-models list for ${provider}, and no probe has ` +
     `verified it on your key. Pipeline runs may fail at the LLM call if this is a typo. ` +
-    `Run the probe in Settings → API Keys to check it for real. Known IDs include: ${sample}.`
+    `Run the probe in Settings → AI and models to check it for real. Known IDs include: ${sample}.`
   )
 }
 
@@ -268,5 +261,10 @@ export async function loadAvailabilityCache(): Promise<AvailabilityCache> {
     readAvailabilityCache().catch(() => ({}) as AvailabilityCache),
     readCachedCatalogue().catch(() => null),
   ])
-  return { ...withOpenRouterCatalogue(cache, catalogue), claudeCode: claudeCodeSlot(catalogue) }
+  return {
+    ...withOpenRouterCatalogue(cache, catalogue),
+    claudeCode: claudeCodeSlot(catalogue),
+    // The list as last read: a config write never waits on Codex either.
+    ...codexSlot(knownCodexModels()),
+  }
 }

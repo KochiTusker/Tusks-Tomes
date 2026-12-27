@@ -53,6 +53,10 @@ import sys
 import time
 from typing import Any, Callable, Iterable
 
+# Transcription sends nothing out. onnxruntime, which faster-whisper finds
+# speech with, reports usage to its maker unless this is set before it loads.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+
 
 def log(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
@@ -86,10 +90,154 @@ def _apply_stability_flags() -> None:
         )
 
 
+# How much of a track is worked on at once by the two steps below: ten minutes
+# of sound features (100 a second), and five minutes of speech finding (512
+# samples a row). faster-whisper takes the whole track in one go, which needs
+# about 2.5 GB for each hour somebody speaks: one long track of a game master
+# was more than the 5 GB a Docker install gives all of Tomes.
+FEATURE_FRAMES_AT_ONCE = 60_000
+SPEECH_ROWS_AT_ONCE = 10_000
+
+
+def _features_in_blocks(extractor):
+    """The model's own feature extractor, giving the same numbers a block at a
+    time. A track no longer than one block goes through it unchanged."""
+    import numpy as np
+
+    whole_track = type(extractor)
+
+    class InBlocks(whole_track):
+        def __call__(self, waveform, padding=160, chunk_length=None):
+            if len(waveform) <= FEATURE_FRAMES_AT_ONCE * self.hop_length:
+                return super().__call__(waveform, padding=padding, chunk_length=chunk_length)
+            if chunk_length is not None:
+                self.n_samples = chunk_length * self.sampling_rate
+                self.nb_max_frames = self.n_samples // self.hop_length
+            half = self.n_fft // 2
+            sound = np.pad(waveform.astype(np.float32, copy=False), (0, padding))
+            sound = np.pad(sound, (half, half), mode="reflect")
+            window = np.hanning(self.n_fft + 1)[:-1].astype("float32")
+            # The last frame is dropped, as faster-whisper does.
+            frames = (len(sound) - self.n_fft) // self.hop_length
+            mel = np.empty((self.mel_filters.shape[0], frames), dtype=np.float32)
+            for start in range(0, frames, FEATURE_FRAMES_AT_ONCE):
+                end = min(frames, start + FEATURE_FRAMES_AT_ONCE)
+                part = sound[start * self.hop_length : (end - 1) * self.hop_length + self.n_fft]
+                stft = self.stft(
+                    part, self.n_fft, self.hop_length, window=window, center=False, return_complex=True
+                ).astype("complex64")
+                mel[:, start:end] = self.mel_filters @ (np.abs(stft) ** 2)
+            np.log10(np.clip(mel, 1e-10, None, out=mel), out=mel)
+            np.maximum(mel, mel.max() - 8.0, out=mel)
+            mel += 4.0
+            mel /= 4.0
+            return mel
+
+    extractor.__class__ = InBlocks
+    return extractor
+
+
+def _find_speech_in_blocks(vad) -> None:
+    """The same for finding where somebody speaks: `vad` is faster-whisper's
+    module, whose one speech model is given a block of rows at a time."""
+    import numpy as np
+
+    model = vad.get_vad_model()
+    whole_track = type(model)
+
+    class InBlocks(whole_track):
+        def __call__(self, audio, num_samples: int = 512, context_size_samples: int = 64):
+            h = np.zeros((1, 1, 128), dtype="float32")
+            c = np.zeros((1, 1, 128), dtype="float32")
+            # Each row starts with the end of the row before it.
+            before = np.zeros((1, context_size_samples), dtype="float32")
+            rows = audio.reshape(-1, num_samples)
+            # The last 4 ms are silenced, as faster-whisper does.
+            rows[-1, -context_size_samples:] = 0
+            outputs = []
+            for start in range(0, len(rows), SPEECH_ROWS_AT_ONCE):
+                block = rows[start : start + SPEECH_ROWS_AT_ONCE]
+                ends = np.concatenate([before, block[:, -context_size_samples:]])
+                before = ends[-1:]
+                output, h, c = self.session.run(
+                    None, {"input": np.concatenate([ends[:-1], block], 1), "h": h, "c": c}
+                )
+                outputs.append(output)
+            return np.concatenate(outputs, axis=0)
+
+    model.__class__ = InBlocks
+
+
+# How near the end of a stretch of speech a word may end and still be the
+# stretch's last. Each stretch is handed over with 0.4 s of quiet after its
+# last sound, so a word that runs to the very end of that was said after it.
+STRETCH_END_S = 0.1
+
+
+def _words_after_silence(whisper) -> None:
+    """Puts the first word after a silence with the words it was said with.
+
+    faster-whisper takes the silences out of a track, and afterwards puts each
+    word back by where its middle lies. The model starts the first word after a
+    silence early, in the quiet before it, so its middle lies in the stretch
+    before: "I" in "I think so" came back seconds or minutes ahead of "think
+    so", on the end of another line. Such a word ends at or past the end of the
+    stretch it was put in. On meeting recordings that was so for about 75 words
+    said after the silence and 10 said before it, and nothing else about their
+    times told the two apart. `whisper` is faster-whisper's transcribe module."""
+    speech_map = whisper.SpeechTimestampsMap
+
+    def restored(segments, speech_chunks, sampling_rate):
+        stretches = speech_map(speech_chunks, sampling_rate)
+        ends = [sample / sampling_rate for sample in stretches.chunk_end_sample]
+        moved_to = 0.0  # nothing after a word that was moved may start before it
+        for segment in segments:
+            if not segment.words:
+                segment.start = max(stretches.get_original_time(segment.start), moved_to)
+                segment.end = max(stretches.get_original_time(segment.end, is_end=True), segment.start)
+                yield segment
+                continue
+            for word in segment.words:
+                at = stretches.get_chunk_index((word.start + word.end) / 2)
+                after = (
+                    at + 1 < len(ends)
+                    and word.end >= ends[at] - STRETCH_END_S
+                    # Long talk is cut with no silence taken out; nothing to mend there.
+                    and speech_chunks[at + 1]["start"] > speech_chunks[at]["end"]
+                )
+                if after:
+                    at += 1
+                word.start = stretches.get_original_time(word.start, at)
+                word.end = stretches.get_original_time(word.end, at)
+                if after:
+                    moved_to = round(speech_chunks[at]["start"] / sampling_rate, 2)
+                word.start = max(word.start, moved_to)
+                word.end = max(word.end, word.start)
+            segment.start = segment.words[0].start
+            segment.end = segment.words[-1].end
+            yield segment
+
+    whisper.restore_speech_timestamps = restored
+
+
 def _load_model(model_id: str, device: str, compute_type: str):
     from faster_whisper import WhisperModel  # type: ignore
 
-    return WhisperModel(model_id, device=device, compute_type=compute_type)
+    model = WhisperModel(model_id, device=device, compute_type=compute_type)
+    try:
+        from faster_whisper import vad  # type: ignore
+
+        _features_in_blocks(model.feature_extractor)
+        _find_speech_in_blocks(vad)
+    except Exception as exc:  # noqa: BLE001 — another faster-whisper than the pinned one
+        log(f"WARNING: long tracks will need more memory than usual: {exc}")
+    try:
+        from faster_whisper import transcribe as whisper  # type: ignore
+
+        _words_after_silence(whisper)
+    except Exception as exc:  # noqa: BLE001 — another faster-whisper than the pinned one
+        log(f"WARNING: a word said after a silence may end up on the line before it: {exc}")
+    return model
 
 
 def _actual_device(model, requested_device: str) -> str:
@@ -201,6 +349,7 @@ def _transcribe_one(
     initial_prompt: str,
     language: str,
     on_progress: Callable[[int, int], None] | None = None,
+    fast: bool = False,
 ) -> tuple[list[dict[str, Any]], int, str]:
     """Run a single transcription pass on an already-loaded model.
 
@@ -208,17 +357,59 @@ def _transcribe_one(
     after each segment arrives. It must not raise.
 
     Returns (segments_out, duration_ms, detected_language)."""
+    # The prompt reaches only the first 30 s of the audio, because the text of
+    # earlier windows is not carried over. Fast mode gives it to every chunk.
+    prompt = initial_prompt or None
+    if fast:
+        try:
+            return _collect(
+                *_batched(model, audio=audio, language=language, initial_prompt=prompt),
+                language, on_progress,
+            )
+        except Exception as exc:  # noqa: BLE001 — usually the card's memory
+            log(f"WARNING: fast mode failed, reading the track the usual way: {exc}")
     segments_iter, info = model.transcribe(
         audio,
         language=language,
         beam_size=5,
         temperature=[0.0, 0.2, 0.4],
-        initial_prompt=(initial_prompt or None),
         vad_filter=True,
         word_timestamps=True,
         condition_on_previous_text=False,
         no_speech_threshold=0.6,
+        initial_prompt=prompt,
     )
+    return _collect(segments_iter, info, language, on_progress)
+
+
+# Speech chunks decoded together in fast mode. Four adds about 3.6 GB of
+# graphics memory with large-v3; eight did not fit an 8 GB card.
+FAST_BATCH_SIZE = 4
+
+
+def _batched(model, *, audio: str, language: str, initial_prompt: str | None):
+    from faster_whisper import BatchedInferencePipeline  # type: ignore
+
+    return BatchedInferencePipeline(model).transcribe(
+        audio,
+        language=language,
+        beam_size=5,
+        temperature=0.0,
+        batch_size=FAST_BATCH_SIZE,
+        vad_filter=True,
+        word_timestamps=True,
+        # Keeps sentence-sized segments rather than one per 30 s chunk.
+        without_timestamps=False,
+        initial_prompt=initial_prompt,
+    )
+
+
+def _collect(
+    segments_iter,
+    info,
+    language: str,
+    on_progress: Callable[[int, int], None] | None,
+) -> tuple[list[dict[str, Any]], int, str]:
     segments_out: list[dict[str, Any]] = []
     duration_ms = int((info.duration or 0.0) * 1000)
     for seg in segments_iter:
@@ -369,6 +560,7 @@ def _serve(args: argparse.Namespace) -> int:
                 initial_prompt=req.get("initialPrompt", "") or "",
                 language=req.get("language", args.language) or "en",
                 on_progress=_ProgressEmitter(req_id),
+                fast=req.get("fast") is True,
             )
         except Exception as exc:  # noqa: BLE001
             log(f"[worker] req {req_id} failed: {exc}")

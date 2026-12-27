@@ -20,8 +20,8 @@ import {
   type ProviderName,
   type ProvidersSummary,
   type SlotAvailability,
-} from '@/features/providers/lib/providerSettings'
-import { refreshProviders } from '@/features/providers/lib/providers'
+} from '@shared/engine/providers/providerSettings'
+import { refreshProviders } from '@shared/engine/providers/providers/index'
 import { CATALOGUE_REFRESHED_EVENT } from '@/platform/lib/appEvents'
 
 type KeySlotRow = {
@@ -42,14 +42,27 @@ type ProviderGroup = {
 // nested under the Paid key rather than appearing as a sibling provider.
 const PROVIDER_GROUPS: ProviderGroup[] = [
   {
+    title: 'OpenRouter',
+    description:
+      'The simplest start: one key, around 400 models from every major vendor — a cheap model for the mechanical phases, a strong one for the prose, without an account for each. Requests only go to hosts that do not retain your prompts; models that cannot meet that bar stay hidden unless you allow them per-model.',
+    keys: [
+      {
+        id: 'openrouter',
+        label: 'API key',
+        description: '',
+        placeholder: 'sk-or-…',
+      },
+    ],
+  },
+  {
     title: 'Google Gemini',
     description:
-      'The main pipeline needs a billing-enabled Google Cloud key. An optional free-tier key lets the cost-saving presets move the smallest phases off your bill.',
+      'Uses a key from a Google account with billing switched on. An optional free-tier key lets the cost-saving presets move the smallest phases off your bill.',
     keys: [
       {
         id: 'gemini',
-        label: 'Paid tier (billing-enabled) — primary key, required',
-        description: "Required for the main pipeline. Supports Gemini 3.x and high-throughput runs.",
+        label: 'Paid tier (billing-enabled)',
+        description: "The one the chronicle runs on. Supports Gemini 3.x and high-throughput runs.",
         placeholder: 'AIza…',
       },
       {
@@ -61,20 +74,13 @@ const PROVIDER_GROUPS: ProviderGroup[] = [
       },
     ],
   },
-  {
-    title: 'OpenRouter',
-    description:
-      'One key, around 400 models from every major vendor — a cheap model for the mechanical phases, a strong one for the prose, without an account for each. Requests only go to hosts that do not retain your prompts; models that cannot meet that bar stay hidden unless you allow them per-model.',
-    keys: [
-      {
-        id: 'openrouter',
-        label: 'API key',
-        description: '',
-        placeholder: 'sk-or-…',
-      },
-    ],
-  },
 ]
+
+const KEY_NAMES: Record<ProviderName, string> = {
+  gemini: 'Gemini',
+  geminiFree: 'Free Gemini',
+  openrouter: 'OpenRouter',
+}
 
 function statusFor(summary: ProvidersSummary | null, id: ProviderName): string {
   if (!summary) return 'Loading…'
@@ -140,12 +146,21 @@ export function ProviderSettings() {
     }
     setBusy(id)
     try {
+      // Tried before it is kept: a mistyped key would otherwise show as set up
+      // and only fail once a run is under way. One that couldn't be checked
+      // is still kept, so this page is never a dead end.
+      const tried = await testProviderKey(id, key)
+      if (!tried.ok && tried.rejected) {
+        toast.error(`${KEY_NAMES[id]} key not saved. ${tried.error}`)
+        return
+      }
       const next = await putProviderKey(id, key)
       setSummary(next)
       setDrafts((d) => ({ ...d, [id]: '' }))
       setEditing((e) => ({ ...e, [id]: false }))
       await refreshProviders()
-      toast.success(`${id} key saved.`)
+      if (tried.ok) toast.success(`${KEY_NAMES[id]} key saved.`)
+      else toast.warning(`${KEY_NAMES[id]} key saved, but it couldn't be checked: ${tried.error}`)
     } catch (err) {
       toast.error(`Save failed: ${(err as Error).message}`)
     } finally {
@@ -159,7 +174,7 @@ export function ProviderSettings() {
       const next = await deleteProviderKey(id)
       setSummary(next)
       await refreshProviders()
-      toast.success(`${id} key removed.`)
+      toast.success(`${KEY_NAMES[id]} key removed.`)
     } catch (err) {
       toast.error(`Clear failed: ${(err as Error).message}`)
     } finally {
@@ -171,10 +186,10 @@ export function ProviderSettings() {
     setTesting(id)
     try {
       const result = await testProviderKey(id)
-      if (result.ok) toast.success(`${id} key works.`)
-      else toast.error(`${id} test failed: ${result.error ?? 'Unknown'}`)
+      if (result.ok) toast.success(`${KEY_NAMES[id]} key works.`)
+      else toast.error(`${KEY_NAMES[id]} test failed: ${result.error ?? 'Unknown'}`)
     } catch (err) {
-      toast.error(`${id} test errored: ${(err as Error).message}`)
+      toast.error(`${KEY_NAMES[id]} test errored: ${(err as Error).message}`)
     } finally {
       setTesting(null)
     }
@@ -188,12 +203,12 @@ export function ProviderSettings() {
         setAvailability((prev) => ({ ...prev, [slotForProvider(id)]: result.availability }))
         const ok = result.availability.probed.filter((p) => p.accessible).length
         const total = result.availability.probed.length
-        toast.success(`Probed ${id}: ${ok}/${total} models accessible.`)
+        toast.success(`Probed ${KEY_NAMES[id]}: ${ok}/${total} models accessible.`)
       } else {
-        toast.error(`${id} probe failed: ${result.error ?? 'Unknown'}`)
+        toast.error(`${KEY_NAMES[id]} probe failed: ${result.error ?? 'Unknown'}`)
       }
     } catch (err) {
-      toast.error(`${id} probe errored: ${(err as Error).message}`)
+      toast.error(`${KEY_NAMES[id]} probe errored: ${(err as Error).message}`)
     } finally {
       setProbing(null)
     }
@@ -390,7 +405,7 @@ export function ProviderSettings() {
               onClick={() => save(row.id)}
             >
               <Save className="mr-2 h-4 w-4" />
-              {busy === row.id ? 'Saving…' : 'Save'}
+              {busy === row.id ? 'Checking…' : 'Save'}
             </Button>
           </div>
         )}

@@ -1,0 +1,223 @@
+{
+  "outputs": {
+    "grounded": "4f4f439d661a",
+    "questions": "2da61de250a8",
+    "chronicle": "f439044bc386",
+    "polished": "f439044bc386",
+    "extras": "f80e93d09ea3",
+    "condensed": "39830a07ff3d",
+    "events": "08f0278bc881"
+  },
+  "calls": [
+    {
+      "n": 1,
+      "method": "GET",
+      "url": "/api/provider-keys",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 2,
+      "method": "GET",
+      "url": "/api/settings",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 3,
+      "method": "GET",
+      "url": "/api/profiles",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 4,
+      "method": "GET",
+      "url": "/api/routing",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 5,
+      "method": "GET",
+      "url": "/api/glossary",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 6,
+      "method": "GET",
+      "url": "/api/lore/index",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 7,
+      "method": "GET",
+      "url": "/api/speakers",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 8,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/cachedContents",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 5414,
+        "sha256": "cb03349d91e18ddf70906dfc6587a5209afaae64dfecde92a5610d92077970f1",
+        "start": "{\"model\":\"models/gemini-2.5-flash\",\"ttl\":\"3600s\",\"displayName\":\"tusks-tomes:2030-01-01T00:00:00\",\"contents\":[{\"parts\":[{"
+      }
+    },
+    {
+      "n": 9,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 13323,
+        "sha256": "58d5ebd3ace5e16a78bf61ae7470d14e13d07fb49d1fdf9de9c47bded514f2e8",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"# CONTEXTUAL CORRECTIONS — known traps for this campaign\\nThe following are known mistra"
+      }
+    },
+    {
+      "n": 10,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 11375,
+        "sha256": "7b6a754936ecffd02dcd33dbccf98ea3bcbdfec0c406267f53519f877635df47",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"# CONTEXTUAL CORRECTIONS — known traps for this campaign\\nThe following are known mistra"
+      }
+    },
+    {
+      "n": 11,
+      "method": "DELETE",
+      "url": "https://generativelanguage.googleapis.com/v1beta/cachedContents/golden-1",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 2,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "start": "{}"
+      }
+    },
+    {
+      "n": 12,
+      "method": "GET",
+      "url": "/api/sessions",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 13,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 32726,
+        "sha256": "758a5b3f7d9c43cd67cd9673b33a8dc76f018b1f88bec46024ddc3839f489eef",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"You are auditing a D&D session transcript chunk. Most chunks should produce ZERO clarifi"
+      }
+    },
+    {
+      "n": 14,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 28771,
+        "sha256": "2327f90fff163cea81092f292cdc0c91b8fd69852cd16e9b74b61b9c3583af25",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"You are auditing a D&D session transcript chunk. Most chunks should produce ZERO clarifi"
+      }
+    },
+    {
+      "n": 15,
+      "method": "GET",
+      "url": "/api/personas",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 16,
+      "method": "GET",
+      "url": "/api/openrouter/models",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 17,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 30725,
+        "sha256": "8a7c81b2e70763801027191ae71b9463c8c7043be6342874eb61cbc05655993c",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"# KNOWLEDGE BASE (canonical lore — names, places, deities, NPCs, items)\\n### Lore-Compen"
+      }
+    },
+    {
+      "n": 18,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 44458,
+        "sha256": "eaab6fc65b74aaeefe131db4197425737cab2a9845a8f00b79b5876094d0d5e5",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"You are extracting standout moments from one chunk of a D&D session.\\n\\n# KNOWLEDGE BASE"
+      }
+    },
+    {
+      "n": 19,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 2486,
+        "sha256": "066a8296d4df0871c79ccf2847c338016fdebdce0773b47fbc4585cc58d59aa8",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"You are the final editor of a D&D session's highlight lists. Each entry\\nbelow was picke"
+      }
+    },
+    {
+      "n": 20,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 8257,
+        "sha256": "772168eef01c221a1e036b1dd18ebd01c9696492adeeb7cad9a8f490a5f5ec1b",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"[[PERSONA-GOLDEN-P6]] Condense session 7 of Golden Campaign.\\nLore:\\n### Lore-Compendium"
+      }
+    }
+  ]
+}

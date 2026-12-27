@@ -1,7 +1,7 @@
 // Static guard that resume-from-checkpoint is wired up to actually
-// continue execution. Before this guard, src/features/pipeline/lib/resumeFlow.ts:planResumeAction
+// continue execution. Before this guard, shared/engine/pipeline/resumeFlow.ts:planResumeAction
 // existed and was fully unit-tested but was never imported in production
-// code — RefinementTool's resumeFromCheckpoint hydrated state and then
+// code — the Chronicle tab's resumeFromCheckpoint hydrated state and then
 // did nothing, so the user clicked Resume and saw the partial output
 // loaded but no chunks fired. This caught us once; the static check
 // here makes the regression cheap to detect.
@@ -19,17 +19,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '..')
 
 describe('audit: resume-from-checkpoint dispatcher is wired', () => {
-  it('RefinementTool.tsx imports planResumeAction', async () => {
+  it('useChronicleRun.ts imports planResumeAction', async () => {
     const body = await fs.readFile(
-      path.join(REPO_ROOT, 'src', 'features', 'pipeline', 'components', 'RefinementTool.tsx'),
+      path.join(REPO_ROOT, 'src', 'features', 'pipeline', 'hooks', 'useChronicleRun.ts'),
       'utf8',
     )
-    expect(body).toMatch(/import\s*\{[^}]*\bplanResumeAction\b[^}]*\}\s*from\s*['"]@\/features\/pipeline\/lib\/resumeFlow['"]/)
+    expect(body).toMatch(/import\s*\{[^}]*\bplanResumeAction\b[^}]*\}\s*from\s*['"]@shared\/engine\/pipeline\/resumeFlow['"]/)
   })
 
-  it('RefinementTool.tsx calls planResumeAction inside resumeFromCheckpoint', async () => {
+  it('useChronicleRun.ts calls planResumeAction inside resumeFromCheckpoint', async () => {
     const body = await fs.readFile(
-      path.join(REPO_ROOT, 'src', 'features', 'pipeline', 'components', 'RefinementTool.tsx'),
+      path.join(REPO_ROOT, 'src', 'features', 'pipeline', 'hooks', 'useChronicleRun.ts'),
       'utf8',
     )
     // Locate the resumeFromCheckpoint callback by its declaration, then
@@ -43,17 +43,23 @@ describe('audit: resume-from-checkpoint dispatcher is wired', () => {
     expect(region).toMatch(/\bplanResumeAction\s*\(/)
   })
 
-  it('RefinementTool.tsx has a dispatcher (runFromResumeAction) that runs the action', async () => {
-    const body = await fs.readFile(
-      path.join(REPO_ROOT, 'src', 'features', 'pipeline', 'components', 'RefinementTool.tsx'),
+  it('the planned action is dispatched, and the sequence picks up at its chunk', async () => {
+    const hook = await fs.readFile(
+      path.join(REPO_ROOT, 'src', 'features', 'pipeline', 'hooks', 'useChronicleRun.ts'),
       'utf8',
     )
-    // The dispatcher must exist as a callback and must invoke at least
-    // one runPhase function — otherwise the planner output goes nowhere.
-    expect(body).toMatch(/const runFromResumeAction = useCallback\(/)
-    const startIdx = body.indexOf('const runFromResumeAction = useCallback(')
-    const region = body.slice(startIdx, startIdx + 10000)
-    expect(region).toMatch(/\brunPhase1\s*\(/)
+    // Planned, then handed to the run sequence: otherwise the planner output
+    // goes nowhere.
+    expect(hook).toMatch(/\bdispatchResume\(checkpoint, action\)/)
+    expect(hook).toMatch(/\bresumeRun\(host, checkpoint, action,/)
+    const sequence = await fs.readFile(
+      path.join(REPO_ROOT, 'shared', 'engine', 'pipeline', 'runSequence.ts'),
+      'utf8',
+    )
+    const startIdx = sequence.indexOf('export async function resumeRun(')
+    expect(startIdx).toBeGreaterThan(-1)
+    const region = sequence.slice(startIdx)
+    expect(region).toMatch(/\bground\s*\(/)
     expect(region).toMatch(/\bstartChunkIndex\s*:/)
     expect(region).toMatch(/\bpriorPartial\s*:/)
   })

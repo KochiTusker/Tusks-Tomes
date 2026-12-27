@@ -1,5 +1,7 @@
 # How it compares
 
+<sub>Last edited 26 December 2026. Last checked for Tomes 3.0.0</sub>
+
 I tried most of the meeting tools before writing my own, so that part is a fair
 account rather than a sales pitch. They're genuinely good software, just built
 for meetings, and a session isn't a meeting.
@@ -11,7 +13,7 @@ are built to do, not a ranking of how well they do it.
 
 | Tool | Built for TTRPG? | Audio stays local? | Recap quality | Cost |
 | --- | --- | --- | --- | --- |
-| **Tusk's Tomes** | Yes — speaker-aware, glossary-grounded, written as prose | Yes, once Audio Transcription is installed | Narrative, five-phase pipeline | Free (MIT) + your own API usage |
+| **Tusk's Tomes** | Yes — speaker-aware, glossary-grounded, written as prose | Yes, with the Audio Transcription module (unless you switch on its cloud engine) | Narrative, five-phase pipeline | Free (MIT) + your own API usage |
 | Writing it up yourself | n/a | Yes | However good you are at 11pm | Free, plus your Sunday evening |
 | [Otter.ai](https://otter.ai) | No — meeting transcription | No | Fine for meetings, poor on invented names | Subscription |
 | [Descript](https://www.descript.com) | No — podcast editing | No | It's an editor, not a chronicler | Subscription |
@@ -82,7 +84,7 @@ Narrowly, three things. Note that "it knows your characters' names" is no
 longer one of them — the tabletop-native services ground against your lore too,
 and claiming that as a differentiator would be dishonest.
 
-1. **It runs on your machine.** The app never uploads your audio, and a local
+1. **It runs on your machine.** Your audio is not uploaded unless you switch on the optional cloud transcription, and a local
    model can take Ground, Audit and Extras, so the text for those phases stays here too. This is the only row in the table where
    nothing else comes close, and it's the reason to pick this over a service
    that is easier to start using.
@@ -110,14 +112,14 @@ ask questions of the archive afterwards.
 
 | | Tomes alone | Tomes + Vault |
 |---|---|---|
-| **Each week** | Transcript → run → save | Transcript → run → send to Vault |
-| **"What happened in session 11?"** | Open the file, Ctrl-F | Ask it in Discord and get an answer with citations |
-| **Across sessions** | You scroll through seventeen files | It retrieves across all of them |
-| **Extra setup** | None | Clone Vault alongside, give it a bot token |
+| **Each week** | Transcript → run → save | Transcript → run → save where Vault reads |
+| **"What happened in session 11?"** | Search the Library | Ask it in Discord and get an answer with citations |
+| **Across sessions** | You search them all in the Library, by words | It retrieves across all of them |
+| **Extra setup** | None | Install Vault, choose its Input folder, give it a bot token |
 | **Disk** | The chronicles | Plus a small index |
 
 Without Vault this still works completely fine — you just go back to searching
-your own files when someone asks who Vellichor the Pale was again. Pairing
+your own files when someone asks who Nettlecombe the Pale was again. Pairing
 details are in [vault.md](../extras/tusks-vault.md).
 
 

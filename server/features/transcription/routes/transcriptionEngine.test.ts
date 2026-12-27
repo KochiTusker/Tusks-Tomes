@@ -5,12 +5,13 @@ import { tmpdir } from 'node:os'
 import express from 'express'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { judgeKey, sanitizeEngineConfig } from './transcriptionEngine.js'
+import { sanitizeEngineConfig } from '../services/whisper/engineConfig.js'
+import { judgeKey } from './transcriptionEngine.js'
 import { priceSession } from '../../../../shared/contracts/transcriptionEngine.js'
 
 describe('sanitizeEngineConfig', () => {
   it('defaults to local, no cutting, eight at a time', () => {
-    expect(sanitizeEngineConfig(undefined)).toEqual({ version: 1, engine: 'local', cutSilence: false, cloudConcurrency: 8, cloudModel: 'openai/whisper-large-v3' })
+    expect(sanitizeEngineConfig(undefined)).toEqual({ version: 1, engine: 'local', cutSilence: false, fastMode: false, laughter: false, cloudConcurrency: 8, cloudModel: 'openai/whisper-large-v3', cloudLanguage: 'en' })
   })
 
   it('keeps a valid choice and clamps concurrency', () => {
@@ -18,9 +19,14 @@ describe('sanitizeEngineConfig', () => {
       version: 1,
       engine: 'openrouter',
       cutSilence: true,
+      fastMode: false,
+      laughter: false,
       cloudConcurrency: 32,
       cloudModel: 'openai/whisper-large-v3',
+      cloudLanguage: 'en',
     })
+    expect(sanitizeEngineConfig({ cloudLanguage: 'auto' }).cloudLanguage).toBe('auto')
+    expect(sanitizeEngineConfig({ cloudLanguage: 'cy' }).cloudLanguage).toBe('en')
     expect(sanitizeEngineConfig({ cloudModel: 'openai/whisper-large-v3-turbo' }).cloudModel).toBe('openai/whisper-large-v3-turbo')
     expect(sanitizeEngineConfig({ cloudModel: '../../key' }).cloudModel).toBe('openai/whisper-large-v3')
     expect(sanitizeEngineConfig({ engine: 'something', cutSilence: 'yes', cloudConcurrency: 0 })).toMatchObject({
@@ -28,6 +34,14 @@ describe('sanitizeEngineConfig', () => {
       cutSilence: false,
       cloudConcurrency: 1,
     })
+  })
+})
+
+describe('a retired choice saved by an earlier version', () => {
+  it('is dropped, and the other choices are kept', () => {
+    const read = sanitizeEngineConfig({ version: 1, nameHints: true, fastMode: true, laughter: true })
+    expect(read).not.toHaveProperty('nameHints')
+    expect(read).toMatchObject({ fastMode: true, laughter: true })
   })
 })
 
@@ -141,6 +155,71 @@ describe('transcription engine routes', () => {
     })
     const saved = JSON.parse(await fs.readFile(path.join(WORK, 'transcription-engine.json'), 'utf8'))
     expect(saved).toMatchObject({ engine: 'local', cutSilence: true })
+  })
+
+  describe('listening for laughter', () => {
+    const turnOn = (base: string) =>
+      fetch(base, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ laughter: true }) })
+    const saved = () => fs.readFile(path.join(WORK, 'transcription-engine.json'), 'utf8').then((s) => JSON.parse(s).laughter, () => false)
+    const addon = (installed: boolean) =>
+      vi.doMock('../services/whisper/bootstrap.js', () => ({ pythonBin: () => '', whisperInstalled: async () => ({ installed }) }))
+    const model = (ensureLaughterModel: () => Promise<string>) =>
+      vi.doMock('../services/reactions/laughterModel.js', () => ({ ensureLaughterModel }))
+    afterEach(() => {
+      vi.doUnmock('../services/whisper/bootstrap.js')
+      vi.doUnmock('../services/reactions/laughterModel.js')
+    })
+
+    it('is saved as on only once the model is here', async () => {
+      addon(true)
+      const get = vi.fn(async () => 'model.onnx')
+      model(get)
+      await withServer(async (base) => {
+        const res = await turnOn(base)
+        expect(res.status).toBe(200)
+        expect((await res.json()).config.laughter).toBe(true)
+        // Another setting saved while it is on fetches nothing again.
+        await turnOn(base)
+      })
+      expect(get).toHaveBeenCalledTimes(1)
+      expect(await saved()).toBe(true)
+    })
+
+    it('keeps another setting saved while the model was arriving', async () => {
+      addon(true)
+      let arrive = () => {}
+      const asked = new Promise<void>((started) =>
+        model(() => {
+          started()
+          return new Promise((done) => { arrive = () => done('model.onnx') })
+        }),
+      )
+      await withServer(async (base) => {
+        const on = turnOn(base)
+        await asked
+        await fetch(base, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cutSilence: true }) })
+        arrive()
+        expect((await (await on).json()).config).toMatchObject({ cutSilence: true, laughter: true })
+      })
+    })
+
+    it('stays off, and says why, without the add-on or the model', async () => {
+      addon(false)
+      model(async () => { throw new Error('The laughter model could not be downloaded (offline).') })
+      await withServer(async (base) => {
+        const res = await turnOn(base)
+        expect(res.status).toBe(409)
+        expect((await res.json()).error).toMatch(/Audio Transcription add-on/)
+      })
+      vi.resetModules()
+      addon(true)
+      await withServer(async (base) => {
+        const res = await turnOn(base)
+        expect(res.status).toBe(502)
+        expect((await res.json()).error).toMatch(/could not be downloaded/)
+      })
+      expect(await saved()).toBe(false)
+    })
   })
 
   it('lets only this computer start a run once the cloud engine is chosen', async () => {

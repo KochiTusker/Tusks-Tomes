@@ -1,59 +1,16 @@
-// Helpers for the "Budget mode" preset in the hybrid routing UI.
-// Swaps every phase to the fast-tier model for the active cloud provider.
-// Defaults are conservative — these are the cheapest-per-token current
-// flagship-fast models on each provider as of 2026:
-//   - Gemini: gemini-2.5-flash
-//   - Claude: claude-haiku-4-5
-//   - OpenAI: gpt-5-mini
+// The one-click routing recipes, and what each saves against the dearest one.
 //
-// The helper is pure so the UI can render-test it without React state.
+// The helpers are pure so the UI can render-test them without React state.
 
 import type { CloudProvider } from '@/features/providers'
-import type { GeminiTier, PhaseRouteEntry, RoutingDocument } from './routing'
-import { GEMINI_FLASH, GEMINI_FLASH_LITE, GEMINI_PRO, OPENROUTER_DEEPSEEK_V4_PRO, OPENROUTER_GPT_OSS_120B } from '@shared/models/catalogue'
-
-export const BUDGET_FAST_MODELS: Record<CloudProvider, string> = {
-  gemini: GEMINI_FLASH,
-  claudeCode: 'haiku',
-  codex: 'gpt-5-mini',
-  // Cheapest catalogue model that is unmoderated (the prose phases get refused
-  // otherwise), supports structured outputs (audit and extras emit JSON), and
-  // declares an output ceiling above our 32,768 default.
-  openrouter: OPENROUTER_GPT_OSS_120B,
-}
+import type { GeminiTier, PhaseRouteEntry, RoutingDocument } from '@shared/engine/routing/routing'
+import { estimateRunCost, type PhaseRouting } from '@shared/engine/providers/pricing'
+import { CODEX_DEFAULT } from '@shared/models/codex'
+import { GEMINI_FLASH, GEMINI_FLASH_LITE, GEMINI_PRO, OPENROUTER_DEEPSEEK_V4_PRO } from '@shared/models/catalogue'
 
 /** Phases that the Hybrid Routing UI exposes as per-phase overrides. */
 export const ROUTABLE_PHASES = ['phase1', 'phase2', 'phase3', 'phase4', 'phase6'] as const
 type RoutablePhase = (typeof ROUTABLE_PHASES)[number]
-
-/**
- * Build the `perPhase` override map a user gets when they click "Budget
- * mode" in the hybrid routing editor. Every phase routes to the fast-tier
- * model for the chosen provider.
- *
- * For Gemini we propagate the user's current `geminiTier` so a free-tier
- * user stays on the free key — Flash is free-available, so the resulting
- * overrides are usable without an upgrade.
- */
-export function buildBudgetModePerPhase(
-  provider: CloudProvider,
-  geminiTier: GeminiTier | undefined,
-): NonNullable<RoutingDocument['perPhase']> {
-  const modelId = BUDGET_FAST_MODELS[provider]
-  const perPhase: NonNullable<RoutingDocument['perPhase']> = {}
-  for (const phase of ROUTABLE_PHASES) {
-    const entry: PhaseRouteEntry = {
-      target: 'cloud',
-      cloudProvider: provider,
-      modelId,
-    }
-    if (provider === 'gemini') {
-      entry.geminiTier = geminiTier ?? 'auto'
-    }
-    perPhase[phase as RoutablePhase] = entry
-  }
-  return perPhase
-}
 
 /**
  * Gemini-specific "Smart Budget" recommendation. v1.1.0 policy: the Free
@@ -69,11 +26,9 @@ export function buildBudgetModePerPhase(
  *   - Phase 1 (ground)    : Paid Flash — substitution-heavy work; Flash
  *                           is enough quality and Paid avoids the 30s
  *                           pacing waits that made Free unusable.
- *   - Phase 2 (audit)     : Paid Flash — bigger Paid chunks dilute the
- *                           PROHIBITED_CONTENT meta-filter (probe
- *                           evidence in `.diagnose/brody-probe-*.json`);
- *                           audit usually returns `[]` so per-token
- *                           cost is negligible (~$0.001/run).
+ *   - Phase 2 (audit)     : Paid Flash — it usually returns `[]`, so its
+ *                           cost is negligible (~$0.001/run), and Paid
+ *                           avoids the pacing waits.
  *   - Phase 3 (chronicle) : Paid Pro — load-bearing quality phase;
  *                           Pro's narrative prose is the differentiator.
  *   - Phase 4 (extras)    : **Free Flash** — JSON extraction with low
@@ -81,16 +36,14 @@ export function buildBudgetModePerPhase(
  *                           your Free key under v1.1.0 policy. Tiny
  *                           output (~few KB) easily fits Free's quota
  *                           even on a long session. Falls back to Paid
- *                           via chunkedGenerate's safety net on the
- *                           rare PROHIBITED_CONTENT / 5xx case.
+ *                           when Google's free servers are overloaded.
  *   - Phase 6 (condense)  : Paid Flash-Lite — prose compression;
- *                           Flash-Lite at 1/30th the cost of Pro.
+ *                           Flash-Lite at a fifth of the cost of Pro.
  *
  * Requires both a Paid Gemini key AND a Free Gemini key configured —
- * the UI gates the button on that condition. The escalation safety net
- * in `chunkedGenerate` (Free→Paid retry on PROHIBITED_CONTENT or
- * transient 5xx) is only active for Phase 4 under this policy, since
- * Phase 4 is the only phase that ever dispatches to Free.
+ * the UI gates the button on that condition. The Free→Paid retry in
+ * `chunkedGenerate` (transient 5xx) is only active for Phase 4 under this
+ * policy, since Phase 4 is the only phase that ever dispatches to Free.
  */
 export const GEMINI_HYBRID_RECOMMENDED: Record<RoutablePhase, { tier: GeminiTier; model: string }> = {
   phase1: { tier: 'paid', model: GEMINI_FLASH },
@@ -157,11 +110,11 @@ export const GEMINI_QUALITY_BUDGET_RECOMMENDED: Record<RoutablePhase, { tier: Ge
 // ────────────────────────────────────────────────────────────────────
 
 export const GEMINI_CAPTION_ROUTE_RECOMMENDED: Record<RoutablePhase, { tier: GeminiTier; model: string }> = {
-  phase1: { tier: 'paid', model: 'gemini-pro-latest' }, // infer speakers from context
-  phase2: { tier: 'paid', model: 'gemini-pro-latest' }, // ask good clarifying questions
-  phase3: { tier: 'paid', model: 'gemini-pro-latest' }, // narrative prose
-  phase4: { tier: 'paid', model: 'gemini-flash-latest' }, // extraction — Flash is fine
-  phase6: { tier: 'paid', model: 'gemini-pro-latest' }, // condense without losing attribution
+  phase1: { tier: 'paid', model: GEMINI_PRO }, // infer speakers from context
+  phase2: { tier: 'paid', model: GEMINI_PRO }, // ask good clarifying questions
+  phase3: { tier: 'paid', model: GEMINI_PRO }, // narrative prose
+  phase4: { tier: 'paid', model: GEMINI_FLASH }, // extraction — Flash is fine
+  phase6: { tier: 'paid', model: GEMINI_PRO }, // condense without losing attribution
 }
 
 /** Per-phase routing for someone transcribing via YouTube captions rather
@@ -181,7 +134,7 @@ export function buildGeminiCaptionRoutePerPhase(): NonNullable<RoutingDocument['
 }
 
 // ────────────────────────────────────────────────────────────────────
-// All-Pro — the maximum quality tier. Everything on gemini-2.5-pro.
+// All-Pro — the maximum quality tier. Everything on Gemini Pro.
 // Matches the "old" pre-cost-cutting baseline.
 // ────────────────────────────────────────────────────────────────────
 
@@ -197,7 +150,7 @@ export const GEMINI_ALL_PRO_RECOMMENDED: Record<RoutablePhase, { tier: GeminiTie
 // ────────────────────────────────────────────────────────────────────
 // Measured Hybrid — derived from a Session 29 A/B rather than from
 // guesswork. Every figure below was measured on real chunks with real
-// token counts, priced with src/features/providers/lib/pricing.ts.
+// token counts, priced with shared/engine/providers/pricing.ts.
 //
 // What the test found:
 //   - Thinking tokens bill at the OUTPUT rate. On Pro they were 55-80% of
@@ -208,18 +161,16 @@ export const GEMINI_ALL_PRO_RECOMMENDED: Record<RoutablePhase, { tier: GeminiTie
 //   - With thinking ON, latest Flash matched latest Pro on chronicle quality
 //     for 72-83% less. That is the trade this preset takes.
 //
-// Model ids are the floating `-latest` aliases so the preset tracks each
-// tier's newest release without a code change. Pricing is per TIER, not per
-// generation (see pricing.ts: gemini-3-pro costs the same as gemini-2.5-pro),
-// so tracking latest is free. rateFor() resolves these aliases by substring.
+// Those were the prices and models of August 2026. What the preset saves today
+// is worked out from today's prices: see geminiSavingPct().
 // ────────────────────────────────────────────────────────────────────
 
 export const GEMINI_MEASURED_HYBRID_RECOMMENDED: Record<RoutablePhase, { tier: GeminiTier; model: string }> = {
-  phase1: { tier: 'paid', model: 'gemini-flash-latest' },  // mechanical substitution; Pro adds nothing
-  phase2: { tier: 'paid', model: 'gemini-flash-latest' },  // short JSON audit
-  phase3: { tier: 'paid', model: 'gemini-flash-latest' },  // matched Pro in the A/B, thinking ON
-  phase4: { tier: 'paid', model: 'gemini-flash-latest' },  // already Flash in practice
-  phase6: { tier: 'paid', model: 'gemini-flash-latest' },  // Flash read RICHER than Pro here
+  phase1: { tier: 'paid', model: GEMINI_FLASH },  // mechanical substitution; Pro adds nothing
+  phase2: { tier: 'paid', model: GEMINI_FLASH },  // short JSON audit
+  phase3: { tier: 'paid', model: GEMINI_FLASH },  // matched Pro in the A/B, thinking ON
+  phase4: { tier: 'paid', model: GEMINI_FLASH },  // already Flash in practice
+  phase6: { tier: 'paid', model: GEMINI_FLASH },  // Flash read RICHER than Pro here
 }
 
 export function buildGeminiMeasuredHybridPerPhase(
@@ -234,30 +185,21 @@ export function buildGeminiMeasuredHybridPerPhase(
   return perPhase
 }
 
-/** Rough saving vs the All-Pro baseline (Pro everywhere, thinking on),
- *  from the Session 29 measurement. Surfaced on the preset chip. */
-export const GEMINI_MEASURED_HYBRID_SAVING_PCT = 77
-
 // ══════════════════════════════════════════════════════════════════
 // Preset ladder — the simple, non-advanced routing view.
 //
 // Each rung is a complete routing recipe applied with one click, annotated
 // with a rough saving vs the MAXIMUM QUALITY baseline (latest pro-tier
-// model on every phase, thinking on). Percentages marked "measured" come
-// from the Session 29 A/B (real chunks, real token counts, priced via
-// src/features/providers/lib/pricing.ts); "estimated" rungs extrapolate from those
-// measurements. Builders that route phases to claudeCode / codex require
+// model on every phase, thinking on), all of them estimates. Builders that route phases to claudeCode / codex require
 // the matching add-on to be loaded — the ladder UI gates availability;
 // the builders themselves just emit the recipe.
 // ══════════════════════════════════════════════════════════════════
 
 export type SubscriptionTarget = 'claudeCode' | 'codex'
 
-/** Latest pro-tier models per API provider for the Maximum Quality rung.
- *  Gemini uses the floating -latest alias so the rung tracks new releases;
- *  pricing is per tier, so tracking latest costs nothing extra. */
+/** The strongest model per API provider for the Maximum Quality rung. */
 const MAX_QUALITY_MODELS: Record<'gemini' | 'openrouter', string> = {
-  gemini: 'gemini-pro-latest',
+  gemini: GEMINI_PRO,
   // Namespaced id — OpenRouter passes Anthropic pricing straight through, so
   // this is the same model at the same rate, reached by a different key.
   openrouter: 'anthropic/claude-opus-4.8',
@@ -292,6 +234,36 @@ export function buildMaxQualityPerPhase(
   return allPhasesEntry(cloudEntry(provider, MAX_QUALITY_MODELS[provider]))
 }
 
+/** A typical session, in characters: a three-hour recording's dialogue, and a
+ *  furnished campaign's lore. */
+export const TYPICAL_SESSION = { transcriptChars: 190_000, kbChars: 40_000 }
+
+/** A recipe in the shape the cost estimator takes. A step on this computer
+ *  costs no API credit, so it is left out. */
+export function routingToPrice(perPhase: NonNullable<RoutingDocument['perPhase']>): Record<string, PhaseRouting> {
+  const PHASE_IDS: Record<RoutablePhase, string> = {
+    phase1: 'phase1_ground',
+    phase2: 'phase2_audit',
+    phase3: 'phase3_chronicle',
+    phase4: 'phase4_extras',
+    phase6: 'phase6_condense',
+  }
+  const out: Record<string, PhaseRouting> = {}
+  for (const phase of ROUTABLE_PHASES) {
+    const entry = perPhase[phase]
+    if (entry?.target !== 'cloud') continue
+    out[PHASE_IDS[phase]] = { provider: entry.cloudProvider ?? 'gemini', tier: entry.geminiTier, model: entry.modelId ?? '' }
+  }
+  return out
+}
+
+/** How much less a Gemini recipe costs than Gemini Pro on every step, for a
+ *  typical session at today's prices. */
+export function geminiSavingPct(perPhase: NonNullable<RoutingDocument['perPhase']>): number {
+  const cost = (p: typeof perPhase) => estimateRunCost({ ...TYPICAL_SESSION, routing: routingToPrice(p) }).totalDollars
+  const dearest = allPhasesEntry(cloudEntry('gemini', MAX_QUALITY_MODELS.gemini))
+  return Math.round((1 - cost(perPhase) / cost(dearest)) * 100)
+}
 
 // ══════════════════════════════════════════════════════════════════
 // OpenRouter rungs
@@ -346,8 +318,8 @@ export const OPENROUTER_BEST_SAVING_PCT = 93
 export function buildOpenRouterHybridPerPhase(
   sub: SubscriptionTarget,
 ): NonNullable<RoutingDocument['perPhase']> {
-  const subFast = sub === 'claudeCode' ? 'haiku' : 'gpt-5-mini'
-  const subMain = sub === 'claudeCode' ? 'sonnet' : 'default'
+  const subFast = sub === 'claudeCode' ? 'haiku' : CODEX_DEFAULT
+  const subMain = sub === 'claudeCode' ? 'sonnet' : CODEX_DEFAULT
   return {
     phase1: cloudEntry(sub, subMain),
     phase2: cloudEntry(sub, subFast),
@@ -368,18 +340,17 @@ export const MAX_QUALITY_SAVING_PCT = 0
 export function buildBalancedPerPhase(
   sub: SubscriptionTarget,
 ): NonNullable<RoutingDocument['perPhase']> {
-  const subFast = sub === 'claudeCode' ? 'haiku' : 'gpt-5-mini'
-  const subMain = sub === 'claudeCode' ? 'sonnet' : 'default'
+  const subFast = sub === 'claudeCode' ? 'haiku' : CODEX_DEFAULT
+  const subMain = sub === 'claudeCode' ? 'sonnet' : CODEX_DEFAULT
   return {
     phase1: cloudEntry(sub, subMain),
     phase2: cloudEntry(sub, subFast),
-    phase3: cloudEntry('gemini', 'gemini-pro-latest'),
-    phase4: cloudEntry('gemini', 'gemini-flash-latest'),
-    phase6: cloudEntry('gemini', 'gemini-pro-latest'),
+    phase3: cloudEntry('gemini', GEMINI_PRO),
+    phase4: cloudEntry('gemini', GEMINI_FLASH),
+    phase6: cloudEntry('gemini', GEMINI_PRO),
   }
 }
 
-export const BALANCED_THINKING_SAVING_PCT = 40 // estimated: free P1/P2 + measured P4 flash
 /** Measured Hybrid — the best cost/quality balance found in the Session 29
  *  A/B: subscription CLI for the mechanical phases, latest paid Flash
  *  (thinking ON) for every prose/judgement phase. Flash matched Pro on
@@ -387,25 +358,24 @@ export const BALANCED_THINKING_SAVING_PCT = 40 // estimated: free P1/P2 + measur
 export function buildMeasuredHybridSubPerPhase(
   sub: SubscriptionTarget,
 ): NonNullable<RoutingDocument['perPhase']> {
-  const subFast = sub === 'claudeCode' ? 'haiku' : 'gpt-5-mini'
-  const subMain = sub === 'claudeCode' ? 'sonnet' : 'default'
+  const subFast = sub === 'claudeCode' ? 'haiku' : CODEX_DEFAULT
+  const subMain = sub === 'claudeCode' ? 'sonnet' : CODEX_DEFAULT
   return {
     phase1: cloudEntry(sub, subMain),
     phase2: cloudEntry(sub, subFast),
-    phase3: cloudEntry('gemini', 'gemini-flash-latest'),
-    phase4: cloudEntry('gemini', 'gemini-flash-latest'),
-    phase6: cloudEntry('gemini', 'gemini-flash-latest'),
+    phase3: cloudEntry('gemini', GEMINI_FLASH),
+    phase4: cloudEntry('gemini', GEMINI_FLASH),
+    phase6: cloudEntry('gemini', GEMINI_FLASH),
   }
 }
 
-export const MEASURED_HYBRID_SUB_SAVING_PCT = 85 // 77% measured for all-Gemini-Flash; free CLI P1/P2 adds the rest
 /** Free — every phase on the subscription CLI. No API keys, no per-token
  *  cost. Ships with an explicit measured quality caveat — see the summary. */
 export function buildFreeSubscriptionPerPhase(
   sub: SubscriptionTarget,
 ): NonNullable<RoutingDocument['perPhase']> {
-  const subFast = sub === 'claudeCode' ? 'haiku' : 'gpt-5-mini'
-  const subMain = sub === 'claudeCode' ? 'sonnet' : 'default'
+  const subFast = sub === 'claudeCode' ? 'haiku' : CODEX_DEFAULT
+  const subMain = sub === 'claudeCode' ? 'sonnet' : CODEX_DEFAULT
   return {
     phase1: cloudEntry(sub, subMain),
     phase2: cloudEntry(sub, subFast),

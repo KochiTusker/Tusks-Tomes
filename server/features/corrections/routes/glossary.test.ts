@@ -56,7 +56,7 @@ describe('glossaryRouter PUT — strict validation (Phase J)', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           version: 1,
-          safeReplacements: [{ from: 'broady', to: 'Ingrid' }],
+          safeReplacements: [{ from: 'jaynus', to: 'Osagie' }],
           contextualHints: [],
         }),
       })
@@ -128,7 +128,7 @@ describe('glossaryRouter PUT — strict validation (Phase J)', () => {
 })
 
 // Data-loss hardening. On 2026-05-26 a populated glossary was replaced by
-// `sanitize({})` — every array empty. The seed is populated, so that write
+// `sanitize({})` — every array empty. That write
 // could only have come from a PUT carrying an empty document (the editor
 // saving its blank initial state before its GET resolved). These cover the
 // three defences: reads never write, empty overwrites are refused, and every
@@ -139,16 +139,15 @@ describe('glossaryRouter — destructive-write protection', () => {
       const res = await fetch(baseUrl)
       expect(res.status).toBe(200)
       const body = await res.json()
-      // Seed is served from memory...
-      expect(body.safeReplacements.length).toBeGreaterThan(0)
-      // ...but nothing is persisted.
+      // A new glossary is empty: nothing in it is anyone's until they add it.
+      expect(body).toEqual({ version: 1, safeReplacements: [], contextualHints: [] })
       await expect(fs.access(path.join(WORK, 'glossary.json'))).rejects.toThrow()
     })
   })
 
   it('refuses a PUT that would empty a populated glossary', async () => {
     await withGlossaryServer(async (baseUrl) => {
-      const seeded = { version: 1, safeReplacements: [{ from: 'buggo', to: 'Maeve' }], contextualHints: [] }
+      const seeded = { version: 1, safeReplacements: [{ from: 'looshan', to: 'Ragnhild' }], contextualHints: [] }
       expect((await fetch(baseUrl, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(seeded),
       })).status).toBe(200)
@@ -187,8 +186,8 @@ describe('glossaryRouter — destructive-write protection', () => {
         fetch(`${baseUrl}${qs}`, {
           method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         })
-      await put({ version: 1, safeReplacements: [{ from: 'buggo', to: 'Maeve' }], contextualHints: [] })
-      await put({ version: 1, safeReplacements: [{ from: 'broady', to: 'Ingrid' }], contextualHints: [] })
+      await put({ version: 1, safeReplacements: [{ from: 'looshan', to: 'Ragnhild' }], contextualHints: [] })
+      await put({ version: 1, safeReplacements: [{ from: 'jaynus', to: 'Osagie' }], contextualHints: [] })
       // Even a sanctioned clear leaves the prior state recoverable.
       await put({ version: 1, safeReplacements: [], contextualHints: [] }, '?allowEmpty=1')
 
@@ -197,8 +196,8 @@ describe('glossaryRouter — destructive-write protection', () => {
       const restored = backups
         .map((f) => fs.readFile(path.join(WORK, '.backups', f), 'utf8'))
       const texts = await Promise.all(restored)
-      expect(texts.some((t) => t.includes('buggo'))).toBe(true)
-      expect(texts.some((t) => t.includes('broady'))).toBe(true)
+      expect(texts.some((t) => t.includes('looshan'))).toBe(true)
+      expect(texts.some((t) => t.includes('jaynus'))).toBe(true)
     })
   })
 })

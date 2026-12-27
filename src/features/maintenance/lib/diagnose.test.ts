@@ -164,6 +164,11 @@ describe('shouldAutoCheckpointOnError — auto-pause policy', () => {
     ).toBeNull()
   })
 
+  it('always pauses for the run spending limit, even at chunk 0', () => {
+    const err = Object.assign(new Error('Spending limit reached'), { isRunSpendCap: true })
+    expect(shouldAutoCheckpointOnError({ err, currentPhase: 'phase2_audit', currentChunkIndex: 0 })).toBe('error')
+  })
+
   it("returns 'daily_quota' for the gemini.ts fast-fail marker regardless of chunk index", () => {
     const err = new Error('Daily quota exhausted')
     ;(err as Error & { isDailyQuotaExhaustion?: boolean }).isDailyQuotaExhaustion = true
@@ -204,6 +209,12 @@ describe('shouldAutoCheckpointOnError — auto-pause policy', () => {
         currentChunkIndex: 0,
       }),
     ).toBeNull()
+  })
+
+  it("pauses at a phase's first chunk when an earlier phase finished", () => {
+    const args = { err: new Error('503'), currentPhase: 'phase2_audit', currentChunkIndex: 0, hasFinishedPhase: true }
+    expect(shouldAutoCheckpointOnError(args)).toBe('error')
+    expect(shouldAutoCheckpointOnError({ ...args, currentPhase: null })).toBeNull()
   })
 
   it('returns null when currentPhase is null (run never started)', () => {

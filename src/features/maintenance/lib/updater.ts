@@ -9,7 +9,10 @@
 //   - apply()      → POST /apply, which invokes the platform-specific
 //                    update script. Blocks until the script finishes.
 
-import { apiJson } from '@/platform/apiClient'
+import type { StartedWith } from '@shared/contracts/keptInside'
+import { emitSettingsChanged } from '@/platform/lib/appEvents'
+import { saveSettings } from '@/platform/lib/saveSettings'
+import { apiJson } from '@shared/engine/platform/apiClient'
 
 export type UpdaterCommit = {
   sha: string
@@ -34,7 +37,13 @@ export type UpdaterStatus = {
   blockedReason?: string
   /** Set where the app cannot update itself (the Docker version): the page
    *  with the update steps, and after a check the newest released version. */
-  updateGuide?: { url: string; latestVersion?: string; available?: boolean }
+  updateGuide?: {
+    url: string
+    latestVersion?: string
+    available?: boolean
+    /** Where one pasted line updates it: the line's parts. `byLine` once it was started that way. */
+    start?: StartedWith & { byLine: boolean }
+  }
   /** True iff node_modules/.package-lock.json is older than
    *  package-lock.json — the user pulled new deps but hasn't run
    *  npm install. UI shows a persistent warning banner when set. */
@@ -84,12 +93,7 @@ export async function checkForUpdates(): Promise<UpdaterCheckResult> {
 /** Switch the persisted preference back to "origin" (public). Also
  *  clears any active dev-mode session grant on the server side. */
 export async function switchToPublicRemote(): Promise<{ updaterRemote: UpdaterRemote }> {
-  return apiJson<{ updaterRemote: UpdaterRemote }>('/api/settings', {
-    method: 'POST',
-    body: { updaterRemote: 'origin' },
-    errorMode: 'http-text',
-    bodySlice: 200,
-  })
+  return saveSettings<{ updaterRemote: UpdaterRemote }>({ updaterRemote: 'origin' })
 }
 
 /** Unlock dev mode for this session. The typed email is sent to the
@@ -109,6 +113,7 @@ export async function unlockDevMode(email: string): Promise<{ updaterRemote: Upd
   if (!res.ok || !body.ok) {
     throw new Error(body.error ?? `HTTP ${res.status}`)
   }
+  emitSettingsChanged()
   return { updaterRemote: body.updaterRemote ?? 'dev' }
 }
 

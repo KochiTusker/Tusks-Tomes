@@ -116,22 +116,19 @@ function checkGpu() {
   const r = run('nvidia-smi', ['--query-gpu=name,driver_version', '--format=csv,noheader'])
   if (r.code === 0 && r.stdout) {
     const lines = r.stdout.split('\n').map((l) => l.trim()).filter(Boolean)
-    ok(`NVIDIA GPU detected — Whisper will run on CUDA: ${lines.join(' | ')}`)
-    // Parse the first GPU's driver version (e.g. "NVIDIA RTX 3080, 552.44").
-    // CUDA 12.x requires driver >= 525.60.13 on Linux / 528.33 on Windows.
-    // Warn (don't block) if older — the Whisper setup script will fall
-    // back to CPU wheels in that case, but the user should know why.
-    const driverMatch = lines[0]?.match(/,\s*(\d+(?:\.\d+)+)\s*$/)
-    if (driverMatch) {
-      const driverMajor = Number(driverMatch[1].split('.')[0])
-      if (Number.isFinite(driverMajor) && driverMajor < 525) {
-        warn(
-          `NVIDIA driver ${driverMatch[1]} is older than 525 — CUDA 12.x wheels (default for ` +
-            'faster-whisper) require driver 525+. Whisper setup will likely fall back to CPU, or ' +
-            'you can re-run with `--cuda 11.8` to use older CUDA 11 wheels. Update the driver via ' +
-            'GeForce Experience / NVIDIA App for best Whisper performance.',
-        )
-      }
+    // The first GPU's driver version (e.g. "NVIDIA RTX 3080, 552.44"). The
+    // CUDA 12 build Whisper installs needs 525 or newer (MIN_NVIDIA_DRIVER
+    // in server/features/maintenance/routes/system.ts). Warn, never block.
+    const driver = lines[0]?.match(/,\s*(\d+(?:\.\d+)+)\s*$/)?.[1]
+    if (driver && Number(driver.split('.')[0]) < 525) {
+      warn(
+        `NVIDIA driver ${driver} is too old for Whisper to use the graphics card. Update it to ` +
+          'version 525 or newer (NVIDIA app, or nvidia.com) and restart your computer. Until then ' +
+          'Whisper runs on the processor (slower), or you can choose paid cloud transcription in ' +
+          'Settings, which is off unless you pick it.',
+      )
+    } else {
+      ok(`NVIDIA GPU detected — Whisper will run on CUDA: ${lines.join(' | ')}`)
     }
     return 'cuda'
   }

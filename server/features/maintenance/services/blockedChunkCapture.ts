@@ -16,6 +16,7 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { listFilesNewestFirst } from '../../../platform/listFiles.js'
+import { writeFileAtomic } from '../../../platform/appData.js'
 
 /** Cap on the number of files we keep in `.diagnose/blocked-chunks/`. The
  *  user can clear at any time; this just prevents unbounded growth across
@@ -74,8 +75,7 @@ export async function captureBlockedChunk(
   ]
   const body = headerLines.join('\n') + (payload.prompt ?? '')
 
-  await fs.writeFile(fullPath + '.tmp', body, 'utf8')
-  await fs.rename(fullPath + '.tmp', fullPath)
+  await writeFileAtomic(fullPath, body)
 
   await pruneCapturedChunks(dir)
 

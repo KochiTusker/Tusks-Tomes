@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import fs from 'node:fs'
 import path from 'node:path'
 
 export default defineConfig(({ mode }) => ({
@@ -31,6 +32,16 @@ export default defineConfig(({ mode }) => ({
     // the two are the same request, not two compiles.
     warmup: {
       clientFiles: ['./src/main.tsx'],
+    },
+    // Only what the page is made of is handed out as files. The app folder
+    // also holds logs, uploads and finished chronicles, and Vite would serve
+    // any of them by name to every device that can open the page.
+    fs: {
+      allow: ['index.html', 'src', 'shared', 'public', 'node_modules'].flatMap((name) => {
+        const full = path.resolve(__dirname, name)
+        // Both spellings, for an app folder or a node_modules that is a link.
+        return fs.existsSync(full) ? [full, fs.realpathSync(full)] : [full]
+      }),
     },
   },
   test: {
@@ -63,7 +74,7 @@ export default defineConfig(({ mode }) => ({
     //   // @vitest-environment jsdom
     // Use it for component tests under src/**/*.test.tsx. Everything
     // else stays on `node` — faster startup, no DOM pollution.
-    setupFiles: ['./src/test-setup.ts'],
+    setupFiles: ['./server/testing/realFolders.setup.ts', './src/test-setup.ts'],
     // The scripts/ glob picks up the .mjs suites under scripts/, which
     // cover behaviour with no TypeScript entry point of its own, so they
     // must run on every push.

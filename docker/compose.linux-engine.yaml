@@ -31,4 +31,4 @@ services:
       - ${TOMES_DATA:-./data}/diagnose:/tomes/Tusks-Tomes/.diagnose:z
       - ${TOMES_LORE_DIR:-${TOMES_DATA:-./data}/Tusks-Lore}:/tomes/Tusks-Lore:z
       - ${TOMES_TUSKS_VAULT_DIR:-${TOMES_DATA:-./data}/tusks-vault}:/tomes/tusks-vault:z
-      - ${TOMES_OBSIDIAN_VAULT:-${TOMES_DATA:-./data}/obsidian-vault}:/tomes/obsidian-vault:z
+      - ${TOMES_OBSIDIAN_VAULT:-${TOMES_DATA:-./data}/obsidian-vault}:/tomes/obsidian-vault:ro,z

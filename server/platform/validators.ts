@@ -155,6 +155,39 @@ export function sanitizeSegment(raw: string): string {
   return out
 }
 
+/** The longest name a disk takes for one file or folder: Windows counts
+ *  characters, the others bytes. */
+const NAME_MAX = 255
+const sizeOnDisk = (name: string) => (process.platform === 'win32' ? name.length : Buffer.byteLength(name))
+/** Kept free in a file's name for " (12)" and the ending it has while written. */
+const WHILE_WRITING = 24
+
+/** What a campaign's name is in the name of a folder. Every name has one: a
+ *  name no disk takes, such as ".." or "CON", goes after the word Campaign, and
+ *  one that is too long is cut. '' only for no name at all.
+ *
+ *  `around`: the rest of a file's name, when it is for a file. */
+export function campaignOnDisk(name: string, around?: string): string {
+  if (!name.trim()) return ''
+  const room = NAME_MAX - (around === undefined ? 0 : sizeOnDisk(around) + WHILE_WRITING)
+  const whole = sanitizeSegment(name) || sanitizeSegment(`Campaign ${name}`)
+  if (sizeOnDisk(whole) <= room) return whole
+  let cut = ''
+  for (const letter of whole) {
+    if (sizeOnDisk(cut + letter) > room) break
+    cut += letter
+  }
+  // Again: the cut can leave an ending no folder may have.
+  return sanitizeSegment(cut)
+}
+
+/** A session's number in the name of a file: 7 is 07, and one between two
+ *  sessions keeps its part, 01.5. */
+export function sessionOnDisk(sessionNumber: number): string {
+  const [whole, part] = String(sessionNumber).split('.')
+  return whole.padStart(2, '0') + (part ? `.${part}` : '')
+}
+
 // ============================================================================
 // Group 4: local-LLM base-URL validation (SSRF defence)
 // ============================================================================

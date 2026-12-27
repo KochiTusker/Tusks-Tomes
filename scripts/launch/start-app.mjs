@@ -11,7 +11,9 @@
 // made from (the code, the lockfile, the build config and any .env file,
 // whose PAID_ and VITE_ values the build bakes in). So the first start after
 // setup or an update builds once; every start after that goes straight to
-// the app. If the build fails, the app starts on the dev server instead, so
+// the app. It is also made again when the app's version is not the one that
+// was built: files unpacked from a ZIP carry the date the release was made,
+// which can be older than the build already here. If the build fails, the app starts on the dev server instead, so
 // a build problem never stops someone opening it.
 //
 // TUSKS_DEV_SERVER=1 keeps the dev server (hot reload) for development.
@@ -32,13 +34,15 @@ export const BUILD_INPUT_FILES = [
   'vite.config.ts',
   'tsconfig.json',
   'tsconfig.server.json',
+  'tsconfig.server.build.json',
   'components.json',
   '.env',
   '.env.local',
   '.env.production',
   '.env.production.local',
 ]
-/** Written after a successful build; its mtime is when the build finished. */
+/** Written after a successful build: the version it was made from. Its mtime
+ *  is when the build finished. */
 export const BUILD_STAMP = path.join('dist', '.tusks-build')
 /** The two things `npm start` needs. */
 export const BUILD_OUTPUTS = [path.join('dist', 'index.html'), path.join('dist-server', 'server', 'index.js')]
@@ -72,6 +76,15 @@ async function newestUnder(dir) {
   return newest
 }
 
+/** The version in package.json, or null when it can't be read. */
+async function appVersion(root) {
+  try {
+    return JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).version ?? null
+  } catch {
+    return null
+  }
+}
+
 /** Why the build has to be made, or null when the one on disk is current. */
 export async function buildNeeded(root) {
   for (const out of BUILD_OUTPUTS) {
@@ -79,6 +92,10 @@ export async function buildNeeded(root) {
   }
   const stamp = await mtimeOrNull(path.join(root, BUILD_STAMP))
   if (stamp === null) return 'no record of a finished build'
+  const version = await appVersion(root)
+  if (version && (await fs.readFile(path.join(root, BUILD_STAMP), 'utf8')).trim() !== version) {
+    return 'the build here is from another version'
+  }
   let newest = 0
   for (const dir of BUILD_INPUT_DIRS) newest = Math.max(newest, await newestUnder(path.join(root, dir)))
   for (const file of BUILD_INPUT_FILES) newest = Math.max(newest, (await mtimeOrNull(path.join(root, file))) ?? 0)
@@ -137,7 +154,7 @@ async function main() {
       )
       process.exit(await npm('dev'))
     }
-    await fs.writeFile(path.join(ROOT, BUILD_STAMP), `${new Date().toISOString()}\n`, 'utf8')
+    await fs.writeFile(path.join(ROOT, BUILD_STAMP), `${await appVersion(ROOT)}\n`, 'utf8')
     say('the app is prepared')
   } else {
     say('the app is already prepared')

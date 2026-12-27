@@ -3,17 +3,17 @@
 //
 // Claude Code has no list of its own. The server derives it from the
 // OpenRouter catalogue, so its timestamp is the catalogue's and one button
-// serves both. Codex ships a fixed list with the app, so it has nothing to
-// check.
+// serves both. Codex keeps its own list, so it has nothing to check.
 
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { Button } from '@/platform/ui/button'
-import type { CloudKeyOption } from '@/features/providers/lib/cloudKeys'
-import { probeProviderKey, type AvailabilityCache } from '@/features/providers/lib/providerSettings'
-import { getOpenRouterCatalogue, type CatalogueResult } from '@/features/providers/lib/openrouterModelsClient'
+import type { CloudKeyOption } from '@shared/engine/providers/cloudKeys'
+import { probeProviderKey, recheckCodexModels, type AvailabilityCache } from '@shared/engine/providers/providerSettings'
+import { getOpenRouterCatalogue, type CatalogueResult } from '@shared/engine/providers/openrouterModelsClient'
 import { formatAbsolute, formatAgo, isStale } from '@/platform/lib/relativeTime'
+import { saveSettings } from '@/platform/lib/saveSettings'
 
 export interface ModelListFreshnessProps {
   cloudKeyOptions: CloudKeyOption[]
@@ -24,7 +24,7 @@ export interface ModelListFreshnessProps {
   onCatalogueRefreshed?: (result: CatalogueResult) => void
 }
 
-type RowKey = 'gemini-paid' | 'gemini-free' | 'catalogue'
+type RowKey = 'gemini-paid' | 'gemini-free' | 'catalogue' | 'codex'
 
 function Stamp({ iso }: { iso: string | null | undefined }) {
   const label = formatAgo(iso)
@@ -92,12 +92,7 @@ export function ModelListFreshness({
     const prev = autoUpdate
     setAutoUpdate(next)
     try {
-      const res = await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ autoUpdateModelList: next }),
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      await saveSettings({ autoUpdateModelList: next })
     } catch (err) {
       setAutoUpdate(prev)
       toast.error(`Couldn’t save that setting: ${(err as Error).message}`)
@@ -123,6 +118,21 @@ export function ModelListFreshness({
       }
     } catch (err) {
       toast.error(`${label} check failed: ${(err as Error).message}`)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function recheckCodex() {
+    const before = validIso(availability.codex?.fetchedAt)
+    setBusy('codex')
+    try {
+      const { codex } = await recheckCodexModels()
+      // Codex keeps its last list when it cannot answer: the time then stays.
+      if (!codex || codex.fetchedAt === before) toast.warning('Codex did not answer. Check that you are signed in, then try again.')
+      else toast.success(`Codex: ${codex.advertised.length} models.`)
+    } catch (err) {
+      toast.error(`Could not ask Codex: ${(err as Error).message}`)
     } finally {
       setBusy(null)
     }
@@ -261,12 +271,15 @@ export function ModelListFreshness({
             )}
           </li>
         )}
-        {has('codex') && (
-          <li>
-            <span className="font-medium text-foreground">Codex</span>
-            <span className="ml-2">built-in list, updated with the app</span>
-          </li>
-        )}
+        {has('codex') &&
+          renderRow(
+            'codex',
+            'Codex',
+            availability.codex?.fetchedAt,
+            () => void recheckCodex(),
+            'Asking Codex…',
+            'Codex’s own list, read from the Codex you are signed in to.',
+          )}
       </ul>
     </div>
   )

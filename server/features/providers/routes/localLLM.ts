@@ -19,6 +19,7 @@ import type { Backend, ProbeResult } from '../../../../shared/contracts/localLLM
 import { asyncRoute } from '../../../platform/asyncRoute.js'
 import { localProxyRouter } from './localProxy.js'
 import { probeRouter } from './probe.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
 export type { Backend, ProbeResult }
 
@@ -185,37 +186,6 @@ export async function listProbeResults(): Promise<ProbeResult[]> {
   return doc.results
 }
 
-// Port-based heuristic for "what API does this local runner speak?" —
-// used to pick a request path / body shape, NOT to authorise credential
-// attachment. The credential check happens separately in the probe
-// runner via host-equality against the stored Unsloth baseUrl, so a
-// hostile baseUrl that merely runs on :8888 cannot harvest the user's
-// stored bearer.
-//
-// Substring scans on `baseUrl.toLowerCase()` previously matched a
-// public host with the right port baked in (e.g. http://attacker:8888/);
-// the parsed URL.port check below is exact.
-export function backendForBaseUrl(baseUrl: string): Backend | 'unknown' {
-  let url: URL
-  try {
-    url = new URL(baseUrl)
-  } catch {
-    return 'unknown'
-  }
-  switch (url.port) {
-    case '11434':
-      return 'ollama'
-    case '1234':
-      return 'lmstudio'
-    case '8080':
-      return 'llamacpp'
-    case '8888':
-      return 'unsloth'
-    default:
-      return 'unknown'
-  }
-}
-
 export function localLLMRouter(): Router {
   const router = express.Router()
 
@@ -229,7 +199,7 @@ export function localLLMRouter(): Router {
       const results = await listProbeResults()
       res.json({ results })
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 
@@ -254,7 +224,7 @@ export function localLLMRouter(): Router {
         hasBearerToken: !!cfg.bearerToken,
       })
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 
@@ -272,7 +242,7 @@ export function localLLMRouter(): Router {
     try {
       normalisedBaseUrl = await validateLocalBaseUrl(body.baseUrl.trim())
     } catch (err) {
-      return res.status(400).json({ error: (err as Error).message })
+      return res.status(400).json(faultReply(err))
     }
     const next: UnslothConfig = {
       baseUrl: normalisedBaseUrl,
@@ -292,7 +262,7 @@ export function localLLMRouter(): Router {
       invalidateUnslothToken()
       res.json({ configured: false })
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 

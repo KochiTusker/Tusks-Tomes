@@ -1,0 +1,63 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`server parity: server (node, no DOM, node SDK build) > claude-code 2`] = `{}`;
+
+exports[`server parity: server (node, no DOM, node SDK build) > codex 2`] = `{}`;
+
+exports[`server parity: server (node, no DOM, node SDK build) > gemini-paid 2`] = `
+{
+  "gemini": {
+    "user-agent": [
+      "google-genai-sdk/<v> gl-node/<v>",
+    ],
+    "x-goog-api-client": [
+      "google-genai-sdk/<v> gl-node/<v>",
+    ],
+  },
+}
+`;
+
+exports[`server parity: server (node, no DOM, node SDK build) > local-and-gemini 2`] = `
+{
+  "gemini": {
+    "user-agent": [
+      "google-genai-sdk/<v> gl-node/<v>",
+    ],
+    "x-goog-api-client": [
+      "google-genai-sdk/<v> gl-node/<v>",
+    ],
+  },
+}
+`;
+
+exports[`server parity: server (node, no DOM, node SDK build) > openrouter 2`] = `
+{
+  "openrouter": {
+    "user-agent": [
+      "OpenAI/JS <v>",
+    ],
+    "x-stainless-arch": [
+      "<arch>",
+    ],
+    "x-stainless-os": [
+      "<os>",
+    ],
+    "x-stainless-runtime": [
+      "node",
+    ],
+    "x-stainless-runtime-version": [
+      "<v>",
+    ],
+  },
+}
+`;
+
+exports[`server parity: server (node, no DOM, node SDK build) > reads only these browser-storage keys 1`] = `
+[
+  "guardrails_settings",
+  "look",
+  "lore_campaign",
+  "provider_settings",
+  "run_spend",
+]
+`;

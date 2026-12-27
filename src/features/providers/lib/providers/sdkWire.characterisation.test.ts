@@ -16,9 +16,9 @@
 // has to be made, and explained, in this file.
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TRANSIENT_RETRY_MS } from '../constants'
-import type { GenerateRequest } from './llm'
-import { OpenRouterProvider } from './openrouter'
+import { TRANSIENT_RETRY_MS } from '@shared/engine/providers/constants'
+import type { GenerateRequest } from '@shared/engine/providers/providers/llm'
+import { OpenRouterProvider } from '@shared/engine/providers/providers/openrouter'
 
 // ---------------------------------------------------------------------------
 // The two places the SDKs' own conventions show through. Everything else in
@@ -344,14 +344,15 @@ describe.each([
   ['web', '@google/genai/web'],
   ['node', '@google/genai/node'],
 ])('Gemini through the %s build', (build, entry) => {
-  let G: typeof import('./gemini')
+  let G: typeof import('@shared/engine/providers/providers/gemini')
   let SDK: typeof import('@google/genai')
 
   beforeAll(async () => {
     vi.resetModules()
+    await import('../../../../platform/lib/pageRunPorts')
     vi.doMock('@google/genai', async () => await import(/* @vite-ignore */ entry))
     SDK = await import('@google/genai')
-    G = await import('./gemini')
+    G = await import('@shared/engine/providers/providers/gemini')
   })
 
   beforeEach(() => {
@@ -451,6 +452,12 @@ describe.each([
         generationConfig: { maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 2048 } },
       }),
     ])
+  })
+
+  it('asks a Gemini 3 model for its least thinking, since it cannot switch it off', async () => {
+    net.respond = () => json(200, GEMINI_OK)
+    await provider().generate({ ...GEMINI_REQ, model: 'gemini-3.5-flash-lite', thinkingBudget: 0 })
+    expect(net.calls[0].body).toContain('"thinkingConfig":{"thinkingLevel":"LOW"}')
   })
 
   it('creates and deletes the prefix cache', async () => {

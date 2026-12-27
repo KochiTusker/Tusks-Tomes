@@ -1,0 +1,479 @@
+/* Going through quotes one at a time (ChooseQuotes.tsx). Drawn on the reading
+   page, so every colour is one of its own, light or dark. */
+
+.choose {
+  max-width: 44rem;
+  margin-inline: auto;
+  display: grid;
+  gap: 14px;
+  scroll-margin-top: 16px;
+  font: 1rem/1.5 var(--font-sans);
+}
+:is(.choose, .choose-finale) [data-choice="favourite"] {
+  --hue: var(--desk-warn);
+}
+:is(.choose, .choose-finale) [data-choice="like"] {
+  --hue: var(--desk-good);
+}
+:is(.choose, .choose-finale) [data-choice="out"] {
+  --hue: var(--desk-bad);
+}
+.choose-top,
+.choose-under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.choose-progress {
+  height: 8px;
+  border-radius: 8px;
+  background: var(--desk-raise);
+  overflow: hidden;
+}
+.choose-progress i {
+  display: block;
+  height: 100%;
+  background: var(--desk-accent);
+  transition: width 0.25s ease-out;
+}
+.choose-tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  font-weight: 600;
+}
+.choose-tally > * {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--hue, var(--desk-ink));
+}
+.choose-tally b {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+.choose-ask {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--desk-edge);
+  border-radius: 12px;
+  background: var(--desk-raise);
+}
+
+/* The pile, with a hint of the next card under this one. */
+.choose-pile {
+  position: relative;
+  display: grid;
+  min-height: 20rem;
+}
+.choose-pile::before {
+  content: "";
+  position: absolute;
+  inset: 14px 14px -8px;
+  border: 1px solid var(--desk-line);
+  border-radius: 16px;
+  background: var(--desk-panel);
+}
+.choose-card {
+  position: relative;
+  display: grid;
+  align-items: center;
+  padding: 44px 26px 24px;
+  border: 1px solid var(--desk-edge);
+  border-radius: 16px;
+  background: var(--desk-raise);
+  color: var(--desk-ink);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--lean, 0deg));
+}
+/* Taller than a small screen: a finger up or down it scrolls the page. */
+.choose-card[data-long] {
+  touch-action: pan-y;
+}
+/* It has the focus all the while, and no other card is there to tell it from. */
+:root .choose .choose-card:focus {
+  outline: none;
+}
+.choose-card[data-held] {
+  z-index: 2;
+  cursor: grabbing;
+  border-color: color-mix(in oklab, var(--hue) calc(var(--sure, 0) * 100%), var(--desk-edge));
+  box-shadow: 0 18px 40px #0006;
+}
+.choose-about {
+  color: var(--desk-mute);
+}
+.choose-kind {
+  margin-right: 8px;
+  padding: 1px 8px;
+  border: 1px solid var(--desk-line);
+  border-radius: 20px;
+  font-size: 0.8125rem;
+}
+.choose-line {
+  margin-top: 8px;
+  font-size: 1.25rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.choose-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  margin-top: 14px;
+}
+.choose :is(.choose-links, .choose-under, .choose-row-links) button,
+.choose-more {
+  min-height: 44px;
+  color: var(--desk-accent);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.choose-stamp {
+  position: absolute;
+  top: 10px;
+  z-index: 1;
+  padding: 3px 12px;
+  border-radius: 6px;
+  background: var(--hue);
+  color: var(--desk-bg);
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+}
+.choose-stamp[data-choice="out"] {
+  right: 18px;
+}
+.choose-stamp[data-choice="like"] {
+  left: 18px;
+}
+.choose-stamp[data-choice="favourite"] {
+  left: 50%;
+  translate: -50%;
+}
+.choose-card[data-choice="out"] > .choose-stamp[data-choice="out"],
+.choose-card[data-choice="like"] > .choose-stamp[data-choice="like"],
+.choose-card[data-choice="favourite"] > .choose-stamp[data-choice="favourite"] {
+  opacity: var(--sure, 1);
+}
+
+/* The one just decided, on its way out over the next: nobody waits for it. */
+.choose-gone {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  border-color: var(--hue);
+  pointer-events: none;
+}
+
+.choose-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  gap: 10px;
+  padding-block: 10px;
+  background: var(--desk-bg);
+}
+.choose-ways {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+/* Another piece of the same encounter, to join to this one. */
+.choose-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--desk-line);
+  border-radius: 14px;
+  background: var(--desk-panel);
+  color: var(--desk-mute);
+  font-size: 0.9375rem;
+}
+.choose-next p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.choose-next b {
+  color: var(--desk-ink);
+}
+.choose-next button {
+  flex: none;
+}
+.choose-ways button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 10px;
+  min-height: 60px;
+  padding: 8px;
+  border: 2px solid var(--hue);
+  border-radius: 14px;
+  background: var(--desk-panel);
+  color: var(--hue);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.choose-ways button:hover {
+  background: var(--desk-raise);
+}
+.choose-ways button[aria-pressed="true"] {
+  background: var(--hue);
+  color: var(--desk-bg);
+}
+.choose kbd {
+  display: inline-block;
+  min-width: 26px;
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font: 600 0.875rem/1.4 var(--font-sans);
+  text-align: center;
+}
+.choose-quip {
+  color: var(--desk-mute);
+  font-style: italic;
+}
+.choose-keys {
+  color: var(--desk-mute);
+}
+@media (max-width: 760px) {
+  /* The menu has the bottom of the screen there. */
+  .choose-card {
+    /* It fills the screen, so a finger on it must still scroll the page. */
+    touch-action: pan-y;
+  }
+  .choose-foot {
+    position: static;
+  }
+}
+@media (hover: none) {
+  .choose-keys,
+  .choose-foot kbd {
+    display: none;
+  }
+}
+
+/* Changing the lines. */
+.choose-lines {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.choose-rows {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+.choose-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  padding: 4px 12px;
+  border: 1px solid var(--desk-line);
+  border-radius: 10px;
+}
+.choose-row[data-in] {
+  border-color: var(--desk-edge);
+  background: var(--desk-raise);
+}
+.choose-lines label {
+  display: flex;
+  flex: 1 1 18rem;
+  gap: 12px;
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.choose-row:not([data-in]) label {
+  color: var(--desk-mute);
+}
+.choose-lines input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--desk-accent);
+}
+.choose-lines small {
+  display: block;
+  color: var(--desk-mute);
+}
+.choose-row-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  font-size: 0.9375rem;
+}
+.choose-typing {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  justify-items: start;
+  padding: 8px 0;
+}
+.choose-typing textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--desk-edge);
+  border-radius: 8px;
+  background: var(--desk-bg);
+  color: var(--desk-ink);
+}
+
+/* Through: what the evening came to, before what it means for the files. */
+.choose-finale {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 26px 20px;
+  border: 1px solid var(--desk-warn);
+  border-radius: 16px;
+  background: var(--desk-raise);
+  text-align: center;
+}
+.choose-finale .choose-tally {
+  justify-content: center;
+  gap: 8px 36px;
+}
+.choose-finale .choose-tally > * {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+}
+/* The sparks are stars enough. */
+.choose-finale .choose-tally svg {
+  display: none;
+}
+.choose-finale .choose-tally b {
+  font-size: 3rem;
+  line-height: 1.1;
+}
+.choose-finale .choose-sparks {
+  top: 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choose-gone,
+  .choose-sparks {
+    display: none;
+  }
+  .choose-progress i {
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .choose-card:not([data-held], .choose-gone) {
+    transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .choose-card:not(.choose-gone) > .choose-words {
+    animation: choose-next 0.22s ease-out;
+  }
+  .choose-gone {
+    animation: choose-away 0.34s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+  }
+  .choose-gone[data-choice="out"] {
+    --to: translate(-120%, 12%) rotate(-18deg);
+  }
+  .choose-gone[data-choice="like"] {
+    --to: translate(120%, 4%) rotate(14deg);
+  }
+  .choose-gone[data-choice="favourite"] {
+    --to: translate(0, -110%) scale(0.86);
+    box-shadow: 0 0 44px color-mix(in oklab, var(--desk-warn) 60%, transparent);
+    animation: choose-star 0.6s ease-in forwards;
+  }
+  .choose-tally b {
+    animation: choose-count 0.3s ease-out;
+  }
+  .choose-sparks i {
+    animation: choose-spark 0.6s ease-out both;
+  }
+  .choose-finale {
+    animation: choose-land 0.5s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .choose-finale .choose-tally b {
+    animation: choose-count 0.5s 0.35s ease-out backwards;
+  }
+  .choose-finale .choose-tally > :nth-child(2) b {
+    animation-delay: 0.55s;
+  }
+  .choose-finale .choose-tally > :nth-child(3) b {
+    animation-delay: 0.75s;
+  }
+}
+.choose-sparks {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  z-index: 4;
+  pointer-events: none;
+}
+.choose-sparks i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--desk-warn);
+}
+@keyframes choose-next {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+  }
+}
+@keyframes choose-away {
+  to {
+    transform: var(--to);
+    opacity: 0.2;
+  }
+}
+/* A favourite is held up for a moment before it goes on the wall. */
+@keyframes choose-star {
+  35% {
+    transform: translateY(-14px) scale(1.03);
+    opacity: 1;
+  }
+  to {
+    transform: var(--to);
+    opacity: 0;
+  }
+}
+@keyframes choose-count {
+  40% {
+    transform: scale(1.45);
+  }
+}
+@keyframes choose-spark {
+  from {
+    transform: rotate(var(--turn)) translateY(0) rotate(45deg) scale(1.2);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--turn)) translateY(-190px) rotate(225deg) scale(0);
+    opacity: 0;
+  }
+}
+@keyframes choose-land {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+}

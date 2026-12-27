@@ -11,8 +11,8 @@
 // touches cloudProfileFor() and the chunk-size tables.
 
 import { describe, expect, it } from 'vitest'
-import { chunkText } from './chunker'
-import { chunkSizeFor, cloudChunkSize, type CloudProfile, type ChunkPhase } from './chunking'
+import { chunkText } from '@shared/engine/pipeline/chunker'
+import { chunkSizeFor, cloudChunkSize, type CloudProfile, type ChunkPhase } from '@shared/engine/providers/chunking'
 import type { ModelTier } from '@/features/providers'
 
 /** Deterministic stand-in for a long session transcript.
@@ -20,11 +20,11 @@ import type { ModelTier } from '@/features/providers'
  *  speaker-turn boundaries, so synthetic text exercises the same code paths.
  *  Sized past 250k chars so even the 100k Phase 6 row produces several chunks. */
 function buildTranscript(): string {
-  const speakers = ['Kaziel', 'Brody', 'Brugo', 'Rey', 'Takamura', 'DM']
+  const speakers = ['Willow', 'Cedar', 'Alder', 'Elm', 'Hawthorn', 'DM']
   const beats = [
     'pushed open the door and listened for movement beyond it.',
     'rolled to disbelieve, and the illusion held for one heartbeat longer.',
-    'said that the Crimson Cathedral had never once opened its gates at dusk.',
+    'said that the Clockwork Harbour had never once opened its gates at dusk.',
     'counted the coins twice, then a third time, and still came up short.',
     'drew the Sun Blade and let the light fall across the flooded stair.',
     'asked whether anyone had thought to check the ceiling before walking in.',
@@ -156,4 +156,11 @@ describe('chunking characterisation — invariants that must survive any resizin
       }
     }
   })
+})
+
+it('cuts a transcript with no full stops beside a label, never inside it', () => {
+  const text = Array.from({ length: 80 }, (_, i) => `[Kacper (Player ${i})] onwards then`).join(' ')
+  const parts = chunkText(text, 200)
+  expect(parts.join('')).toBe(text)
+  for (const part of parts) expect(part.replace(/\[Kacper \(Player \d+\)\]/g, '')).not.toMatch(/[[\]()]/)
 })

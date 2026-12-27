@@ -19,7 +19,9 @@ import {
   formatRealtime,
   formatTrackLength,
   msSince,
+  missingTracks,
   observedPerTrackMs,
+  peopleWithFailedTracks,
   stallLevel,
   stallThresholdMs,
   trackCounts,
@@ -60,6 +62,10 @@ describe('deriveDisplayPhase', () => {
     expect(deriveDisplayPhase(oldShape({ runState: 'interrupted', finalized: false }))).toBe(
       'interrupted',
     )
+  })
+
+  it('does not call a run finishing while every track still waits to start', () => {
+    expect(deriveDisplayPhase(oldShape({ runState: 'idle', active: false, finalized: false, pending: 12 }))).toBe('transcribing')
   })
 
   it('falls back to active/finalized for a payload without runState', () => {
@@ -217,6 +223,18 @@ describe('progress and ETA', () => {
       trackCounts(oldShape({ processed: 0, enqueued: 0, utterancesDone: 7, utterancesTotal: 12 })),
     ).toEqual({ done: 7, total: 12 })
     expect(trackCounts(null)).toEqual({ done: 0, total: 0 })
+  })
+})
+
+describe('missing tracks', () => {
+  it('names each person once, and counts tracks when a name is not known', () => {
+    const people = [{ discordUserId: 'u_a' }, { discordUserId: 'u_b' }]
+    expect(peopleWithFailedTracks(['u_b/1: x', 'u_a/1: x', 'u_b/2: x', 'no track named'], people)).toEqual([people[1], people[0]])
+    expect(missingTracks(['PC-Alpha'], 1)).toBe("PC-Alpha's track is")
+    expect(missingTracks(['PC-Alpha'], 2)).toBe("PC-Alpha's tracks are")
+    expect(missingTracks(['PC-Alpha', 'PC-Beta', 'the DM'], 3)).toBe("PC-Alpha's, PC-Beta's and the DM's tracks are")
+    expect(missingTracks([], 1)).toBe('One track is')
+    expect(missingTracks([], 2)).toBe('2 tracks are')
   })
 })
 

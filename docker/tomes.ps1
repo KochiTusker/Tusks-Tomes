@@ -8,7 +8,10 @@
 #   tomes.ps1 login-codex    set up Codex (downloaded from OpenAI) and sign it in
 #   tomes.ps1 newest-claude  move Claude Code to Anthropic's newest version (kept until tested-claude)
 #   tomes.ps1 tested-claude  go back to the Claude Code version Tomes was tested with
-#   tomes.ps1 choose-vault   pick the folder of your Obsidian vault (or: choose-vault <folder>)
+#   tomes.ps1 choose-vault   optional: have Docker read your Input folder in place (or: choose-vault <folder>).
+#                            Without it, pick the Input folder in Tomes and Docker keeps a copy.
+#   tomes.ps1 choose-output  choose a folder for a second copy of everything Tomes makes (or: choose-output <folder>).
+#                            If Tomes already saves into a folder of yours, this chooses that folder.
 #   tomes.ps1 support        write one file about this install, to send when asking for help
 #
 # The .bat files beside this script run these for you; each one only calls this
@@ -36,7 +39,7 @@ $script:Here = $PSScriptRoot
 
 # The settings Tomes itself reads from the environment or from .env. Anything
 # else in .env is Docker Compose's business.
-$script:SettingNames = @('TOMES_PORT', 'TOMES_DATA', 'TOMES_LORE_DIR', 'TOMES_TUSKS_VAULT_DIR', 'TOMES_OBSIDIAN_VAULT', 'TOMES_GPU')
+$script:SettingNames = @('TOMES_PORT', 'TOMES_DATA', 'TOMES_LORE_DIR', 'TOMES_TUSKS_VAULT_DIR', 'TOMES_OBSIDIAN_VAULT', 'TOMES_COPY_DIR', 'TOMES_KEEP', 'TOMES_GPU')
 
 # ---- Saying things -----------------------------------------------------------
 function Say([string]$Text = '') { Write-Host (' ' + $Text) }
@@ -63,7 +66,8 @@ function Test-Utf16([byte[]]$Bytes) {
 #   - blank lines and lines starting with # are skipped
 #   - NAME = value: spaces around the name, the = and the value are dropped
 #   - one pair of matching double or single quotes around the value is dropped
-#     (a # after the closing quote is a comment)
+#     (a # after the closing quote is a comment); inside double quotes, \\, \"
+#     and \$ are unescaped in a single pass
 #   - on an unquoted value, a # that follows a space starts a comment
 #   - names are not case-sensitive; a name given twice takes its last value
 #   - a line that fits none of this is listed in Problems, never guessed at
@@ -82,12 +86,15 @@ function Read-TomesEnv([string]$Path) {
         if (-not $m.Success) { $r.Problems += @{ Line = $n; Text = $line; Why = 'it is not NAME=value' }; continue }
         $name = $m.Groups[1].Value
         $v = $m.Groups[2].Value.Trim()
-        $q = [regex]::Match($v, '^"([^"]*)"\s*(#.*)?$')
-        if (-not $q.Success) { $q = [regex]::Match($v, "^'([^']*)'\s*(#.*)?$") }
-        if ($q.Success) { $v = $q.Groups[1].Value }
-        elseif ($v.StartsWith('"') -or $v.StartsWith("'")) {
-            $r.Problems += @{ Line = $n; Text = $line; Why = 'a quote is opened but not closed' }; continue
-        } else { $v = ($v -replace '(^|\s+)#.*$', '').Trim() }
+        $dq = [regex]::Match($v, '^"((?:\\.|[^"\\])*)"\s*(#.*)?$')
+        if ($dq.Success) { $v = [regex]::Replace($dq.Groups[1].Value, '\\([\\"$])', '$1') }
+        else {
+            $sq = [regex]::Match($v, "^'([^']*)'\s*(#.*)?$")
+            if ($sq.Success) { $v = $sq.Groups[1].Value }
+            elseif ($v.StartsWith('"') -or $v.StartsWith("'")) {
+                $r.Problems += @{ Line = $n; Text = $line; Why = 'a quote is opened but not closed' }; continue
+            } else { $v = ($v -replace '(^|\s+)#.*$', '').Trim() }
+        }
         $r.Values[$name] = $v
     }
     return $r
@@ -123,6 +130,15 @@ function Import-Settings {
     $env:TOMES_DATA = $env:TOMES_DATA -replace '/', '\'
 }
 
+# One setting as it is now, read without putting anything in the environment.
+function Get-Setting([string]$Name, [string]$Default = '', $Read = $null) {
+    $v = [Environment]::GetEnvironmentVariable($Name)
+    if (-not $Read) { $Read = Read-TomesEnv (Join-Path $script:Here '.env') }
+    if ([string]::IsNullOrEmpty($v) -and $Read.Values.ContainsKey($Name)) { $v = $Read.Values[$Name] }
+    if ([string]::IsNullOrEmpty($v)) { $v = $Default }
+    return $v
+}
+
 # A folder setting as an absolute path; relative ones are relative to the
 # folder of this script, as Docker Compose reads them.
 function Get-AbsDir([string]$Path) {
@@ -147,9 +163,14 @@ function Find-DockerDesktop {
 }
 function Test-DockerUp { $null = & docker info 2>$null; return ($LASTEXITCODE -eq 0) }
 
+# Everything a command needs before it can ask Docker about Tomes.
 function Initialize-Docker {
     Test-KitFolder
     Import-Settings
+    Start-Docker
+    Set-ComposeFiles
+}
+function Start-Docker {
     if (-not (Test-Program 'docker')) {
         Write-Host ' [missing] Docker Desktop is not installed.'
         Write-Host ''
@@ -174,14 +195,38 @@ function Initialize-Docker {
             }
         }
     }
-    Set-ComposeFiles
 }
+# Does everything Tomes makes stay in Docker's own storage (inside), or go into
+# folders of this PC (folder)? A new install keeps it inside; one that has a
+# folder already stays with it. Needs Docker unless this folder says it.
+function Test-TomesVolume([string]$Name) {
+    $null = & docker volume inspect "tusks-tomes-docker_$Name" 2>$null
+    return ($LASTEXITCODE -eq 0)
+}
+function Get-KeptWhere {
+    $keep = Get-Setting 'TOMES_KEEP'
+    if ($keep -eq 'inside' -or $keep -eq 'folder') { return $keep.ToLower() }
+    # Once the settings are read, TOMES_DATA always has a value (Import-Settings).
+    $chosen = if ($script:SettingsRead) { $script:UserSetData } else { (Get-Setting 'TOMES_DATA') -ne '' }
+    if ($chosen -or (Get-Setting 'TOMES_LORE_DIR') -or (Get-Setting 'TOMES_TUSKS_VAULT_DIR')) { return 'folder' }
+    # The folder first: pasting the one line makes the inside volumes, even
+    # where it then stops because the work is in a folder.
+    if (Test-Path -LiteralPath (Join-Path $script:Here 'data') -PathType Container) { return 'folder' }
+    if (-not (Test-TomesVolume 'tomes-output') -and (Test-TomesVolume 'tomes-home')) { return 'folder' }
+    return 'inside'
+}
+
 # Build from source when this folder is inside it; otherwise download.
 function Set-ComposeFiles {
     $script:Files = @('-f', 'compose.yaml')
     if ((Test-Path -LiteralPath (Join-Path $script:Here 'image\Dockerfile')) -and (Test-Path -LiteralPath (Join-Path (Split-Path -Parent $script:Here) 'package.json'))) {
         $script:Files += @('-f', 'compose.build.yaml')
     }
+    # Decided once and recorded, so that a folder added or lost later cannot
+    # switch an install to the other place, where its Library would look empty.
+    $script:Keep = Get-KeptWhere
+    if ((Get-Setting 'TOMES_KEEP') -ne $script:Keep) { Set-EnvLine 'TOMES_KEEP' $script:Keep }
+    if ($script:Keep -eq 'inside') { $script:Files += @('-f', 'compose.inside.yaml') }
 }
 # docker compose with this run's -f files. The Quiet one hides Docker's
 # error text; use it only where the caller reads the exit code.
@@ -213,6 +258,19 @@ function Use-Gpu {
 
 # ---- Folders -----------------------------------------------------------------
 function Initialize-Folders {
+    # This folder, so the log can say where the launchers are (compose.yaml, TOMES_KIT_DIR_LABEL).
+    $env:TOMES_KIT_DIR_LABEL = $script:Here
+    if ($script:Keep -eq 'inside') {
+        foreach ($name in 'TOMES_COPY_DIR', 'TOMES_OBSIDIAN_VAULT') {
+            $v = [Environment]::GetEnvironmentVariable($name)
+            if ([string]::IsNullOrEmpty($v)) { continue }
+            $v = Get-AbsDir $v
+            if (-not (Test-Path -LiteralPath $v -PathType Container)) { Die "$name in .env names a folder that does not exist: $v" }
+            # In full: Docker takes a bare name for storage of its own.
+            [Environment]::SetEnvironmentVariable($name, $v)
+        }
+        return
+    }
     $script:Data = Get-AbsDir $env:TOMES_DATA
     foreach ($d in 'Sessions', 'diagnose', 'Tusks-Lore', 'tusks-vault', 'obsidian-vault') {
         $p = Join-Path $script:Data $d
@@ -225,6 +283,18 @@ function Initialize-Folders {
             Die "$name in .env names a folder that does not exist: $($v -replace '/', '\')"
         }
     }
+    # Tomes sees its Output folder as /tomes/Tusks-Lore. The owner knows it by
+    # its place on this PC, so it is handed to Docker Compose for the Folders
+    # card to show (compose.yaml, TOMES_LORE_DIR_LABEL). Display only: Tomes
+    # never opens a folder by it, and nothing is written to .env.
+    $lore = [Environment]::GetEnvironmentVariable('TOMES_LORE_DIR')
+    $loreHere = if ([string]::IsNullOrEmpty($lore)) { Join-Path $script:Data 'Tusks-Lore' } else { Get-AbsDir $lore }
+    $env:TOMES_LORE_DIR_LABEL = $loreHere
+    # The Input folder the same way (compose.yaml, TOMES_INPUT_DIR_LABEL).
+    $vault = [Environment]::GetEnvironmentVariable('TOMES_OBSIDIAN_VAULT')
+    $env:TOMES_INPUT_DIR_LABEL = if ([string]::IsNullOrEmpty($vault)) { Join-Path $script:Data 'obsidian-vault' } else { Get-AbsDir $vault }
+    # The diagnosis folder the same way (compose.yaml, TOMES_DIAGNOSE_DIR_LABEL).
+    $env:TOMES_DIAGNOSE_DIR_LABEL = Join-Path $script:Data 'diagnose'
 }
 
 # Docker Desktop names a Windows folder /run/desktop/mnt/host/d/some/path or
@@ -244,7 +314,7 @@ function ConvertTo-WindowsPath([string]$Source) {
 # folder was not chosen on purpose (TOMES_DATA). Whenever it cannot tell, it
 # lets the start go on.
 function Test-OtherCopy {
-    if ($script:UserSetData) { return }
+    if ($script:Keep -ne 'folder' -or $script:UserSetData) { return }
     $cid = Get-FirstLine (Invoke-DcQuiet ps -a -q tomes)
     if (-not $cid) { return }
     $source = Get-FirstLine (& docker inspect -f '{{range .Mounts}}{{if eq .Destination `/tomes/Tusks-Tomes/Sessions`}}{{.Source}}{{end}}{{end}}' $cid 2>$null)
@@ -265,12 +335,29 @@ function Test-OtherCopy {
 }
 
 # ---- Commands ----------------------------------------------------------------
+function Get-VersionIn($Lines) { return [regex]::Match((@($Lines) -join "`n"), '"version"\s*:\s*"([^"]*)"').Groups[1].Value }
+# Docker starts the Tomes it built last, whatever this folder now holds. When a
+# newer ZIP was unpacked over this folder, that is still the old one, so build
+# what is here first. With nothing built yet, the start builds it by itself.
+function Build-IfOlder {
+    if ($script:Files -notcontains 'compose.build.yaml') { return }
+    $here = Get-VersionIn (Get-Content -LiteralPath (Join-Path (Split-Path -Parent $script:Here) 'package.json'))
+    $image = Get-FirstLine (Invoke-DcQuiet config --images)
+    if (-not $here -or -not $image) { return }
+    $built = Get-VersionIn (& docker run --rm --pull never --entrypoint cat $image /tomes/build.json 2>$null)
+    if (-not $built -or $built -eq $here) { return }
+    Say "This folder holds Tomes $here, and Docker still has $built. Building $here, which takes a few minutes..."
+    Invoke-Dc build
+    if ($LASTEXITCODE -ne 0) { Warn "Tomes $here could not be built. The message above says why. Starting Tomes $built as before; run this again to try again." }
+}
+
 function Invoke-Start {
     Initialize-Docker
     Initialize-Folders
     $port = $env:TOMES_PORT
     $gpu = Use-Gpu
     Test-OtherCopy
+    Build-IfOlder
 
     Write-Host ''
     Say 'Starting Tusk''s Tomes (the first start downloads or builds it, which takes a while)...'
@@ -300,8 +387,8 @@ function Invoke-Start {
         $h = Get-FirstLine (& docker inspect -f '{{.State.Health.Status}}' $cid 2>$null)
         if ($h -eq 'healthy') { break }
         if ($waited -ge 180) { Die 'Tusk''s Tomes did not become ready. Run Logs-Tomes.bat to see why.' }
-        Start-Sleep -Seconds 2
-        $waited += 2
+        Start-Sleep -Seconds 1
+        $waited += 1
     }
 
     # Can it save into every folder it needs? (An older image's gate has no
@@ -344,11 +431,14 @@ function Invoke-Stop {
 }
 
 # A copy built from source gets the newest source first: git pull in a clone.
-# A ZIP download cannot update itself, so it says where to get the new one.
+# A ZIP download has no newer source to get, so it says where that is.
 function Update-Source {
     $root = Split-Path -Parent $script:Here
     if (-not (Test-Path -LiteralPath (Join-Path $root '.git'))) {
-        Die 'This folder was not downloaded with Git. Download the newest ZIP from the Tusk''s Tomes page, unpack it over this folder (keep .env and data), then run Update again.'
+        Say 'This folder was not downloaded with Git, so Tomes builds the version that is in it.'
+        Say 'For a newer one, download the newest ZIP from the Tusk''s Tomes page, unpack it over'
+        Say 'this folder (keep .env and data), then start Tomes.'
+        return
     }
     if (-not (Test-Program 'git')) { Die 'Git is not installed, so Tomes cannot get its newest version. Install Git, or download the newest ZIP.' }
     # Files of your own do not block an update: git pull --ff-only refuses on its own if one would be overwritten.
@@ -403,17 +493,72 @@ function Invoke-Login([string]$Tool) {
     Say 'Then press Check again in Tomes'' Settings.'
 }
 
-# ---- Obsidian vault ----------------------------------------------------------
-# Inside Docker Tomes cannot open a folder window, so the vault stays on this
-# computer and is mounted from TOMES_OBSIDIAN_VAULT in .env.
-function Select-VaultFolder {
-    Write-Host ''
-    Say 'A window will open: choose the folder of your Obsidian vault.'
-    $file = Join-Path $env:TEMP ('tomes-vault-pick-' + [Guid]::NewGuid().ToString('N') + '.txt')
+# ---- Folder choosers (Input in place, Output) --------------------------------
+# Opens Windows' Explorer-style folder window (IFileOpenDialog with
+# FOS_PICKFOLDERS) in a single-threaded apartment, falling back to WinForms'
+# FolderBrowserDialog tree if COM fails. Returns the chosen path, or '' on
+# cancel. One helper for every launcher that asks for a folder.
+function Select-Folder([string]$Title) {
+    $file = Join-Path $env:TEMP ('tomes-folder-pick-' + [Guid]::NewGuid().ToString('N') + '.txt')
     $env:TOMES_PICKFILE = $file
-    $dialog = 'Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = ''Choose your Obsidian vault''; if ($d.ShowDialog() -eq ''OK'') { [IO.File]::WriteAllText($env:TOMES_PICKFILE, $d.SelectedPath, (New-Object Text.UTF8Encoding($false))) }'
-    & powershell -NoProfile -STA -Command $dialog
+    $env:TOMES_PICKTITLE = $Title
+    $script = @'
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms | Out-Null
+$owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0 }
+$owner.Show()
+$picked = ''
+try {
+    Add-Type -Language CSharp -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+[ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")] class TusksFileOpenDialog {}
+[ComImport, Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface TusksShellItem {
+  void BindToHandler(); void GetParent();
+  [PreserveSig] int GetDisplayName(uint sigdn, out IntPtr name);
+  void GetAttributes(); void Compare();
+}
+[ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface TusksFileDialog {
+  [PreserveSig] int Show(IntPtr parent);
+  void SetFileTypes(); void SetFileTypeIndex(); void GetFileTypeIndex(); void Advise(); void Unadvise();
+  void SetOptions(uint fos); void GetOptions(out uint fos);
+  void SetDefaultFolder(); void SetFolder(); void GetFolder(); void GetCurrentSelection();
+  void SetFileName(); void GetFileName();
+  void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string title);
+  void SetOkButtonLabel(); void SetFileNameLabel();
+  void GetResult(out TusksShellItem item);
+}
+public static class TusksFolderWindow {
+  public static string Pick(string title, IntPtr owner) {
+    var d = (TusksFileDialog)new TusksFileOpenDialog();
+    uint o; d.GetOptions(out o);
+    d.SetOptions(o | 0x20 | 0x40); // FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM
+    d.SetTitle(title);
+    if (d.Show(owner) != 0) return "";
+    TusksShellItem item; d.GetResult(out item);
+    IntPtr p; if (item.GetDisplayName(0x80058000, out p) != 0) return ""; // SIGDN_FILESYSPATH
+    try { return Marshal.PtrToStringUni(p); } finally { Marshal.FreeCoTaskMem(p); }
+  }
+}
+"@
+    $picked = [TusksFolderWindow]::Pick($env:TOMES_PICKTITLE, $owner.Handle)
+} catch {
+    $f = New-Object System.Windows.Forms.FolderBrowserDialog
+    $f.Description = $env:TOMES_PICKTITLE
+    $f.ShowNewFolderButton = $true
+    if ($f.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { $picked = $f.SelectedPath }
+} finally {
+    $owner.Close()
+    $owner.Dispose()
+}
+if ($picked) { [IO.File]::WriteAllText($env:TOMES_PICKFILE, $picked, (New-Object Text.UTF8Encoding($false))) }
+'@
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+    & powershell -NoProfile -STA -NonInteractive -EncodedCommand $encoded
     $env:TOMES_PICKFILE = $null
+    $env:TOMES_PICKTITLE = $null
     if (-not (Test-Path -LiteralPath $file)) { return '' }
     $picked = [IO.File]::ReadAllText($file, (New-Object Text.UTF8Encoding($false)))
     Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
@@ -441,28 +586,28 @@ function Set-EnvLine([string]$Name, [string]$Value) {
     [IO.File]::WriteAllBytes($file, [byte[]]($latin1.GetBytes($old) + $utf8.GetBytes($line)))
 }
 
-function Invoke-ChooseVault([string]$Folder = '') {
+function Invoke-ChooseFolder([string]$EnvName, [string]$Label, [string]$ClosingLine, [string]$Folder = '') {
     $chosen = $Folder
     # The .bat hands the folder over in the environment, so that a path ending
     # in a backslash survives the command line.
     if (-not $chosen) { $chosen = $env:TOMES_CHOOSE_ARG }
-    if (-not $chosen) { $chosen = Select-VaultFolder }
+    if (-not $chosen) {
+        Write-Host ''
+        Say "A window will open: choose your $Label."
+        $chosen = Select-Folder "Choose your $Label"
+    }
     $chosen = "$chosen".Trim().Trim([char]34)
     if ($chosen.Length -gt 3) { $chosen = $chosen.TrimEnd([char]92, [char]47) }
     if ($chosen -eq '') { Write-Host ''; Say 'Nothing changed.'; return }
     if ($chosen -eq '~' -or $chosen.StartsWith('~/') -or $chosen.StartsWith('~\')) { $chosen = $env:USERPROFILE + $chosen.Substring(1) }
     $full = [IO.Path]::GetFullPath([IO.Path]::Combine($script:StartDir, $chosen))
     if (-not (Test-Path -LiteralPath $full -PathType Container)) { Die "That folder does not exist: $full" }
-    if (-not (Test-Path -LiteralPath (Join-Path $full '.obsidian'))) {
-        Warn 'This doesn''t look like an Obsidian vault (no .obsidian folder) - using it anyway.'
-    }
-    $vault = $full.Replace('\', '/')
-    # A # after a space would start a comment: quote such a path.
-    $value = $vault
-    if ($vault -match '\s#') { if ($vault.Contains("'")) { $value = '"' + $vault + '"' } else { $value = "'" + $vault + "'" } }
-    Set-EnvLine 'TOMES_OBSIDIAN_VAULT' $value
-    Say "Your Obsidian vault is now: $vault"
-    if ($env:TOMES_OBSIDIAN_VAULT) { Warn 'TOMES_OBSIDIAN_VAULT is also set in your environment and wins over .env; remove it there.' }
+    $chosenFwd = $full.Replace('\', '/')
+    # Double-quote and escape \, " and $ so Docker Compose reads the path literally.
+    $value = '"' + $chosenFwd.Replace('\', '\\').Replace('"', '\"').Replace('$', '\$') + '"'
+    Set-EnvLine $EnvName $value
+    Say "Your $Label is now: $chosenFwd"
+    if ([Environment]::GetEnvironmentVariable($EnvName)) { Warn "$EnvName is also set in your environment and wins over .env; remove it there." }
 
     $running = $false
     if ((Test-Program 'docker') -and (Test-DockerUp)) {
@@ -471,11 +616,11 @@ function Invoke-ChooseVault([string]$Folder = '') {
     }
     if ($running) {
         Write-Host ''
-        Say 'Restarting Tusk''s Tomes so it can see the vault...'
+        Say 'Restarting Tusk''s Tomes so it can see the folder...'
         try { Invoke-Start } catch {
             if ($_.Exception.Message -eq 'TOMES_STOP') {
                 Write-Host ''
-                Write-Host ' [error] Tusk''s Tomes did not restart, so it cannot see the vault yet. Fix the problem above, then run Start-Tomes.bat.'
+                Write-Host ' [error] Tusk''s Tomes did not restart, so it cannot see the folder yet. Fix the problem above, then run Start-Tomes.bat.'
             }
             throw
         }
@@ -484,7 +629,27 @@ function Invoke-ChooseVault([string]$Folder = '') {
         Say 'Start Tusk''s Tomes with Start-Tomes.bat to use it.'
     }
     Say ''
-    Say 'In Tomes: Tome of Lore > Lore source > Obsidian Vault Lore > Browse... (or type /tomes/obsidian-vault) > Save.'
+    Say $ClosingLine
+}
+
+# Input folder, read in place (optional): mounted from TOMES_OBSIDIAN_VAULT in
+# .env (the name is older than the Input folder and is kept so existing
+# settings still work).
+function Invoke-ChooseVault([string]$Folder = '') {
+    Invoke-ChooseFolder 'TOMES_OBSIDIAN_VAULT' 'Input folder' 'In Tomes: Campaign > Input folder (Tomes reads this folder in place).' $Folder
+}
+
+# Where everything stays inside Docker, the folder for the second copy
+# (TOMES_COPY_DIR). Otherwise the Output folder, where Tomes saves chronicles
+# and cleaned transcripts (TOMES_LORE_DIR).
+function Invoke-ChooseOutput([string]$Folder = '') {
+    # Only a folder nothing was started from needs Docker to answer this.
+    if (-not (Get-Setting 'TOMES_KEEP') -and -not (Test-Path -LiteralPath (Join-Path $script:Here 'data'))) { Start-Docker }
+    if ((Get-KeptWhere) -eq 'inside') {
+        Invoke-ChooseFolder 'TOMES_COPY_DIR' 'folder for the second copy' 'Everything stays inside Docker, and Tomes now keeps a second copy in this folder by itself. In Tomes: Settings > Storage and backup.' $Folder
+        return
+    }
+    Invoke-ChooseFolder 'TOMES_LORE_DIR' 'Output folder' 'In Tomes: Settings > Storage and backup > Output folder (Tomes saves chronicles and transcripts here).' $Folder
 }
 
 # ---- Support bundle ------------------------------------------------------------
@@ -513,6 +678,16 @@ function Hide-Private([string]$Text) {
     $t = [regex]::Replace($t, 'sk-[A-Za-z0-9_-]{16,}', '<key removed>')
     $t = [regex]::Replace($t, 'AIza[A-Za-z0-9_-]{20,}', '<key removed>')
     $t = [regex]::Replace($t, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '<e-mail removed>')
+    # A recording's tracks carry players' Discord names and account numbers. The
+    # last four rules are the ones Tomes uses for its own log (logged.ts).
+    $audio = 'aac|flac|m4a|mp3|ogg|opus|wav'
+    $t = [regex]::Replace($t, '(Error: )[^\r\n]*( is not audio Tomes can read| could not be unzipped)', '$1<file>$2')
+    $t = [regex]::Replace($t, '(ffmpeg to read )[^\r\n]*(\. Check that)', '$1<file>$2')
+    $t = [regex]::Replace($t, '(fileName: )[^\r\n]*', '$1<file>')
+    $t = [regex]::Replace($t, "(?i)[0-9]+[-_][^\]\[\\/`"'():\r\n]*\.($audio)\b", '<file>.$1')
+    $t = [regex]::Replace($t, "(?i)[^\]\[\\/`"'()\s]+\.($audio)\b", '<file>.$1')
+    $t = [regex]::Replace($t, '(?:[0-9]{17,20}|u_[0-9a-f]+)([\\/])u_', '<track>$1u_')
+    $t = [regex]::Replace($t, '[0-9]{17,20}', '<account>')
     return $t
 }
 
@@ -531,7 +706,7 @@ function Get-SupportReport {
 
     Add "Tusk's Tomes (Docker): support bundle"
     Add ('Made ' + [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm') + ' UTC by tomes.ps1')
-    Add 'Folder names, sign-in tokens, API keys and e-mail addresses were taken out.'
+    Add 'Folder names, audio file names, Discord account numbers, sign-in tokens, API keys and e-mail addresses were taken out.'
     Add 'Read it before you send it: the log may name your sessions and files.'
 
     Section 'This computer'
@@ -552,14 +727,10 @@ function Get-SupportReport {
 
     Section 'Settings'
     $e = Read-TomesEnv (Join-Path $script:Here '.env')
-    function Setting([string]$Name, [string]$Default) {
-        $v = [Environment]::GetEnvironmentVariable($Name)
-        if ([string]::IsNullOrEmpty($v) -and $e.Values.ContainsKey($Name)) { $v = $e.Values[$Name] }
-        if ([string]::IsNullOrEmpty($v)) { $v = $Default }
-        return $v
-    }
-    Add ('Port: ' + (Setting 'TOMES_PORT' '5180'))
-    Add ('Graphics card: ' + (Setting 'TOMES_GPU' 'auto'))
+    Add ('Port: ' + (Get-Setting 'TOMES_PORT' '5180' $e))
+    Add ('Graphics card: ' + (Get-Setting 'TOMES_GPU' 'auto' $e))
+    $kept = Get-KeptWhere
+    Add ("Work is kept in: $kept (second copy: " + $(if (Get-Setting 'TOMES_COPY_DIR' '' $e) { 'yes' } else { 'no' }) + ')')
     if ($e.Utf16) { Add 'The .env file is saved as UTF-16, which Tomes cannot read.' }
     elseif (Test-Path -LiteralPath (Join-Path $script:Here '.env')) {
         Add ('Named in .env (values left out): ' + ((@($e.Values.Keys | Sort-Object) -join ' ')))
@@ -589,10 +760,21 @@ function Get-SupportReport {
     if ($log.Count -gt 0) { foreach ($l in $log) { Add $l } } else { Add '(not available)' }
 
     Section "The app's latest diagnosis"
-    $latest = Join-Path (Get-AbsDir (Setting 'TOMES_DATA' (Join-Path $script:Here 'data'))) 'diagnose\latest.md'
-    if (Test-Path -LiteralPath $latest -PathType Leaf) {
-        foreach ($l in [IO.File]::ReadAllLines($latest, (New-Object Text.UTF8Encoding($false)))) { Add $l }
+    $latest = Join-Path (Get-AbsDir (Get-Setting 'TOMES_DATA' (Join-Path $script:Here 'data') $e)) 'diagnose\latest.md'
+    $copied = Join-Path ([IO.Path]::GetTempPath()) ('tomes-latest-' + [Guid]::NewGuid().ToString('N') + '.md')
+    if ($kept -eq 'inside') {
+        # `docker cp` reads it from a stopped Tomes too.
+        $latest = $copied
+        $null = & docker cp "${cid}:/tomes/Tusks-Tomes/.diagnose/latest.md" $latest 2>$null
+    }
+    # Tomes writes a plain file. A link is not followed: it would be read on this
+    # PC, outside the container. Windows PowerShell doesn't name every kind of link
+    # as one, and Windows may refuse to open it or a file another program holds.
+    if ((Test-Path -LiteralPath $latest -PathType Leaf) -and (Get-Item -LiteralPath $latest -Force).LinkType -ne 'SymbolicLink') {
+        try { foreach ($l in [IO.File]::ReadAllLines($latest, (New-Object Text.UTF8Encoding($false)))) { Add $l } }
+        catch { Add 'It is there, but Windows could not read it. To add one: in Tomes, open Diagnostics and make a new diagnosis bundle, then run this again.' }
     } else { Add 'None yet. To add one: in Tomes, open Diagnostics and make a diagnosis bundle, then run this again.' }
+    Remove-Item -LiteralPath $copied -ErrorAction SilentlyContinue
     return $lines
 }
 
@@ -604,8 +786,8 @@ function Invoke-Support {
     catch { Die "Could not write $name in this folder." }
     Say "Wrote $name, beside the launchers."
     Say "It holds Docker's and Tomes' versions, your settings' names, the last lines Tomes"
-    Say "printed and the app's latest diagnosis. Folder names, sign-in tokens, API keys and"
-    Say 'e-mail addresses were taken out. Read it before you send it.'
+    Say "printed and the app's latest diagnosis. Folder names, audio file names, Discord"
+    Say 'account numbers, sign-in tokens, API keys and e-mail addresses were taken out. Read it before you send it.'
 }
 
 # ---- Run ---------------------------------------------------------------------
@@ -633,9 +815,10 @@ function Invoke-Tomes([string]$Command = 'start', [string]$Argument = '') {
             'newest-claude' { Invoke-ToolVersion 'newest' 'claude' }
             'tested-claude' { Invoke-ToolVersion 'tested' 'claude' }
             'choose-vault' { Invoke-ChooseVault $Argument }
+            'choose-output' { Invoke-ChooseOutput $Argument }
             'support' { Invoke-Support }
             default {
-                Write-Host ' Usage: tomes.ps1 start | stop | update | logs | login-claude | login-codex | newest-claude | tested-claude | choose-vault [folder] | support'
+                Write-Host ' Usage: tomes.ps1 start | stop | update | logs | login-claude | login-codex | newest-claude | tested-claude | choose-vault [folder] | choose-output [folder] | support'
                 $code = 2
             }
         }

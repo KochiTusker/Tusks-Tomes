@@ -49,9 +49,13 @@ function sanitize(input: unknown): SpeakersDocument {
 
 const store = createDocumentStore<SpeakersDocument>({
   file: speakersFile,
+  savedAs: 'speakers',
   seed: () => SEED,
   sanitize,
 })
+
+/** The Speakers list, for other server features. */
+export const readSpeakers = async () => (await store.load()).speakers
 
 export function speakersRouter(): Router {
   const router = express.Router()

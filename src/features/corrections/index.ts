@@ -5,9 +5,8 @@
 // listed, with its reason, in engineering/tests/boundaries.allowlist.json.
 export { GlossaryEditor } from './components/GlossaryEditor'
 export { SpeakerEditor } from './components/SpeakerEditor'
-export { getGlossary } from './lib/glossary'
-export type { GlossaryDocument } from './lib/glossary'
-export { combineRules, formatContextualHints, pickHintsFor, preGround } from './lib/preGround'
-export type { PreGroundReport } from './lib/preGround'
+export { getGlossary } from '@shared/engine/corrections/glossary'
+export { combineRules, formatContextualHints, preGround } from '@shared/engine/corrections/preGround'
+export type { PreGroundReport } from '@shared/engine/corrections/preGround'
 export { findSpeakerFor, getSpeakers, putSpeakers } from './lib/speakers'
 export type { Speaker, SpeakersDocument } from './lib/speakers'

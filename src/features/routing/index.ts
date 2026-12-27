@@ -9,6 +9,7 @@ export {
   GEMINI_ALL_PRO_RECOMMENDED,
   GEMINI_HYBRID_RECOMMENDED,
   GEMINI_QUALITY_BUDGET_RECOMMENDED,
+  ROUTABLE_PHASES,
 } from './lib/budgetMode'
 export {
   GEMINI_PRO_REFERENCE,
@@ -27,14 +28,10 @@ export {
   referenceSessionCost,
 } from './lib/phaseGrades'
 export type { Grade, MeasurementSource, OverallVerdict, Phase } from './lib/phaseGrades'
+export { buildPhaseOptions, comparePhaseOptions, connectionOf } from './lib/phaseOptions'
 export { fitFor, recommendRouting } from './lib/recommendations'
 export type { Recommendation } from './lib/recommendations'
-export { getRouting, putRouting } from './lib/routing'
-export type { GeminiTier, RoutingDocument } from './lib/routing'
-export {
-  autoResolveSession,
-  buildSession,
-  chunkSizeForSessionPhase,
-  listConfiguredCloudKeys,
-} from './lib/sessions'
-export type { PhaseTarget, ResolvedPhaseConfig, RunSession } from './lib/sessions'
+export { getRouting, putRouting } from '@shared/engine/routing/routing'
+export type { RoutingDocument } from '@shared/engine/routing/routing'
+export { autoResolveSession, requireShownWriters, sessionOn, wrappedSession, writersOf } from '@shared/engine/routing/sessions'
+export type { ResolvedPhaseConfig, RunSession } from '@shared/engine/routing/sessions'

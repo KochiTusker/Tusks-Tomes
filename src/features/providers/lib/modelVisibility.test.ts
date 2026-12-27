@@ -6,7 +6,7 @@ import {
   isHiddenFromRouting,
   isUnrecommended,
 } from './modelVisibility'
-import type { OpenRouterModelInfo } from './openrouterModelsClient'
+import type { OpenRouterModelInfo } from '@shared/engine/providers/openrouterModelsClient'
 
 /** Generous everywhere the structural checks look, so a test about size or
  *  grades never trips a context or output blocker by accident. */

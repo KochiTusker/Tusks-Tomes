@@ -88,30 +88,56 @@ const OPENROUTER_MODELS = [
 
 const SESSION_ID = 'aaaaaaaa-0000-4000-8000-000000000001'
 
-export const DOCS_LIST = [
-  { slug: 'readme', title: 'Tusk’s Tomes', path: 'README.md' },
-  { slug: 'docs-getting-started-quick-start', title: 'Quick start', path: 'docs/getting-started/quick-start.md' },
-  { slug: 'docs-modules-audio-transcription', title: 'Audio transcription', path: 'docs/modules/audio-transcription.md' },
-  { slug: 'docs-troubleshooting-diagnostic-bundles', title: 'Diagnostic bundles', path: 'docs/troubleshooting/diagnostic-bundles.md' },
-]
+const guide = (slug: string, title: string, path: string, content: string) => ({
+  slug,
+  title,
+  path,
+  about: `What ${title} helps with.`,
+  edited: '1 January 2026',
+  checked: 'Tomes 1.0.0',
+  content,
+})
 
-export const DOC_BODY = {
-  slug: 'docs-getting-started-quick-start',
-  title: 'Quick start',
-  path: 'docs/getting-started/quick-start.md',
-  content: [
-    '# Quick start',
-    '',
-    'Intro paragraph for the quick start.',
-    '',
-    '## Add a key',
-    '',
-    'Open Settings and paste a key.',
-    '',
-    '## Run a chronicle',
-    '',
-    'Paste a transcript and press the button.',
-  ].join('\n'),
+export const GUIDES = {
+  groups: [
+    {
+      title: 'Set it up',
+      about: 'Install Tomes and write your first chronicle',
+      guides: [
+        guide(
+          'docs-getting-started-quick-start',
+          'Quick start',
+          'docs/getting-started/quick-start.md',
+          [
+            '# Quick start',
+            '',
+            'Intro paragraph for the quick start.',
+            '',
+            '## Add a key',
+            '',
+            'Open Settings and paste a key.',
+            '',
+            '## Run a chronicle',
+            '',
+            'Paste a transcript and press the button.',
+          ].join('\n'),
+        ),
+      ],
+    },
+    {
+      title: 'Settings and files',
+      about: 'Where things are kept, and the optional extras',
+      guides: [
+        guide(
+          'docs-modules-audio-transcription',
+          'Audio transcription',
+          'docs/modules/audio-transcription.md',
+          '# Audio transcription\n\nHow to install the audio module.\n\n## Requirements\n\nA GPU helps.',
+        ),
+      ],
+    },
+  ],
+  developers: [],
 }
 
 export const SBV_TEXT = [
@@ -197,10 +223,13 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
     providerPolicies: [{ name: 'Vendor-A', trains: false, retains: false, retentionDays: null }],
   })
 
+  get('/api/saved-files', { problems: [] })
+
   get('/api/settings', {
     updaterRemote: 'origin',
     disableThinkingOnGrounding: false,
     phase1AliasHints: false,
+    runSpendCapUsd: 0,
     reassembleQuotes: false,
     retrieveVaultKb: false,
     autoUpdateModelList: true,
@@ -239,6 +268,7 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
     ],
   })
 
+  get('/api/jobs', { jobs: [] })
   get('/api/runs', {
     runs: populated
       ? [
@@ -256,6 +286,7 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
       : [],
   })
 
+  get('/api/chronicle-library/lengths', { lengths: [] })
   get(
     '/api/chronicle-library',
     {
@@ -290,6 +321,30 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
     },
   )
 
+  get('/api/campaigns/open', { open: null })
+  get('/api/campaigns', {
+    campaigns: populated
+      ? [
+          {
+            id: 'campaign-1',
+            name: 'Campaign-One',
+            createdAt: T0,
+            home: 'shared',
+            saveFolder: null,
+            reachable: true,
+            notes: null,
+            sessions: 2,
+            lastNumber: 3,
+            lastSavedAt: T0,
+          },
+        ]
+      : [],
+    currentId: null,
+    outputFolder: '<lore-root>',
+    unsorted: 0,
+    canChooseFolder: true,
+    inputFolderStays: true,
+  })
   get(
     '/api/lore/documents',
     populated
@@ -320,6 +375,18 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
         }
       : { found: false, source: 'tusks-lore', notes: ['No lore folder found next to the app.'] },
   )
+  get('/api/backup/status', {
+    inside: null,
+    on: false,
+    running: null,
+    progress: null,
+    outcome: null,
+    lastFinishedAt: null,
+    overdue: false,
+    sameFolder: populated,
+    problem: null,
+    leftOut: ['Your keys and sign-ins. You add those again on a new computer.'],
+  })
   get(
     '/api/lore/status',
     populated
@@ -355,16 +422,22 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
   get('/api/vault/pair', populated
     ? { paired: false, source: 'none', notes: ['Sister project not found.'] }
     : { paired: false, source: 'none', notes: ['Sister project not found.'] })
-  get('/api/obsidian/status', {
-    enabled: false,
-    vaultPath: '',
-    modeB: false,
-    useClaudeMdContext: false,
-    vaultExists: false,
-    entityIndexExists: false,
-    claudeMdPresent: false,
-    entityCount: null,
-    indexCachedAt: null,
+  get('/api/input-folder', {
+    set: false,
+    path: '',
+    name: '',
+    missing: false,
+    kind: null,
+    browserCopy: false,
+    count: null,
+    counting: false,
+    mapBuiltAt: null,
+    readAt: null,
+    changes: null,
+    outputInsideInput: false,
+    outputHostLabel: '',
+    inputHostLabel: '',
+    mountNotInUse: null,
   })
 
   get(
@@ -417,6 +490,7 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
       : { installed: false, version: null, authenticated: false },
   )
   get('/api/claude-code/sign-in', { state: 'idle' })
+  get('/api/codex/sign-in', { state: 'idle' })
   get('/api/codex/status', { installed: false, version: null, authenticated: false })
   get('/api/local-llm/detect', {
     backends: [
@@ -455,16 +529,7 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
       : [],
   })
 
-  get('/api/docs', { docs: DOCS_LIST })
-  r[`GET /api/docs/${encodeURIComponent('docs-getting-started-quick-start')}`] = { body: DOC_BODY }
-  r[`GET /api/docs/${encodeURIComponent('docs-modules-audio-transcription')}`] = {
-    body: {
-      slug: 'docs-modules-audio-transcription',
-      title: 'Audio transcription',
-      path: 'docs/modules/audio-transcription.md',
-      content: '# Audio transcription\n\nHow to install the audio module.\n\n## Requirements\n\nA GPU helps.',
-    },
-  }
+  get('/api/docs', GUIDES)
 
   if (audio) {
     get('/api/sessions', {
@@ -491,11 +556,14 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
               ],
             },
           ],
-          processing: { transcribedAt: '2026-01-01T23:30:00.000Z', sbvPath: 'session.sbv' },
+          originals: [{ filename: 'Session 1.zip', bytes: 1_500_000_000 }],
+          hasTracks: true,
+          processing: { transcribedAt: '2026-01-01T12:30:00.000Z', sbvPath: 'session.sbv' },
         },
       ],
     })
     get(`/api/sessions/${SESSION_ID}/sbv`, SBV_TEXT)
+    get(`/api/sessions/${SESSION_ID}/laughter`, { state: 'off', report: null })
     get('/api/whisper/status', {
       installed: true,
       ready: true,
@@ -503,7 +571,7 @@ export function buildRoutes(opts: ScenarioOptions): Record<string, Route> {
       model: 'base',
     })
     get('/api/transcription-engine', {
-      config: { version: 1, engine: 'local', cutSilence: false, cloudConcurrency: 8, cloudModel: 'openai/whisper-large-v3' },
+      config: { version: 1, engine: 'local', cutSilence: false, fastMode: false, laughter: false, cloudConcurrency: 8, cloudModel: 'openai/whisper-large-v3', cloudLanguage: 'en' },
       key: { state: 'unchecked', message: 'Not checked yet. Nothing is sent to OpenRouter until you ask.' },
       models: [],
       cloudGpu: false,

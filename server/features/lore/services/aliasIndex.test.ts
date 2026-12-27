@@ -9,21 +9,21 @@ describe('parseInlineList', () => {
   it('returns [] for empty / non-bracketed input', () => {
     expect(parseInlineList('')).toEqual([])
     expect(parseInlineList('  ')).toEqual([])
-    expect(parseInlineList('Ingrid')).toEqual([])
+    expect(parseInlineList('Osagie')).toEqual([])
   })
 
   it('parses bare bracketed list', () => {
-    expect(parseInlineList('[Ingrid, Maeve, Eamon]')).toEqual([
-      'Ingrid',
-      'Maeve',
-      'Eamon',
+    expect(parseInlineList('[Osagie, Ragnhild, Meera]')).toEqual([
+      'Osagie',
+      'Ragnhild',
+      'Meera',
     ])
   })
 
   it('strips double quotes from quoted items', () => {
-    expect(parseInlineList('["Granite Vanguard", Ingrid]')).toEqual([
-      'Granite Vanguard',
-      'Ingrid',
+    expect(parseInlineList('["Basalt Warden", Osagie]')).toEqual([
+      'Basalt Warden',
+      'Osagie',
     ])
   })
 
@@ -56,18 +56,18 @@ describe('parseFrontmatter', () => {
 schema: 1
 docType: characters
 entities:
-  - name: Durgin Ironheart
+  - name: Brontar Flintmantle
     type: character
-    aliases: [Durgin Stonecrown, The Granite Vanguard]
-    affiliations: [Manus Titanum, Ferrum Regnum, Stonecrown]
-    section: "Durgin Ironheart"
-  - name: Fimble Bronzebolt
+    aliases: [Brontar Slatebrow, The Basalt Warden]
+    affiliations: [Copper Bastion, Cobalt Reach, Slatebrow]
+    section: "Brontar Flintmantle"
+  - name: Pindlewick Copperspoon
     type: character
-    aliases: [The Tinkerer]
-    affiliations: [Ordo Sapientium, Porta Fortuna, The Balanced Gear]
-    section: "Fimble Bronzebolt"
+    aliases: [The Clockmender]
+    affiliations: [The Quiet Archive, Flintmarrow, The Turning Cog]
+    section: "Pindlewick Copperspoon"
 ---
-# Durgin Ironheart
+# Brontar Flintmantle
 
 Basic Information:
 `
@@ -76,14 +76,14 @@ Basic Information:
     expect(fm?.docType).toBe('characters')
     expect(fm?.entities).toHaveLength(2)
     expect(fm?.entities[0]).toEqual({
-      name: 'Durgin Ironheart',
+      name: 'Brontar Flintmantle',
       type: 'character',
-      aliases: ['Durgin Stonecrown', 'The Granite Vanguard'],
-      affiliations: ['Manus Titanum', 'Ferrum Regnum', 'Stonecrown'],
-      section: 'Durgin Ironheart',
+      aliases: ['Brontar Slatebrow', 'The Basalt Warden'],
+      affiliations: ['Copper Bastion', 'Cobalt Reach', 'Slatebrow'],
+      section: 'Brontar Flintmantle',
     })
-    expect(fm?.entities[1].name).toBe('Fimble Bronzebolt')
-    expect(fm?.entities[1].aliases).toEqual(['The Tinkerer'])
+    expect(fm?.entities[1].name).toBe('Pindlewick Copperspoon')
+    expect(fm?.entities[1].aliases).toEqual(['The Clockmender'])
   })
 
   it('tolerates carriage returns (CRLF line endings)', () => {
@@ -123,17 +123,17 @@ describe('buildAliasIndex', () => {
 schema: 1
 docType: characters
 entities:
-  - name: Durgin Ironheart
+  - name: Brontar Flintmantle
     type: character
-    aliases: [Durgin Stonecrown, The Granite Vanguard]
+    aliases: [Brontar Slatebrow, The Basalt Warden]
 ---
 # body`
     const idx = buildAliasIndex([{ relPath: 'Characters.md', content: raw }])
-    expect(idx.aliases['durgin ironheart']).toBe('Durgin Ironheart')
-    expect(idx.aliases['durgin stonecrown']).toBe('Durgin Ironheart')
-    expect(idx.aliases['the granite vanguard']).toBe('Durgin Ironheart')
-    expect(idx.byType.character).toEqual(['Durgin Ironheart'])
-    expect(idx.byEntity['Durgin Ironheart'].file).toBe('Characters.md')
+    expect(idx.aliases['brontar flintmantle']).toBe('Brontar Flintmantle')
+    expect(idx.aliases['brontar slatebrow']).toBe('Brontar Flintmantle')
+    expect(idx.aliases['the basalt warden']).toBe('Brontar Flintmantle')
+    expect(idx.byType.character).toEqual(['Brontar Flintmantle'])
+    expect(idx.byEntity['Brontar Flintmantle'].file).toBe('Characters.md')
   })
 
   it('coerces unknown entity types to "other" without throwing', () => {

@@ -5,9 +5,11 @@
 
 import { promises as fs } from 'node:fs'
 import express, { type Router } from 'express'
+import { stopAllListening } from '../services/reactions/laughter.js'
 import { runSetup, venvDir, whisperStatus } from '../services/whisper/bootstrap.js'
 import { streamLogToSse } from '../../../platform/sseLogStream.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import { forLog } from '../services/logged.js'
 
 export function whisperRouter(): Router {
   const router = express.Router()
@@ -27,10 +29,11 @@ export function whisperRouter(): Router {
 
   router.delete('/', async (_req, res) => {
     try {
+      await stopAllListening()
       await fs.rm(venvDir(), { recursive: true, force: true })
       res.json({ ok: true })
     } catch (err) {
-      console.error('[api/whisper DELETE] failed:', err)
+      console.error('[api/whisper DELETE] failed:', forLog(err))
       res.status(500).json({ ok: false, error: (err as Error).message })
     }
   })

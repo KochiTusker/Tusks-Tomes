@@ -11,8 +11,9 @@ import {
   loreRouter,
   detectLore,
   initAliasIndexManager,
+  notesInVault,
   vaultRouter,
-  clearBrowserCopies,
+  tidyBrowserCopies,
 } from './features/lore/index.js'
 import { configDir, migrateLegacyAppData } from './platform/appData.js'
 import ffmpegStatic from 'ffmpeg-static'
@@ -33,24 +34,37 @@ import {
   profilesRouter,
 } from './features/providers/index.js'
 import {
+  closeDiagnosticsLog,
   diagnosticsRouter,
   diagnoseRouter,
+  readSettings,
   settingsRouter,
   systemRouter,
   updaterRouter,
 } from './features/maintenance/index.js'
+import { stopEveryCli } from './platform/cliSubscription.js'
+import { stopOnSignal } from './platform/shutdown.js'
 import { slog } from './platform/slog.js'
+import { announceCutOff, announceReady } from './platform/statusLines.js'
 import { routingRouter } from './features/routing/index.js'
-import { runsRouter } from './features/pipeline/index.js'
-import { sessionsRouter, uploadGate as parseUploadGate } from './features/transcription/index.js'
-import { chronicleRouter, chronicleLibraryRouter } from './features/library/index.js'
+import { chunkRepliesRouter, runsRouter, sessionLedgersRouter } from './features/pipeline/index.js'
+import { backfillRawTranscripts, sessionsRouter, sweepStalePieces, sweepUnfinishedUploads, transcriptionJobs, uploadGate as parseUploadGate } from './features/transcription/index.js'
+import { createServerRuns, jobsRouter, type ServerRuns } from './features/server-runs/index.js'
+import { campaignsRouter, listCampaigns } from './features/campaigns/index.js'
+import { chronicleRouter, chronicleLibraryRouter, whenDeleting, writeNotesWith } from './features/library/index.js'
+import { backupRouter, watchForUnsavedWork, whenRestored } from './features/backup/index.js'
+import { foundryRouter, isFoundryDoor, sessionRollsRouter } from './features/session-rolls/index.js'
+import { campaignWrappedRouter, handOver, madeRouter, MomentReader, readingRouter, videosRouter } from './features/campaign-wrapped/index.js'
 import { addonsRouter } from './platform/routes/addons.js'
+import { savedFilesRouter } from './platform/routes/savedFiles.js'
 import { loadAddons } from './addons/loader.js'
 import { docsAssets, docsRouter } from './features/help/index.js'
+import { compressReplies } from './platform/compressReplies.js'
 import { loopbackOnly } from './platform/loopbackGate.js'
 import { hostAllowlist } from './platform/hostAllowlist.js'
 import { lanWriteGate, parseLanWritesEnv } from './platform/lanWriteGate.js'
 import { warnIfNodeUnsupported } from './platform/nodeRuntime.js'
+import { waitForSlowAnswers } from './platform/slowAnswers.js'
 import {
   bootReadiness,
   elapsedSeconds,
@@ -60,6 +74,7 @@ import {
   uptimeMs,
   type ReadinessSource,
 } from './platform/readiness.js'
+import { faultReply } from './platform/diskFault.js'
 
 const ROOT = repoRoot()
 
@@ -152,6 +167,15 @@ export function createApiApp(opts: {
   // DNS-rebinding defence. See server/platform/hostAllowlist.ts header.
   app.use(hostAllowlist({ host, port }))
 
+  app.use(compressReplies())
+
+  // No other website may show Tomes inside its own page, where a user could be
+  // led to press something in it without knowing.
+  app.use(function noOtherSiteFrames(_req, res, next) {
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'self'")
+    next()
+  })
+
   // Reject cross-origin state-changing requests against /api/*. Browsers
   // attach `Origin` on every non-GET cross-origin fetch, so a present
   // `Origin` that doesn't match our listener is the drive-by-CSRF case.
@@ -177,6 +201,9 @@ export function createApiApp(opts: {
     }
     const origin = req.get('origin')
     if (!origin) return next()
+    // The dice recorder's page in Foundry is another website. These two exact
+    // addresses check for themselves whether it is linked.
+    if (isFoundryDoor(req)) return next()
     if (allowedOrigins.has(origin)) return next()
     try {
       const originHost = new URL(origin).host.toLowerCase()
@@ -198,6 +225,9 @@ export function createApiApp(opts: {
   // ready — and before every router, so nothing is served half-built.
   // See server/platform/readiness.ts for what it answers.
   if (readiness) app.use(readinessGate(readiness))
+
+  // Before the body parser: it takes only small or already trusted bodies.
+  app.use('/api/foundry', loopbackOnly(), foundryRouter())
 
   // Body parser AFTER the gates so a 403'd request doesn't pay 20 MB
   // of JSON parsing first.
@@ -241,14 +271,38 @@ export function createApiApp(opts: {
   app.use('/api/diagnose', loopbackOnly(), diagnoseRouter())
   app.use('/api/providers', loopbackOnly(), providersRouter())
   app.use('/api/updater', loopbackOnly(), updaterRouter())
+  // Chronicle runs the server does by itself. Each holds a session's text and
+  // spends the user's money, so reading and steering are both host-only.
+  const runs = createServerRuns(app, port)
+  app.locals.serverRuns = runs
+  app.use('/api/jobs', loopbackOnly(), jobsRouter(runs, transcriptionJobs))
+  // Reads and writes the person's folders, and hands back what was in them.
+  app.use('/api/backup', loopbackOnly(), backupRouter())
+  // The runs that came back, and the campaigns whose own folder did: the
+  // library shows a campaign's sessions only once the list knows it.
+  whenRestored(async () => void (await Promise.all([runs.lookAgain(), listCampaigns()])))
 
   app.use('/api/profiles', profilesRouter())
   app.use('/api/routing', routingRouter())
   app.use('/api/runs', runsRouter())
+  app.use('/api/chunk-replies', chunkRepliesRouter())
+  app.use('/api/session-ledgers', sessionLedgersRouter())
+  app.use('/api/session-rolls', sessionRollsRouter())
+  // It sends transcripts to an AI, which may cost money, so host-only.
+  const reader = new MomentReader(runs)
+  runs.whenFinished((chronicle) => void reader.after(chronicle))
+  app.use('/api/campaign-wrapped/reading', loopbackOnly(), readingRouter(reader))
+  app.use('/api/campaign-wrapped/made', madeRouter(runs))
+  app.use('/api/campaign-wrapped/videos', loopbackOnly(), videosRouter())
+  app.use('/api/campaign-wrapped', campaignWrappedRouter(reader))
+  whenDeleting(handOver)
   app.use('/api/sessions', sessionsRouter())
   app.use('/api/chronicle', chronicleRouter())
   app.use('/api/chronicle-library', chronicleLibraryRouter())
+  writeNotesWith({ settings: readSettings, notesOf: notesInVault })
+  app.use('/api/campaigns', loopbackOnly(), campaignsRouter())
   app.use('/api/addons', addonsRouter())
+  app.use('/api/saved-files', savedFilesRouter())
   app.use('/api/docs', docsRouter())
   // The images those docs embed, at the same path the docs site uses.
   app.use('/docs/assets', docsAssets(ROOT))
@@ -256,7 +310,7 @@ export function createApiApp(opts: {
   app.use('/api/openrouter', openrouterModelsRouter())
   app.use('/api/settings', settingsRouter())
   app.use('/api/system', systemRouter())
-  app.use('/api/vault', vaultRouter())
+  app.use('/api/vault', vaultRouter(async () => (await readSettings()).vaultLink))
 
   // Parse routes share the system-wide in-flight upload cap with
   // /api/sessions/{upload,append}-multitrack. Without this, a LAN
@@ -282,7 +336,7 @@ export function createApiApp(opts: {
       })
     } catch (err) {
       console.error('[parse/docx] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 
@@ -298,6 +352,9 @@ const app = createApiApp({
   readiness: bootReadiness,
 })
 const httpServer = createHttpServer(app)
+// A long session's audio is several GB; Node's default 5 minutes to receive a
+// request would cut a slow disk off part way.
+httpServer.requestTimeout = 60 * 60 * 1000
 
 // Local LLM routes (/api/local/* + /api/local-llm/*) are owned by the
 // providers feature and mounted with the other feature routes from
@@ -317,6 +374,13 @@ async function readAppVersion(): Promise<string | null> {
   }
 }
 
+/** Asked to stop: leave a run where Resume can find it, and end the AI
+ *  programs this server started, which would otherwise work on unread. */
+async function putWorkAway(): Promise<void> {
+  await Promise.all([(app.locals.serverRuns as ServerRuns).close(), stopEveryCli()])
+  await closeDiagnosticsLog()
+}
+
 /** Longest the READY line waits on Vite's warm-up. The warm-up compiles
  *  the entry module and, after an update, rebuilds the dependency cache;
  *  measured at a few seconds warm and about twenty cold. A machine that is
@@ -333,7 +397,10 @@ async function start() {
   console.log(`\n  Tusk's Tomes${version ? ` v${version}` : ''} — starting`)
   // Before any start-up work, so it shows even when a later step fails.
   await warnIfNodeUnsupported()
+  waitForSlowAnswers()
   const totalSteps = isProd ? 3 : 5
+
+  stopOnSignal(putWorkAway)
 
   // Step 1 — Config dir must exist AND be writable. The keystore, addons
   // toggle file, routing.json, etc. all need write access. If we skip
@@ -366,8 +433,14 @@ async function start() {
   // is open a request can reach a router that reads the config dir, and
   // it must find the files where the current layout puts them.
   await migrateLegacyAppData()
-  // A vault read in the browser lasts one run: none survives a restart.
-  clearBrowserCopies()
+  // A copy of a folder read in the browser survives a restart; only what an
+  // unfinished upload or an earlier version left behind goes.
+  tidyBrowserCopies()
+  // Awaited: it must finish before a transcription can start.
+  await sweepStalePieces()
+  // Likewise before the port opens, so no upload is under way.
+  await sweepUnfinishedUploads()
+  announceCutOff((await transcriptionJobs().catch(() => [])).length)
 
   // Wire the error handler on httpServer before binding; otherwise
   // EADDRINUSE shows up as an unhandled "error" event with no actionable
@@ -454,6 +527,8 @@ async function start() {
   } catch (err) {
     console.warn('[server] alias-index manager init failed:', err)
   }
+  // Copy transcripts that predate the Output-folder copy; async, never awaited.
+  void backfillRawTranscripts()
 
   if (isProd) {
     const distDir = path.join(ROOT, 'dist')
@@ -509,10 +584,14 @@ async function start() {
     }
   }
 
+  // Does nothing until the person has backed up once.
+  watchForUnsavedWork()
+
   setBootPhase('ready')
   const seconds = elapsedSeconds()
   // eslint-disable-next-line no-console
   console.log(`\n  READY in ${seconds}s — ${url}\n`)
+  announceReady()
   slog('server', { event: 'server_ready', port: PORT, host: HOST, prod: isProd, seconds: Number(seconds) })
 }
 

@@ -1,0 +1,7 @@
+{
+  // What the server needs to run, and nothing else in the folder: a file an
+  // older version left behind when a new ZIP was unpacked over it is not built.
+  "extends": "./tsconfig.server.json",
+  // The Docker gate reads startLine on its own (docker/gate/gate.mjs).
+  "include": ["server/index.ts", "shared/lib/startLine.ts"]
+}

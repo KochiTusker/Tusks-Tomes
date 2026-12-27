@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CATALOGUE_REFRESHED_EVENT } from '../../../platform/lib/appEvents'
 
-type Client = typeof import('./openrouterModelsClient')
+type Client = typeof import('@shared/engine/providers/openrouterModelsClient')
 
 const MODEL = { id: 'vendor/model', name: 'Model', inputPerM: 1, outputPerM: 1, contextLength: 1000 }
 
@@ -14,7 +14,8 @@ function answer(body: unknown, status = 200) {
 // The memo lives at module level, so each test gets a fresh copy of it.
 async function freshClient(): Promise<Client> {
   vi.resetModules()
-  return import('./openrouterModelsClient')
+  await import('../../../platform/lib/pageRunPorts')
+  return import('@shared/engine/providers/openrouterModelsClient')
 }
 
 describe('getOpenRouterCatalogue — forced refreshes', () => {

@@ -60,6 +60,7 @@ import type {
   TranscribeResult,
   TranscribeStage,
 } from './invoke.js'
+import { forLog } from '../logged.js'
 
 /**
  * How long a request may go without the sidecar reporting that it has moved
@@ -289,6 +290,9 @@ export class WhisperWorker {
         speakerDisplay: opts.speakerDisplay ?? '',
         initialPrompt: opts.initialPrompt ?? '',
         language: opts.language ?? 'en',
+        // Only when asked for, so a request with the switch off is the same
+        // bytes as before it existed.
+        ...(opts.fast ? { fast: true } : {}),
       })
       try {
         child.stdin.write(payload + '\n')
@@ -384,7 +388,9 @@ export class WhisperWorker {
         if (this.child === child) this.failPending(err)
       })
       child.on('close', (code, signal) => {
-        const err = new Error(`Whisper worker exited (code=${code}, signal=${signal ?? 'none'})`)
+        // Nothing here kills a worker that way while it is working: the system does, when memory runs out.
+        const why = signal === 'SIGKILL' ? '. The computer, or the limit Docker gives Tomes, most likely ran short of memory' : ''
+        const err = new Error(`Whisper worker exited (code=${code}, signal=${signal ?? 'none'})${why}`)
         settle(err)
         if (this.child !== child) return
         this.failPending(err)
@@ -474,7 +480,7 @@ export class WhisperWorker {
   private handleStderr(buf: Buffer): void {
     // Forward Python stderr (model load logs, errors, traces) to our own
     // stderr with a tag so it's easy to spot in mixed server logs.
-    process.stderr.write(`[whisper-worker] ${buf}`)
+    process.stderr.write(`[whisper-worker] ${forLog(buf.toString('utf8'))}`)
     if (this.bannerLogged) return
     // The load banner also goes through console.log once, so a log capture
     // that only follows stdout still records which model and device were

@@ -1,0 +1,101 @@
+{
+  "groups": [
+    {
+      "title": "Set it up",
+      "about": "Install Tomes and write your first chronicle",
+      "guides": [
+        { "path": "docs/getting-started/docker.md", "also": "docker/README.md", "about": "The recommended way in, one numbered step at a time.", "words": "install set up get started download start run open" },
+        { "path": "docs/getting-started/quickstart.md", "about": "From a recording or transcript to a finished chronicle.", "words": "beginner new first time how do I start tutorial walkthrough" },
+        { "path": "docs/getting-started/installation.md", "about": "Install without Docker, updating, removing, and set-up problems.", "words": "uninstall remove phone won't start port npm node" },
+        { "path": "docs/getting-started/without-a-terminal.md", "about": "Install without Docker, using only clicks.", "words": "command line easy beginner" },
+        { "path": "docs/getting-started/requirements.md", "about": "What your computer needs, and what is only nice to have.", "words": "system requirements computer laptop specs python" }
+      ]
+    },
+    {
+      "title": "Bring a session in",
+      "about": "A recording, YouTube captions, or text you already have",
+      "guides": [
+        { "path": "docs/importing/README.md", "about": "Three ways in, and which suits your table.", "words": "which way start choose" },
+        { "path": "docs/importing/session-audio.md", "about": "Record so every voice is clear, then turn it into text.", "words": "record game microphone discord craig voices speaker who is talking said mp3" },
+        { "path": "docs/extras/audio-transcription.md", "about": "Set up transcription, and make it faster.", "words": "transcribe slow whisper speech to text craig zip" },
+        { "path": "docs/extras/whisper-cpp.md", "about": "Use an AMD, Intel or Apple graphics card.", "words": "slow gpu radeon mac" },
+        { "path": "docs/importing/youtube-captions.md", "about": "Let YouTube do the transcribing.", "words": "video subtitles sbv" },
+        { "path": "docs/importing/a-transcript.md", "about": "Paste text from anywhere. Nothing to install.", "words": "paste text otter zoom teams" }
+      ]
+    },
+    {
+      "title": "Write and improve the chronicle",
+      "about": "Right names, your style, and trying again",
+      "guides": [
+        { "path": "docs/extras/obsidian-vault.md", "about": "Give Tomes your notes, so names and places come out right.", "words": "spelling misspelled name wrong character notes documents campaign folder changed edited refresh update, my notes changed, i changed my notes" },
+        { "path": "docs/chronicling/reforging.md", "about": "Write it again, or only part of it, with another AI.", "words": "summary redo again retry rewrite rerun don't like bad result better shorter longer" },
+        { "path": "docs/extras/personas.md", "about": "Change the narrator's voice.", "words": "style tone gandalf pirate sound like funny voice writing" },
+        { "path": "docs/chronicling/recommended-settings.md", "about": "Settings that suit most tables, and when to change them.", "words": "best quality length shorter longer write less more" },
+        { "path": "docs/chronicling/dice-from-foundry.md", "about": "Which rolls really counted in a session (experimental).", "words": "dice rolls damage foundry vtt nat 20 critical recorder" },
+        { "path": "docs/chronicling/campaign-wrapped.md", "about": "What your campaign adds up to, and your running jokes counted (experimental).", "words": "video MP4 MP3 song music share film moments crimes romance promises funniest scene laughs laughter AI statistics stats totals tally count recap year review damage kills nat 20 swearing jokes who talked most attendance hours spreadsheet" },
+        { "path": "docs/chronicling/how-the-phases-work.md", "about": "What happens in each step of a run.", "words": "ground audit extras condense quotes swear swearing violence mature" }
+      ]
+    },
+    {
+      "title": "Choose an AI, and what it costs",
+      "about": "Free, paid, a subscription, or one on your own computer",
+      "guides": [
+        { "path": "docs/models/choosing-a-provider.md", "about": "The ways to connect an AI, and which to start with.", "words": "api key chatgpt openai claude gemini connect sign in, change the ai, switch ai, use another model, use a different model" },
+        { "path": "docs/models/costs.md", "about": "What a session costs on each, and how to set a limit.", "words": "money price cheap free spending budget bill cheapest" },
+        { "path": "docs/extras/claude-code.md", "about": "Use the Claude plan you already pay for.", "words": "subscription pro max already pay" },
+        { "path": "docs/extras/codex.md", "about": "Use the ChatGPT plan you already pay for.", "words": "chatgpt openai gpt subscription plus already pay" },
+        { "path": "docs/extras/local-llms.md", "about": "Run some steps on your own computer.", "words": "offline without internet ollama lm studio free private" },
+        { "path": "docs/models/per-phase-routing.md", "about": "Use a different AI for each step.", "words": "mix models best" }
+      ]
+    },
+    {
+      "title": "Settings and files",
+      "about": "Where things are kept, and the optional extras",
+      "guides": [
+        { "path": "docs/settings/the-new-look.md", "about": "Where each tab and setting of Tomes 2 is now, and how to go back to the old look.", "words": "new look desk theme light dark menu can't find missing tab old tome of lore" },
+        { "path": "docs/settings/configuration.md", "about": "Where your files live, and every setting.", "words": "saved location folder files where" },
+        { "path": "docs/settings/backup.md", "about": "Keep a checked copy in a folder of yours, and bring it back.", "words": "back up backup restore save lose lost new computer transfer move google drive wiped" },
+        { "path": "docs/extras/campaigns.md", "about": "Two campaigns, each with its own notes and its own chronicles.", "words": "campaign separate multiple second another switch folder move session mixed up, change the campaign, use a different vault for my other game" },
+        { "path": "docs/extras/README.md", "about": "Which optional parts there are, and which install anything.", "words": "add-on addon module plugin" },
+        { "path": "docs/extras/tusks-vault.md", "about": "Let players ask questions about your finished chronicles.", "words": "vault link pair discord bot" }
+      ]
+    },
+    {
+      "title": "Privacy and safety",
+      "about": "What leaves your computer, and what is put on it",
+      "guides": [
+        { "path": "docs/security/overview.md", "about": "What stays, what leaves, and what is encrypted.", "words": "private data cloud internet uploaded who can see safe" },
+        { "path": "docs/security/what-it-installs.md", "about": "Everything put on your computer, and what could go wrong.", "words": "safe virus trust remove" },
+        { "path": ".github/SECURITY.md", "about": "How to report a weakness.", "words": "vulnerability hack" }
+      ]
+    },
+    {
+      "title": "Something's wrong",
+      "about": "Quick answers, known problems, and asking for help",
+      "guides": [
+        { "path": "docs/troubleshooting/faq.md", "about": "Short answers to what people ask first.", "words": "questions help problem broken stuck stopped, is it free, turn it off, how do i turn it off, edit chronicle, won't open" },
+        { "path": "docs/troubleshooting/known-issues.md", "about": "What is broken, and what is only awkward.", "words": "bug not working limitation" },
+        { "path": "docs/troubleshooting/diagnostic-bundles.md", "about": "What to send when a run fails.", "words": "bug report send logs support error" }
+      ]
+    },
+    {
+      "title": "What's new, and what's next",
+      "last": true,
+      "about": "What it does, what changed, and how it compares",
+      "guides": [
+        { "path": "docs/about/features.md", "about": "Everything it does, in one list.", "words": "what can it do" },
+        { "path": "docs/about/who-its-for.md", "about": "Whether it suits your table.", "words": "should I use" },
+        { "path": "docs/about/comparison.md", "about": "Against tabletop services, and doing it yourself.", "words": "alternative versus otter notebooklm" },
+        { "path": "docs/about/changelog.md", "about": "What changed in each version.", "words": "new version release notes, what's new, whats new" },
+        { "path": "docs/about/roadmap.md", "about": "What is next, and what isn't planned.", "words": "future upcoming" }
+      ]
+    }
+  ],
+  "developers": [
+    { "path": "CONTRIBUTING.md", "about": "Filing issues, sending changes, running the tests." },
+    { "path": ".github/CODE_OF_CONDUCT.md", "about": "How people treat each other here." },
+    { "path": "docs/about/how-its-built.md", "about": "How the pieces fit together, in detail." },
+    { "path": "docs/extras/isolation-contract.md", "about": "What an installable module may and may not touch." },
+    { "path": "docs/tooling/graphify.md", "about": "A local map of the code, for development." }
+  ]
+}

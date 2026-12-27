@@ -31,6 +31,16 @@ export type ExtractedChunk = {
   tracks: ExtractedTrack[]
 }
 
+/** A recording zip kept as it was uploaded, in the session's `original/`. */
+export type OriginalUpload = { filename: string; bytes: number }
+
+/** What the sessions list says about a session's files, beside its manifest. */
+export type SessionFiles = {
+  originals: OriginalUpload[]
+  /** False once the audio tracks were deleted. */
+  hasTracks: boolean
+}
+
 export type ExtractResult = {
   sessionId: string
   chunks: ExtractedChunk[]
@@ -40,4 +50,7 @@ export type ExtractResult = {
    *  append call this is the position where the NEXT appended batch would
    *  start (part 1 + part 2 + ... so far). */
   totalDurationMs: number
+  /** Names of uploaded zips whose original could not be kept beside the tracks
+   *  (no room on the disk, usually). The import itself worked. */
+  originalsNotKept?: string[]
 }

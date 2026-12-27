@@ -17,7 +17,7 @@
 //                         where a slow answer costs one request, not the
 //                         whole app.
 
-import { promises as fs } from 'node:fs'
+import { constants as fsConstants, promises as fs } from 'node:fs'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { repoRoot } from '../../../../platform/repoRoot.js'
@@ -52,6 +52,9 @@ export type WhisperInstall = {
   pythonPath: string
   venvPath: string
   scriptPath: string
+  /** False when this process cannot remove the venv: its folder is read-only,
+   *  as in an install built into an image. The screens then offer no Uninstall. */
+  removable: boolean
   error?: string
 }
 
@@ -60,7 +63,19 @@ export type WhisperStatus = {
   pythonPath: string
   venvPath: string
   scriptPath: string
+  /** See WhisperInstall.removable. */
+  removable: boolean
   error?: string
+}
+
+/** Whether the folder holding `dir` can be written, which removing `dir` needs. */
+async function canRemove(dir: string): Promise<boolean> {
+  try {
+    await fs.access(path.dirname(dir), fsConstants.W_OK)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Filesystem-only check: is the sidecar on disk? Never spawns anything,
@@ -71,6 +86,7 @@ export async function whisperInstalled(): Promise<WhisperInstall> {
     pythonPath: pythonBin(),
     venvPath: venvDir(),
     scriptPath: transcribeScript(),
+    removable: await canRemove(venvDir()),
   }
   try {
     await fs.access(out.pythonPath)
@@ -142,6 +158,7 @@ export async function whisperStatus(): Promise<WhisperStatus> {
     pythonPath: install.pythonPath,
     venvPath: install.venvPath,
     scriptPath: install.scriptPath,
+    removable: install.removable,
   }
   if (!install.installed) {
     out.error = install.error

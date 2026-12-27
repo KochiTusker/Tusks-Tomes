@@ -1,0 +1,53 @@
+# Keeps everything Tomes makes in Docker's own storage: nothing to choose, no
+# folder on your computer needed. A new install uses this file; one that already
+# saves into a folder never gets it (tomes.sh and tomes.ps1 decide, once, and
+# write TOMES_KEEP in .env). It is also half of the one-line start, which
+# kit/publish-package.sh publishes from compose.yaml and this file.
+#
+# Your computer's folders come in only when you name them:
+#   TOMES_COPY_DIR         a second copy of everything goes here (recommended)
+#   TOMES_OBSIDIAN_VAULT   your notes, read in place and never copied or changed
+#   TOMES_LORE_DIR         save into this folder instead of inside Docker: for
+#                          an install that did so before the one line. Tomes'
+#                          Updates page fills it in, with TOMES_SAVED_DIR (the
+#                          chronicles saved as Markdown).
+# Without them, a volume stands in each place, so that Docker has no folder of
+# yours in this file and agrees to publish it.
+#
+# Tomes started the other way round (a folder before, this file now) would show
+# an empty Library. The gate notices and asks instead (gate/gate.mjs, keptBefore).
+
+services:
+  tomes:
+    environment:
+      # 1, or the folder that is used instead.
+      GATE_KEPT_INSIDE: "${TOMES_LORE_DIR:-1}"
+      TUSKS_KEPT_INSIDE: "${TOMES_LORE_DIR:-1}"
+      # The line that started Tomes, for its page to show again with a folder
+      # added. Filled in by kit/publish-package.sh; empty with the launchers.
+      TUSKS_START_LINE: ""
+      TUSKS_LORE_DIR_LABEL: "${TOMES_LORE_DIR:-}"
+      TUSKS_SAVED_DIR_LABEL: "${TOMES_SAVED_DIR:-}"
+      TUSKS_DIAGNOSE_DIR_LABEL: ""
+      TUSKS_INPUT_DIR_LABEL: "${TOMES_OBSIDIAN_VAULT:-}"
+      TUSKS_BACKUP_DIR: "${TOMES_COPY_DIR:+/tomes/copy}"
+      TUSKS_BACKUP_DIR_LABEL: "${TOMES_COPY_DIR:-}"
+    # `:z` is for SELinux systems (Fedora, RHEL), and only for a real folder.
+    volumes: !override
+      - tomes-home:/tomes/home
+      - tomes-models:/models
+      - tomes-tmp:/tmp
+      - ${TOMES_LORE_DIR:-tomes-output}:/tomes/Tusks-Lore${TOMES_LORE_DIR:+:z}
+      - ${TOMES_SAVED_DIR:-tomes-saved}:/tomes/Tusks-Tomes/Sessions${TOMES_SAVED_DIR:+:z}
+      - tomes-diagnose:/tomes/Tusks-Tomes/.diagnose
+      - ${TOMES_COPY_DIR:-tomes-none}:/tomes/copy${TOMES_COPY_DIR:+:z}
+      - ${TOMES_OBSIDIAN_VAULT:-tomes-none}:/tomes/obsidian-vault:ro${TOMES_OBSIDIAN_VAULT:+,z}
+
+volumes:
+  # Chronicles, transcripts and the Library.
+  tomes-output:
+  # Chronicles saved as Markdown, and what to send when asking for help.
+  tomes-saved:
+  tomes-diagnose:
+  # Always empty.
+  tomes-none:

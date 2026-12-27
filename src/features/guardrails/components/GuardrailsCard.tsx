@@ -17,8 +17,9 @@ import {
   GUARDRAILS_EVENT,
   getGuardrails,
   setGuardrails,
-} from '@/features/guardrails/lib/guardrails'
-import type { GuardrailKey, GuardrailsSettings } from '@/features/guardrails/lib/guardrails'
+} from '@shared/engine/guardrails/guardrails'
+import { saveContentChoices } from '../lib/keepContentChoices'
+import type { GuardrailKey, GuardrailsSettings } from '@shared/engine/guardrails/guardrails'
 
 type Meta = {
   label: string
@@ -30,27 +31,27 @@ const META: Record<GuardrailKey, Meta> = {
   harassment: {
     label: 'Harassment',
     affects: 'Gemini',
-    description: 'Filters insults, threats, and abusive language. Claude and OpenAI ignore this — they have no per-category API toggle.',
+    description: 'Filters insults, threats, and abusive language. Other providers have no such switch, so this changes nothing there.',
   },
   hateSpeech: {
     label: 'Hate speech',
     affects: 'Gemini',
-    description: 'Filters content targeting protected groups. Claude and OpenAI ignore this — no per-category API toggle.',
+    description: 'Filters content targeting protected groups. Other providers have no such switch, so this changes nothing there.',
   },
   sexuallyExplicit: {
     label: 'Sexually explicit',
     affects: 'Gemini',
-    description: 'Filters sexual content. Claude and OpenAI ignore this — no per-category API toggle.',
+    description: 'Filters sexual content. Other providers have no such switch, so this changes nothing there.',
   },
   dangerousContent: {
     label: 'Dangerous content',
     affects: 'Gemini',
-    description: 'Filters self-harm, weapons, and unsafe-act instructions. Claude and OpenAI ignore this — no per-category API toggle.',
+    description: 'Filters self-harm, weapons, and unsafe-act instructions. Other providers have no such switch, so this changes nothing there.',
   },
   strictFraming: {
     label: 'Strict content framing',
-    affects: 'Claude · OpenAI',
-    description: 'Drops the "preserve mature themes verbatim" framing prepended to the system prompt. Claude and OpenAI then sanitise per their own defaults. Gemini ignores this — it uses the four categories above.',
+    affects: 'OpenRouter · Claude Code · Codex',
+    description: 'Drops the "preserve mature themes verbatim" framing prepended to the system prompt. The models then soften things by their own defaults. Gemini ignores this — it uses the four categories above.',
   },
 }
 
@@ -84,6 +85,7 @@ export function GuardrailsCard() {
   function update(next: GuardrailsSettings) {
     setGuardrails(next)
     setG(next)
+    saveContentChoices().catch((err: Error) => toast.error(err.message))
   }
 
   function toggle(key: GuardrailKey) {
@@ -123,8 +125,8 @@ export function GuardrailsCard() {
             <DialogTitle>Adjust guardrails</DialogTitle>
             <DialogDescription>
               Toggle individual safety filters or use the master buttons. Each toggle is labelled
-              with which provider it actually affects — Claude and OpenAI don't expose per-category
-              API controls, so only the strict-framing toggle changes their behaviour.
+              with which provider it actually affects — only Gemini has a filter per category,
+              so elsewhere only the strict-framing toggle changes anything.
             </DialogDescription>
           </DialogHeader>
 

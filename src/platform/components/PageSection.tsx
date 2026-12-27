@@ -16,6 +16,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { emitSwitchTab } from '@/platform/lib/appEvents'
 import { safeGet, safeSet } from '@/platform/lib/storage'
 import { cn } from '@/platform/lib/utils'
 
@@ -135,6 +136,12 @@ export const PAGE_SECTION_OPEN_EVENT = 'sbts:open-page-section'
 /** Ask a section to expand and scroll into view. Used by the rail. */
 export function openPageSection(id: string) {
   window.dispatchEvent(new CustomEvent(PAGE_SECTION_OPEN_EVENT, { detail: { id } }))
+}
+
+/** Go to Settings with one part of it open. */
+export function openSettings(section: string) {
+  emitSwitchTab('settings')
+  requestAnimationFrame(() => openPageSection(section))
 }
 
 /** Sticky in-page rail. Lives in the ~57% of horizontal space the settings

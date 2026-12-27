@@ -1,5 +1,7 @@
 # Contributing to Tusk's Tomes
 
+<sub>Last edited 22 December 2026</sub>
+
 Welcome — and thank you for even reading this far. Tusk's Tomes is a
 small project with a small but growing community of DMs and players,
 and **every contribution counts**, whether it's a typo fix, a bug
@@ -65,7 +67,7 @@ The fastest dev loop:
 ```sh
 git clone https://github.com/KochiTusker/Tusks-Tomes.git
 cd Tusks-Tomes
-npm run setup        # checks deps, runs npm install + whisper:setup
+npm run setup        # checks deps, runs npm install (Whisper is installed separately, from Settings)
 npm run dev          # Express + Vite middleware on http://localhost:5173
 ```
 
@@ -73,7 +75,7 @@ Useful scripts during development:
 
 ```sh
 npm run typecheck    # tsc --noEmit for both client and server configs
-npm run build        # vite build + tsc -p tsconfig.server.json
+npm run build        # vite build + tsc -p tsconfig.server.build.json
 npm run smoke-test   # End-to-end health check
 ```
 
@@ -94,8 +96,8 @@ rarely requires touching anything else.
 
 | If you're adding… | Put it in… | Pattern to follow |
 | --- | --- | --- |
-| A new cloud LLM provider (e.g. Mistral, Together.ai) | `src/features/providers/lib/providers/<name>.ts` | Existing `gemini.ts` / `openrouter.ts`. Don't forget the `RateLimitState` wiring (response-header parsing in `rateLimit.ts`) and the chunk-size row in `src/features/pipeline/lib/chunking.ts`. |
-| A new pipeline phase | A file in `src/features/pipeline/lib/phases/`, exported from `pipeline.ts`, + `src/features/pipeline/lib/chunking.ts` | Existing `phases/phase1Ground.ts` / `phases/phase3Chronicle.ts`. Add a chunk-size column to each profile in `CLOUD_CHUNK_SIZES` and the local row. |
+| A new cloud LLM provider (e.g. Mistral, Together.ai) | `shared/engine/providers/providers/<name>.ts` | Existing `gemini.ts` / `openrouter.ts`. Don't forget the `RateLimitState` wiring (response-header parsing in `rateLimit.ts`) and the chunk-size row in `shared/engine/providers/chunking.ts`. |
+| A new pipeline phase | A file in `shared/engine/pipeline/phases/`, exported from `pipeline.ts`, + `shared/engine/providers/chunking.ts` | Existing `phases/phase1Ground.ts` / `phases/phase3Chronicle.ts`. Add a chunk-size column to each profile in `CLOUD_CHUNK_SIZES` and the local row. |
 | A new HTTP API route | `server/features/<feature>/routes/<resource>.ts` | One router per resource, inside the feature that owns it. Core routes are mounted from `server/index.ts`; built-in modules from `server/addons/featureRoutes.ts`; the installable module from its own `registerRoutes()`. |
 | A new UI tab / panel | `src/features/<feature>/components/<Name>.tsx` | Existing `RefinementTool.tsx` / `CaptionRepair.tsx` / `DocsViewer.tsx`. Gate optional ones on `useAddons().isLoaded(name)`. |
 | A new ingest format (e.g. SRT, VTT) | `server/features/transcription/services/upload/` + `src/features/pipeline/lib/` | Existing multitrack zip extractor / SBV parser |

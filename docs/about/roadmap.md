@@ -1,5 +1,7 @@
 # Roadmap
 
+<sub>Last edited 27 December 2026</sub>
+
 A running list of what's shipped, what's coming next, what the community
 has suggested, and what's been considered and declined. Updated as the
 Tusker community grows.
@@ -41,16 +43,20 @@ Order is loose; community demand can promote things.
 - [ ] **Docker on more systems** — the Docker version runs on Windows. Launchers for macOS and Linux are written but not yet proven on real machines. The image also builds for Apple Silicon and ARM Linux; on a real ARM machine it builds in under a minute and transcribes correctly on the processor, taking about two and a half times the length of the recording. Transcription on a graphics card stays NVIDIA-only, and on a Mac it runs on the processor, or through cloud transcription. A first outside tester on a fresh computer is next.
 - [ ] **Community Discord server** — a shared home for Tusk's Tomes and [Tusk's Vault](https://github.com/KochiTusker/Tusks-Vault). Setup help, feature-idea voting, chronicle showcase, dev talk. Will spin up once there's enough signalled interest via the [feedback form](https://docs.google.com/forms/d/e/1FAIpQLSdxdqOhb1SQvI3fs50gMJv_Cesh2MuxUm95QO2iZia5sFhyyQ/viewform?usp=header) — the form has a "would you join a community Discord?" question, and a yes there is the trigger.
 - [ ] **GPU transcription for non-NVIDIA cards** — a whisper.cpp bridge already exists in **Settings → Transcription** (you point it at your own whisper.cpp binary and model), but a one-click add-on is currently impossible, and worth recording why so it isn't re-investigated from scratch. `faster-whisper` (CTranslate2) implements only CUDA and CPU, so AMD, Intel Arc and Apple GPUs go unused. A survey of the alternatives in August 2026 found: **whisper.cpp** ships CPU, BLAS (still CPU) and CUDA builds — its Vulkan backend exists in source but is in *no* release asset; **sherpa-onnx** ships CPU and CUDA only, no DirectML; **Const-me/Whisper** genuinely does use any DirectX 11 GPU via DirectCompute and ships a 0.4 MB CLI, but has had no release since July 2023. So the only ready-made vendor-agnostic option is unmaintained. Re-open if any of these ships a Vulkan or DirectML release asset, or if hosting a self-built, signed Vulkan binary becomes worth the publisher burden. A one-click install would also drop the Python 3.10–3.12 requirement and the about 1.5–2.5 GB Python environment. Both engines return the same result shape (`{segments, durationMs, language}`, see `server/features/transcription/services/whisper/invoke.ts`), and the engine is chosen per request.
+- [ ] **Campaign names spelled right in the transcript itself** — a first version gave Whisper the names in your notes to listen for all the way through. On a real session it got stuck repeating them, took nearly twice as long and hardly spelled names better, so it was taken out before release. Your glossary corrects misheard names in the chronicle. A new version ships only once it does better on real recordings.
+- [ ] **Cut silence before local Whisper by default** — today it is an experimental switch in **Settings → Transcription**. It becomes the default once side-by-side runs show it is as good as whole tracks, including lines spoken in another language.
 - [ ] **YouTube SRT/VTT parser** — sister formats to `.sbv`, same caption-repair pipeline
 - [ ] **Whisper diarisation for single-track audio** — recover speaker labels via pyannote when there's no per-speaker source
 - [ ] **In-PDF image OCR** — handle scanned session notes and handwritten lore
 - [ ] **Tusk's Tomes Launcher** — standalone Electron version manager (separate from the app); lets non-technical users download, install, switch versions, repair, and clean-reinstall from a desktop GUI; Windows installer via Inno Setup; distributed as a $1 Patreon convenience item (core app stays MIT/free on GitHub); Mac/Linux parity is a follow-on roadmap item
 - [ ] **In-browser audio trim** — clip out pre-game small-talk before transcription
 - [ ] **Live push-to-Vault on chronicle finalise** — today's flow is filesystem-based; make it event-driven
-- [ ] **Embedding-based retrieval, for very large lore archives** — Chronicle and Condense (Phases 3 and 5) carry the whole knowledge base in every chunk's prompt, while Ground, Audit and Extras carry a compact glossary. The **Send only relevant lore to Chronicle and Condense** setting in **Settings → Pipeline tuning** (off by default) already narrows the lore to the notes whose titles or aliases the text mentions, and the app switches it on by itself when a known model window cannot hold the whole vault. What is not built is embedding the knowledge base once and retrieving the top-K relevant passages per chunk. Deferred because title and alias matching already removes most of the lore a session never mentions. When embedding does land, retrieval has to run locally — a bundled embedding model or an in-context scheme — because an embedding API we pay for would break the no-hosted-services rule. Re-open when someone turns up with a KB where title and alias matching still sends too much.
+- [ ] **Embedding-based retrieval, for very large lore archives** — Chronicle and Condense (Phases 3 and 5) carry the whole knowledge base in every chunk's prompt, while Ground, Audit and Extras carry a compact glossary. The **Send only relevant lore to Chronicle and Condense** setting in **Settings → Updates and advanced** (off by default) already narrows the lore to the notes whose titles or aliases the text mentions, and the app switches it on by itself when a known model window cannot hold the whole vault. What is not built is embedding the knowledge base once and retrieving the top-K relevant passages per chunk. Deferred because title and alias matching already removes most of the lore a session never mentions. When embedding does land, retrieval has to run locally — a bundled embedding model or an in-context scheme — because an embedding API we pay for would break the no-hosted-services rule. Re-open when someone turns up with a KB where title and alias matching still sends too much.
 - [ ] **Verified Linux and macOS support** — the stack (Node, Vite, Express, React) is cross-platform and the POSIX launcher scripts exist, but neither OS has actually been run end to end here, so the docs say "untested" rather than "supported". Closing this means a real run on each: launcher, Whisper setup, config paths, and the add-on install flow. No per-OS forks — one codebase or it does not ship. The Docker version is the route to this: one package for all three systems.
+- [ ] **Dice from Foundry: the Foundry module** — Tomes already works out which rolls counted, with a **Dice** tab to check the turns it wasn't sure about (**Settings → Add-ons**, off by default). Still to come: the Tusk dice recorder, the Foundry module it needs, planned for 3.1.
+- [ ] **Campaign Wrapped: pictures and clips** — the list of what a campaign adds up to is built, and so are the cards to flick through with your table and the video of them (**Settings → Add-ons**, off by default). Still to come: saving a card as a picture, and clips from your own recording in the video.
 - [ ] **Campaign book export** — one Word file, plus a print view so it can be saved as a PDF, holding every session of a campaign in order, with a title page, a contents page and a quotes appendix. Reforged versions currently save as separate, ungrouped entries, so this needs a way to choose which version of each session goes in: reforges grouped under their original.
-- [ ] **Real campaigns** — pick the campaign from a list instead of typing it into a free-text box. Each campaign keeps its own speaker mappings, glossary and lore, and saved chronicles can be filtered by campaign. This stops a typo splitting one campaign into two, and stops speaker names from two different games clashing.
+- [ ] **More kept apart by campaign** — each campaign already has its own notes and save folders ([Keeping campaigns apart](../extras/campaigns.md)). Still shared: speaker mappings and the glossary, so speaker names from two games can clash. Renaming a campaign, and giving one you already had a folder of its own, come with it.
 - [ ] **Run Extras alongside the Chronicle** — the Extras step does not need the chronicle. When the two steps use different connections, running them at the same time shortens a run by about the length of the Extras step. It gives no gain when both use the same provider, because they share its rate limit. Pausing, progress display and saved progress all assume one step at a time, so they need reworking first. It would ship switched off at first.
 
 The accessibility goal stays paramount: **every "installer" / "launcher" / "in-app" item above is in service of making Tusk's Tomes usable by people who have never cloned a Git repository.**
@@ -84,36 +90,32 @@ sits today.
 - **<Feature name>** — <one-sentence pitch>. <Who suggested it / where>. <Current thinking>.
 -->
 
+- **Which quality switches to turn on by default** — Skip unchanged
+  chunks, Cache the lore on Claude Code, Send lore as cards, Keep a session
+  ledger and Carry the ledger to the next session are all off until a
+  comparison on real sessions shows the chronicle is at least as good with
+  them. Run prep steps side by side is on already: it changes how long a run
+  takes, not what is asked for. The comparison is built and proved on
+  stand-in replies: the same parts of two real sessions run with every switch
+  off, with the ones that only change price and time, and with all of them,
+  read blind. The real run is next; each switch whose result holds becomes
+  the default.
+- **The rest of the work without the page** — chronicles, Reforge and what is
+  added to a finished chronicle now carry on when the page closes. Next is what
+  is typed and not begun, so any browser can carry on with it; then a vault's
+  map, repairing refused parts, a narrator's voice, reading dice by AI and
+  tidying a caption file. Last, the switch and the page's own way of running go.
+- **The rest of the new look** — the menu, Home, Library, Campaign, Settings
+  and Help are built, and Tomes opens in it. So is the page a session is added on.
+  So are the pages of a chronicle being written and of one just finished.
+  Then the new look becomes the only one, and Tusk's Vault wears
+  the same one in its own colours.
 - **Provider pinning as a routing option** — let a phase pin which upstream
   serves a model, not just which model. Measured on an identical request:
   one provider honoured a reasoning cap and returned in 110 seconds for $0.055;
   another ignored the same cap, reasoned past fifteen thousand tokens, took ten
   minutes and cost five times as much — and sometimes returned nothing at all.
   The app currently has no way to express the difference.
-
-#### Cloud transcription via OpenRouter
-
-**Status: built, off by default, being compared.** The **Transcription engine**
-card in **Settings → Transcription** can send the speech in each Craig track to Whisper large-v3
-through OpenRouter, on the user's own prepaid key, for computers without a
-working NVIDIA card. The upload, the per-player tracks and the word-timestamp
-merge are unchanged: the cloud engine plugs into the same engine slot as
-faster-whisper and whisper.cpp. Before Start, the upload panel shows the cost at
-live OpenRouter prices from a local measurement of how much speech each track
-holds. Only speech is sent: on three real sessions that was 21 to 23% of the
-track audio.
-
-Silence is cut by one shared pathway that the local engines can use too
-("Cut silence before local Whisper too", experimental). It becomes the default only
-if a side-by-side on non-campaign multi-track audio shows timings, splice
-placement, speaker order and words as good as or better than whole tracks.
-Untested speech models stay selectable but are labelled.
-
-The maintainer also runs a cloud copy of Tomes, one of the main reasons the
-Docker version exists. There, a third engine in the same slot runs this
-repository's own Whisper script as a GPU job on the same speech pieces. It is
-built on the Tomes side and waits on the cloud side's GPU quota. Installs on
-your own computer never use it.
 
 ### Researching — needs scoping
 
@@ -125,7 +127,7 @@ _(Empty for now.)_
 
 <!-- Items blocked on an upstream dep, a missing user, or a still-undecided architectural choice. -->
 
-_(Empty for now.)_
+- [ ] **Opening the Docker version from another device** — the Docker version answers only on the computer it runs on. Opening it to others needs the sign-in to be designed for other devices first.
 
 ---
 
@@ -173,163 +175,8 @@ If your idea doesn't pass the heuristics but you think it should, **say so** —
 <div class="docs-section-body">
 
 
-The headline ship-it items, newest first. For the full code-level
-history see `git log`.
-
-#### Tusk's Tomes in Docker
-
-Docker is the recommended way to install Tomes. Tomes and everything it needs (Node, Python, the transcription engine) come as one prepared package that runs inside Docker, built from the same commit as the install without Docker, so it installs the same way on every computer and nothing but Docker is installed on your system. Install Docker Desktop, double-click one installer, then one launcher to start. The installer checks your computer first and says what is missing, and a Support launcher writes one text file, with keys removed, to attach to a bug report. Windows is proven; macOS and Linux are on the list above. The install without Docker keeps working as it is. See [Docker](../../docker/README.md).
-
-#### Sign in to Claude Code from Settings
-
-The Claude Code row in **Settings → Providers & models** now has a **Sign in to Claude Code** button. It starts Claude Code's own sign-in, shows you the link, and takes the code you paste back, so no terminal is needed. In the Docker version it also downloads Claude Code the first time. Claude Code keeps the login where it always has, and Tomes never sees it; **Sign out** is beside it. See [Claude Code](../extras/claude-code.md#what-you-need).
-
-#### Pick the lore folder Tomes and Vault share
-
-Your lore folder no longer has to be called Tusks-Lore or sit next to the app. On the Tome of Lore tab, **Choose folder…** opens your computer's folder window: pick any folder, a Google Drive one included, and that folder is the one Tomes saves into and Tusk's Vault reads. Tomes adds only its own files (a `tusks-lore.json` marker and a `Sessions/` folder) and leaves everything already there alone. An existing `Tusks-Lore` folder next to Tomes is kept as your choice automatically, and in Docker the folder you mount is set up on its own, so there is no **Create** button any more. The uninstaller keeps any folder that holds the one you picked, or lies inside it. See [Tusk's Vault](../extras/tusks-vault.md).
-
-#### Choose your Obsidian vault on any install
-
-**Browse…** on the Obsidian card now opens Windows' full Explorer-style folder window rather than the small folder tree. Where Tomes cannot open a window on your computer (a cloud service, or Docker with no vault mounted), your browser opens its own and reads the vault for Tomes, read-only and for as long as Tomes runs, with one-click **Reconnect** after a restart. Tusk's Vault does the same. See [A vault read in your browser](../extras/obsidian-vault.md#a-vault-read-in-your-browser).
-
-#### Tomes and Vault read any vault layout
-
-The vault map now gives each folder of an Obsidian vault a role (canon, session log, reference or exclude) and saves those roles in your Tusk's Lore folder, where Tusk's Vault reads them too. So neither app needs your folders to be named a particular way: a folder the map calls excluded stays out of the lore, and a vault with no saved roles is read exactly as before. See [Folder roles](../extras/obsidian-vault.md#folder-roles-any-vault-layout).
-
-#### Stray files no longer block updates
-
-A file you added to the app folder yourself, such as a screenshot, no longer stops *Apply update*. Only edits to the app's own files do, because those are the ones a pull could overwrite.
-
-#### Gemini's Flash-Lite models are back in the picker, and frontier models get a Pro+ heading
-
-Google's model list now holds about seventy entries, most of them image, speech, music and agent models. "Probe models" spent its checks on those before it reached the Flash-Lite tier, so on a paid key the Flash-Lite models never appeared, and image and speech models showed up as Flash and Pro choices that would fail mid-run. The probe now skips models that cannot write a chronicle, and a model Google has withdrawn for new keys, such as Gemini 4 Argon, is labelled as retired rather than missing. Gemini 4 Carbon and Argon, Google's frontier models at $4/$20 per million tokens, now sit under their own Pro+ heading above Pro, so choosing the most expensive Gemini models is a deliberate pick.
-
-#### Session label filled in from the header
-
-The **Session label** box on the Sessions tab now starts as the Campaign and Session № at the top of the page, such as "The Underdark Crusade — Session 42", and follows them until you type your own label.
-
-#### Launchers start a prepared copy of the app
-
-`Start_Tusks_Tomes.bat` and `start.sh` build the app once after setup or an update, then start the built copy, which is ready in about a second and opens about three times sooner than the development server. The window says what it is doing at each step.
-
-#### A faster first screen
-
-The Gemini and OpenRouter libraries, about 40% of the app's code, now load only when they are needed, and an "opening…" page shows while the app loads instead of a blank one.
-
-#### Real spend per run, and the newest Gemini models
-
-The Chronicle tab now shows what a run actually spent, line by line: OpenRouter at what it billed, Gemini from Google's own token counts (thinking included, and Pro's higher long-prompt rate past 200k tokens), Claude Code and Codex as included in your subscription, and the free Gemini key as no charge. After three finished runs the estimate on the Run button adjusts to what your runs really cost. The Gemini price list now covers the 3.x and Gemini 4 models, and the model picker files Gemini 4's element names (Hydrogen, Neon, Carbon, Argon) under the Flash and Pro tiers and checks the newest model in each tier first.
-
-#### OpenRouter replaces the direct Anthropic and OpenAI keys
-
-**What you get.** One key, and the model picker fills with roughly **400
-models** — every Anthropic and OpenAI model among them, at pass-through rates,
-plus a great many you would otherwise never have had an account for. Any of
-them can be assigned to any phase. Setup is one paste into
-**Settings → Providers & models**, and the catalogue is public, so the picker
-is populated before you have entered anything at all.
-
-**What changed.** That panel now offers **Gemini** and **OpenRouter**. The
-separate Anthropic and OpenAI key slots are gone.
-
-**Why.** OpenRouter fronts both vendors at pass-through rates — the same models,
-the same prices, reached with one key. Three keys bought nothing over two except
-more to configure, two more adapters to keep current as vendor SDKs move, and
-two more rate-limit header formats to parse. It also opens the other ~400
-models on the platform, several of which measured better than the models they
-replaced on specific phases.
-
-**Why Gemini stays separate.** It is measurably cheaper direct — the same Pro
-model is listed roughly a fifth dearer through OpenRouter — and the only
-generation that collapsed into a repetition loop during the whole comparison
-was Gemini routed through OpenRouter, while the same model on the direct key
-was clean on identical input. The reason is *not* content filtering: sending a
-deliberately graphic passage three ways (direct with safety thresholds
-released, direct without, and via OpenRouter) produced identical uncensored
-output on all three.
-
-**The subscription CLIs are unaffected.** Claude Code and Codex bill against a
-subscription rather than an API key and carry the mechanical phases in every
-hybrid preset. They are not the retired pair.
-
-**Nothing on disk breaks.** Routing that names a retired provider is rewritten
-on read to the same model in the OpenRouter namespace — matched by model, never
-swapped for something cheaper — and the change is logged rather than made
-silently.
-
-#### Per-phase routing, rebuilt
-
-**One row per phase.** The editor used to ask the same question twice — a
-"Model Profiles" grid set the active provider's default and a second grid set
-per-phase overrides, with different model lists, and only the lower one could
-reach OpenRouter. Each phase is now a single row stating the model actually in
-effect, whether that was inherited or overridden, what the phase costs on it,
-and what the phase *wants* from a model.
-
-**Grouped by connection, not by vendor.** The picker's top level is the key or
-subscription that carries the call — Gemini API key, Claude Code, Codex,
-OpenRouter, Local — with vendor folders kept only inside OpenRouter. Grouping by
-vendor had filed "Gemini on your Google key" and "Gemini through OpenRouter"
-together, which share a vendor and nothing else that matters: different price,
-different reliability, measurably different output.
-
-**Three orderings, because they disagree.** Performance ranks by measured grade.
-Cost ranks by what *that phase* would spend, since Chronicle emits output at
-nine tenths of its input while Audit emits a fiftieth. Developer's picks is an
-ordered opinion that weighs speed and reliability, which no grade encodes.
-
-**Two filters.** *Tested only* narrows to models graded on real session material
-— on any phase, since a model measured elsewhere is a known quantity in a way an
-untouched catalogue entry is not. *Handles mature content* narrows to models
-measured carrying graphic violence and crude dialogue without softening it.
-
-#### The explicit-content failsafe works without a Gemini key
-
-When the subscription CLI refuses a chunk, the repair model is a choice,
-restricted to models measured carrying explicit content: Gemini Flash on your
-Gemini key by default, or one of several models on OpenRouter. A user without a
-Gemini key still gets a repair.
-
-#### Extras tells NPC dialogue from narration
-
-The extras prompt had no rule for DM speech, so scene description narrated by
-the DM was routinely captured as though a character had said it aloud. The rule
-defaults to **keeping** the quote: an earlier version defaulted to excluding and
-deleted a five-turn conversation with a named NPC because it could not tell who
-was speaking. Losing a real line costs far more than keeping a stray piece of
-narration, and nothing downstream recovers it.
-
-#### Two OpenRouter routing presets
-
-**All OpenRouter** runs every phase on one key. **OpenRouter hybrid** keeps the
-mechanical phases on a subscription CLI and repairs refused chunks on
-OpenRouter too, so it needs no Gemini key.
-
-#### Earlier
-
-- **Codex connection** — route phases through a signed-in OpenAI Codex CLI and draw on that plan's allowance instead of metered API credit. Built in, like the Claude Code connection, and fully independent of it; exhausting the allowance pauses the run rather than failing it.
-- **Guided routing presets** — a ladder of six one-click recipes (the latest flagship everywhere, Gemini Pro prose with free grounding, OpenRouter prose with free grounding, OpenRouter everywhere, Gemini Flash prose with free grounding, and your subscription CLI everywhere), each showing its saving against the flagship baseline and whether that figure is measured or estimated. Per-phase controls sit under a **Customise phases** disclosure in Settings → Providers & models.
-- **Cross-provider routing within one run** — per-phase routing carries an explicit (provider, tier, model) target, so a subscription CLI can run Phases 1 and 2 while OpenRouter runs Phases 3, 4 and 5. The OpenRouter hybrid preset does exactly that.
-- **Obsidian Vault lore source** — point Tomes at an existing Obsidian vault and ground chronicles against those notes, read-only. Includes a vault CLAUDE.md generator; the context toggle is off by default.
-- **Claude Code connection** — same idea as the Codex connection, against a signed-in Claude Code CLI. Built in; it needs no install.
-- **Chronicle Reforge** — re-run a finished chronicle through a different model or persona without re-running the whole pipeline.
-- **Dynamic model dropdowns for every provider** — "Probe models" covers the Gemini paid and free keys. Dropdowns mark each entry verified or unverified based on what the key can actually call.
-- **Settings + Tome of Lore reorganisation** — collapsible sections with persisted state, a sticky section rail, and inline help popovers.
-- **Cost optimisation pass** — Budget mode preset in Hybrid Routing + Phase 3/5 prompt-cache extension + (provider, model-tier)-keyed chunk sizes + Flash rate-limit tier wiring. A 3-hour session on Pro lands around a fifth of the cost on Flash with caching; [what it costs](../models/costs.md) carries the current figures.
-- **Free-tier resilience** — rate-limit dialog (stop / slow-down 3× / pause-and-save / fallback) + on-disk run checkpoints (`/api/runs/*`) + Resume banner above the Chronicle tab. Partial Markdown export at any pipeline phase. Hitting a free-tier daily quota mid-3hr-session is now a non-event.
-- **Whisper opt-in install** — Whisper is not in the default `npm run setup` path. Audio Transcription is the one installable module, opt-in via Settings → Transcription. Users who only paste transcripts do not need Python.
-- **Chronicle Personas** — six character preset narrators + an editor for your own. Built in. Phases 1/2/4 stay neutral; persona affects only the prose phases.
-- **In-app self-updater** — Settings → Maintenance → Updates
-- **Tusk's Vault pairing** — auto-detect sibling install + one-click Send-to-Vault
-- **GUI overhaul** — deep void violet arcane theme with dramatic animations
-- **Chronicle auto-save** — every finished chronicle lands at `Sessions/<campaign>/<file>.md`
-- **Multitrack upload pipeline** — Craig zip ingest, chunked auto-stitching, staged batch uploads
-- **Live Discord transcription via faster-whisper** — sidecar with CUDA auto-detection
-- **Five-phase pipeline** — ground → audit → chronicle → polish (local models only) → extras → condense
-- **Encrypted-at-rest keystore** — AES-256-GCM, machine-bound scrypt key
-- **Multi-provider LLM abstraction** — Gemini / OpenRouter / Claude Code / Codex / Ollama / LM Studio / Unsloth, with Hybrid Mode
-- **Cross-platform first-time-setup script** — `setup.bat` / `setup.sh` with dependency checks
-- **Vestigial Discord-bot code removal** — the in-app voice-channel bot path is gone (Craig handles recording externally). The old BotPanel.tsx, server/bot/ and DISCORD_SETUP.md are gone.
+Everything that has been built, version by version and with release dates, is in
+the [changelog](changelog.md).
 
 ---
 
@@ -409,7 +256,7 @@ That is not the project. Tusk's Tomes is MIT-licensed and free, and the
 These constraints still bind, whatever you are working on:
 
 1. **Provider isolation.** Anything provider-specific stays inside its
-   own module under `src/features/providers/lib/providers/`. The pipeline only ever calls
+   own module under `shared/engine/providers/providers/`. The pipeline only ever calls
    `generate(req, opts)` through the `LLMProvider` interface. Do not
    sprinkle a vendor's SDK types across the pipeline.
 
@@ -481,7 +328,7 @@ in-flight session. Reuses the existing `/api/sessions/:id/live` poll. Not built:
 
 ### QoL-9 — Phase-by-phase replay from the Sessions list
 
-Each processed Sessions row already has **Download SBV** and **Send to Refinement**. Still missing at row
+Each processed Sessions row already has **Download SBV** and **Use this transcript**. Still missing at row
 level: **Re-run Phase 5 only** and **Open chronicle .md**, so the user
 doesn't have to open the session or switch tabs first.
 
@@ -731,7 +578,7 @@ exactly once.
 
 - **Phase 1 / 2 / 3 / 3.5 / 4 / 5** — the user-facing phase numbers, used
   in the app and every doc. Don't renumber. The files in
-  `src/features/pipeline/lib/phases/` count differently: Polish (3.5) is
+  `shared/engine/pipeline/phases/` count differently: Polish (3.5) is
   `phase5Polish.ts` and Condense (5) is `phase6Condense.ts`.
 - **Grounding** — Phase 1; correcting transcript text against the KB
   and the glossary.
@@ -741,7 +588,7 @@ exactly once.
   providers skip this phase (pass-through).
 - **Extras** — the Phase 4 output: jests, gore, quotes.
 - **Condense** — Phase 5 (optional, user-triggered): tightened
-  retelling + 10–15 catch-up bullets.
+  retelling of the key parts, plus an optional quick recap.
 - **Glossary** — the structured corrections data
   (`safeReplacements` + `contextualHints`) in
   `{configDir}/glossary.json`.

@@ -11,11 +11,10 @@
 // going to one that keeps the audio. There is no escape hatch.
 
 import { promises as fs } from 'node:fs'
-import { OPENROUTER_API } from '../../routes/transcriptionEngine.js'
-import { parseOpenRouterTranscript, type OpenRouterTranscript } from './openrouterFormat.js'
-import type { Segment } from './invoke.js'
+import { OPENROUTER_API } from './engineConfig.js'
+import { lacksTimings, placesItsLines, parseOpenRouterTranscript, type OpenRouterTranscript, type ReadAnswer } from './openrouterFormat.js'
 
-export type PieceResult = { segments: Segment[]; costUsd: number; language?: string }
+export type PieceResult = ReadAnswer & { costUsd: number; language?: string }
 
 export const PRIVACY_FLOOR = { zdr: true, data_collection: 'deny' } as const
 /** Routing for every piece: the privacy floor, then the cheapest provider
@@ -28,6 +27,10 @@ export const PIECE_ROUTING = { ...PRIVACY_FLOOR, sort: 'price' } as const
  *  providers give up at about 60 s themselves; this leaves them room. */
 const REQUEST_TIMEOUT_MS = 120_000
 const MAX_ATTEMPTS = 5
+/** A provider may leave the word timings out of an answer. Asking the same one
+ *  again tends to bring the same answer, so the next tries go to the fastest
+ *  provider instead of the cheapest, and stop here: each answer is charged. */
+const MAX_WITHOUT_TIMINGS = 3
 /** How long one piece may keep waiting for the in-flight budget. */
 const IN_FLIGHT_WAIT_MS = 10 * 60_000
 
@@ -63,9 +66,9 @@ export function explainStatus(status: number, body: string, model = 'this model'
       return body.slice(0, 300)
     }
   })()
-  if (status === 401 || status === 403) return 'OpenRouter refused the key. Check it in Settings → Providers.'
+  if (status === 401 || status === 403) return 'OpenRouter refused the key. Check it in Settings.'
   if (isInFlightBudget(status, body)) return 'OpenRouter is holding back requests until earlier ones finish (credit in use by requests still running)'
-  if (status === 402) return 'OpenRouter says the account is out of credit. Add credit at openrouter.ai, then press Process again.'
+  if (status === 402) return 'OpenRouter says the account is out of credit. Add credit at openrouter.ai, then press Try again.'
   if (status === 404) return `OpenRouter has no zero-data-retention route for ${model} right now. ${detail}`.trim()
   if (status === 413) return 'A piece was larger than OpenRouter accepts. This is a bug in the piece planner; please report it.'
   return `OpenRouter answered ${status}. ${detail}`.trim()
@@ -92,6 +95,8 @@ export async function transcribePieceWithOpenRouter(args: {
   model: string
   language?: string
   signal?: AbortSignal
+  /** Told of each charge as it is made, so a track that fails still counts. */
+  onCharge?: (usd: number) => void
   /** For tests. */
   fetchImpl?: typeof fetch
   backoffBaseMs?: number
@@ -99,6 +104,8 @@ export async function transcribePieceWithOpenRouter(args: {
   const doFetch = args.fetchImpl ?? fetch
   const audio = await fs.readFile(args.file)
   let lastError = ''
+  let withoutTimings = 0
+  let costUsd = 0
   const queuedSince = Date.now()
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     if (args.signal?.aborted) throw new Error('Aborted')
@@ -110,7 +117,7 @@ export async function transcribePieceWithOpenRouter(args: {
     form.append('timestamp_granularities[]', 'segment')
     form.append('temperature', '0')
     if (args.language && args.language !== 'auto') form.append('language', args.language)
-    form.append('provider', JSON.stringify(PIECE_ROUTING))
+    form.append('provider', JSON.stringify(withoutTimings > 0 ? { ...PIECE_ROUTING, sort: 'throughput' } : PIECE_ROUTING))
 
     const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     const signal = args.signal ? AbortSignal.any([args.signal, timeout]) : timeout
@@ -142,21 +149,34 @@ export async function transcribePieceWithOpenRouter(args: {
         ? `OpenRouter did not answer within ${REQUEST_TIMEOUT_MS / 1000} s`
         : err instanceof SyntaxError
           ? 'OpenRouter sent an answer that was not a transcript'
-          : `OpenRouter could not be reached: ${(err as Error).message}`
+          : `OpenRouter could not be reached. Check the internet connection (${(err as Error).message})`
       console.warn(`[invoke] OpenRouter piece, try ${attempt}: ${lastError}`)
       if (attempt < MAX_ATTEMPTS) await sleep(retryDelayMs(attempt + 1, null, args.backoffBaseMs), args.signal)
       continue
     }
     if (answer) {
-      // Tomes places every line by its word timings; a model that sends text
-      // without them cannot be merged into the session and must not be
+      const charge = typeof answer.usage?.cost === 'number' ? answer.usage.cost : 0
+      costUsd += charge
+      args.onCharge?.(charge)
+      // Tomes places every line by its word timings. When no provider sends
+      // them for this piece, the line's own start and end will do: a piece is
+      // short, so the line is still between the right neighbours. Text with
+      // no times at all cannot be merged into the session and must not be
       // allowed to look as though it worked.
-      if ((answer.text ?? '').trim() && !(answer.words?.length)) {
-        throw new Error(`${args.model} returned text without word timings, which Tomes needs to place each line. Choose a model that provides them (Whisper large-v3 does).`)
+      if (lacksTimings(answer)) {
+        withoutTimings += 1
+        lastError = `${args.model} returned text without word timings, which Tomes needs to place each line. Try again, or choose a model that provides them (Whisper large-v3 does).`
+        console.warn(`[invoke] OpenRouter piece, try ${attempt}: ${lastError}`)
+        const last = withoutTimings >= MAX_WITHOUT_TIMINGS || attempt === MAX_ATTEMPTS
+        if (!last) {
+          await sleep(retryDelayMs(attempt + 1, null, args.backoffBaseMs), args.signal)
+          continue
+        }
+        if (!placesItsLines(answer)) throw new Error(lastError)
       }
       return {
-        segments: parseOpenRouterTranscript(answer, args.pieceMs),
-        costUsd: typeof answer.usage?.cost === 'number' ? answer.usage.cost : 0,
+        ...parseOpenRouterTranscript(answer, args.pieceMs),
+        costUsd,
         language: answer.language,
       }
     }

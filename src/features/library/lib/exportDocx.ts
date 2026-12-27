@@ -17,6 +17,13 @@ export type DocxExportArgs = {
   mode: 'full' | 'condensed'
 }
 
+/** A download's name before its ending: the campaign in any alphabet, short
+ *  enough for every disk and browser, and the session. */
+export function fileBase({ campaign, sessionNumber }: Pick<DocxExportArgs, 'campaign' | 'sessionNumber'>): string {
+  const name = [...(campaign || 'chronicle').replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '_')].slice(0, 50).join('')
+  return `${name}-session-${sessionNumber}`
+}
+
 /** Fetch the rendered .docx and save it via a transient object URL. Throws on
  *  a non-OK response so callers can surface a toast. */
 export async function downloadChronicleDocx(args: DocxExportArgs): Promise<void> {
@@ -31,7 +38,7 @@ export async function downloadChronicleDocx(args: DocxExportArgs): Promise<void>
   }
 
   const blob = await res.blob()
-  const base = `${(args.campaign || 'campaign').replace(/[^\w-]+/g, '_')}-session-${args.sessionNumber}${args.mode === 'condensed' ? '-condensed' : ''}`
+  const base = `${fileBase(args)}${args.mode === 'condensed' ? '-condensed' : ''}`
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

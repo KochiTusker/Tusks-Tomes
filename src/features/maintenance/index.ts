@@ -5,9 +5,10 @@
 // listed, with its reason, in engineering/tests/boundaries.allowlist.json.
 export { DevTestModeCard } from './components/DevTestModeCard'
 export { DiagnosticsCard } from './components/DiagnosticsCard'
+export { SavedFilesNotice } from './components/SavedFilesNotice'
 export { UpdaterCard } from './components/UpdaterCard'
-export { truncateAtLineBoundary } from './lib/devTruncate'
 export { extractSymbolFromError, requestBundle, shouldAutoCheckpointOnError } from './lib/diagnose'
+export { useSettingsReplaced } from './hooks/useSettingsReplaced'
 export { getSystemInfo } from './lib/system'
 export type { SystemInfo } from './lib/system'
-export { isPersistingBlockedChunks, vlog } from './lib/verboseLog'
+export { vlog } from './lib/verboseLog'

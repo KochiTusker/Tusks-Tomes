@@ -6,10 +6,10 @@
 // stateRef-snapshot pattern to actually prevent the race.
 
 import { describe, expect, it } from 'vitest'
-import { buildCheckpoint } from './buildCheckpoint'
-import { initialRefinementState, type RefinementState } from '@/features/pipeline/lib/types'
+import { buildCheckpoint } from '@shared/engine/pipeline/buildCheckpoint'
+import { initialRefinementState, type RefinementState } from '@shared/engine/pipeline/types'
 import type { RoutingDocument } from '@/features/routing'
-import { CHECKPOINT_SCHEMA_VERSION } from './runCheckpoint'
+import { CHECKPOINT_SCHEMA_VERSION } from '@shared/engine/pipeline/runCheckpoint'
 
 const ROUTING: RoutingDocument = {
   version: 3,

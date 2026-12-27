@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it } from 'vitest'
+import { useLayoutEffect } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { useLocalStorage } from './useLocalStorage'
 
@@ -42,6 +43,23 @@ describe('useLocalStorage', () => {
     act(() => header.result.current[1]((n) => n + 1))
     expect(pipeline.result.current[0]).toBe(40)
     expect(header.result.current[0]).toBe(40)
+  })
+
+  // A write is announced once it has been drawn. A second write can land in
+  // between (a chronicle run starting its first phase right after clearing the
+  // last run), and the announcement of the first must not undo it.
+  it('keeps a write made before the previous one was announced', () => {
+    const { result } = renderHook(() => {
+      const [value, set] = useLocalStorage<string>('k', 'start')
+      useLayoutEffect(() => {
+        if (value === 'first') set('second')
+      }, [value, set])
+      return [value, set] as const
+    })
+    act(() => result.current[1]('first'))
+    expect(result.current[0]).toBe('second')
+    act(() => result.current[1]((v) => `${v}, then third`))
+    expect(JSON.parse(localStorage.getItem('k')!)).toBe('second, then third')
   })
 
   it('leaves copies of other keys alone', () => {

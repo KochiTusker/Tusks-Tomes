@@ -5,7 +5,9 @@ import {
   type DMQuestion,
   type ExtrasOutput,
   type RefinementState,
-} from '@/features/pipeline/lib/types'
+} from '@shared/engine/pipeline/types'
+import type { FallbackRecord, RefusalRecord } from '@shared/engine/pipeline/refusalDetection'
+import { SETTINGS_CHANGED_EVENT } from '@shared/engine/platform/runEvents'
 
 // App-wide window events, in one place.
 //
@@ -29,11 +31,48 @@ export function emitActiveProviderChanged() {
   window.dispatchEvent(new CustomEvent(ACTIVE_PROVIDER_CHANGED_EVENT))
 }
 
-/** Ask App.tsx to switch tabs. Detail: `{ tab: string }`. */
+/** A connection's own panel re-read its status (Recheck, or a sign-in that
+ *  finished). Detail: `{ connection: string }`. The matching Connections row
+ *  re-runs its probe, so the row header and the panel inside it never disagree. */
+export const CONNECTION_STATUS_CHANGED_EVENT = 'sbts:connection-status-changed'
+
+export function emitConnectionStatusChanged(connection: string) {
+  window.dispatchEvent(new CustomEvent(CONNECTION_STATUS_CHANGED_EVENT, { detail: { connection } }))
+}
+
+/** The transcription engine setting or its key check changed in Settings. The
+ *  upload screen stays mounted, so it must re-read before Start can spend. */
+export const TRANSCRIPTION_ENGINE_CHANGED_EVENT = 'sbts:transcription-engine-changed'
+
+export function emitTranscriptionEngineChanged() {
+  window.dispatchEvent(new CustomEvent(TRANSCRIPTION_ENGINE_CHANGED_EVENT))
+}
+
+export function emitSettingsChanged() {
+  window.dispatchEvent(new CustomEvent(SETTINGS_CHANGED_EVENT))
+}
+
+/** The settings in force are no longer the ones the screen read: the file they
+ *  came from could not be used. Cards showing settings read again. */
+export const SETTINGS_REPLACED_EVENT = 'sbts:settings-replaced'
+
+export function emitSettingsReplaced() {
+  window.dispatchEvent(new CustomEvent(SETTINGS_REPLACED_EVENT))
+}
+
+/** A session was uploaded or its run ended; the Sessions list reads again. */
+export const SESSIONS_CHANGED_EVENT = 'sbts:sessions-changed'
+
+export function emitSessionsChanged() {
+  window.dispatchEvent(new CustomEvent(SESSIONS_CHANGED_EVENT))
+}
+
+/** Ask App.tsx to switch tabs. Detail: `{ tab: string, job?: string }`, the job
+ *  being one of the Library's in the Desk look. */
 export const SWITCH_TAB_EVENT = 'sbts:switch-tab'
 
-export function emitSwitchTab(tab: string) {
-  window.dispatchEvent(new CustomEvent(SWITCH_TAB_EVENT, { detail: { tab } }))
+export function emitSwitchTab(tab: string, job?: string) {
+  window.dispatchEvent(new CustomEvent(SWITCH_TAB_EVENT, { detail: { tab, job } }))
 }
 
 /** Ask App.tsx to open the guided setup wizard. The wizard is mounted at
@@ -87,9 +126,16 @@ export type ReforgeCompleteDetail = {
   groundedTranscript: string
   dmQuestions: DMQuestion[]
   dmAnswers: DMAnswers
+  /** The parts an AI refused, and those another one wrote instead. */
+  refusals?: RefusalRecord[]
+  fallbacks?: FallbackRecord[]
   /** The NEW library entry this reforge saved, so later edits update that
    *  record rather than the original the reforge was built from. */
   savedChronicleId?: string
+  /** The reforge's own text file, its mark and the ending of its name. */
+  savedFile?: string
+  savedFileMark?: string
+  savedFileVariant?: string
 }
 
 export function emitReforgeComplete(detail: ReforgeCompleteDetail) {
@@ -103,7 +149,7 @@ export function emitReforgeComplete(detail: ReforgeCompleteDetail) {
  * tab that may not be mounted, and RefinementTool, which hydrates its own
  * state — and both must land on the same object. It is built here, once, so
  * they cannot drift. Everything the detail does not carry resets: a reforge
- * has no raw transcript, no refusals and no run in progress, and carrying
+ * has no raw transcript and no run in progress, and carrying
  * those over from the previous run would pin them to a chronicle they never
  * belonged to.
  */
@@ -115,17 +161,26 @@ export function refinementStateFromReforge(
     ...initialRefinementState,
     campaign: d.campaign,
     sessionNumber: d.sessionNumber,
+    // It is titled and filed as the session it was reforged from, not as
+    // whatever the page's boxes say by now.
+    ownIdentity: true,
     groundedTranscript: d.groundedTranscript,
     dmQuestions: d.dmQuestions,
     dmAnswers: d.dmAnswers,
     chronicle: d.chronicle,
     extras: d.extras,
     condensed: d.condensed,
+    refusals: d.refusals ?? [],
+    fallbacks: d.fallbacks ?? [],
     // 'done' is what gates the ChronicleView render.
     status: 'done',
     // Point at the entry the reforge just saved. Left on the original id, a
     // later edit here would rewrite the record this was reforged FROM.
     savedChronicleId: d.savedChronicleId,
+    // Its file too: the chronicle it was reforged from keeps the plain name.
+    savedFile: d.savedFile,
+    savedFileMark: d.savedFileMark,
+    savedFileVariant: d.savedFileVariant,
     updatedAt,
   }
 }
@@ -149,13 +204,5 @@ export function shouldSwitchToChronicle(activeTab: string): boolean {
   return activeTab === CHRONICLE_TAB
 }
 
-/** The OpenRouter catalogue was force-refreshed and came back with models.
- *  Several surfaces show it (the routing editor, the model browser, the Claude
- *  Code slot which is derived from it), and any of them can trigger the
- *  refresh, so each listens rather than trusting its own copy. */
-export const CATALOGUE_REFRESHED_EVENT = 'sbts:catalogue-refreshed'
-
-export function emitCatalogueRefreshed() {
-  if (typeof window === 'undefined') return
-  window.dispatchEvent(new CustomEvent(CATALOGUE_REFRESHED_EVENT))
-}
+/** Raised by code that also serves runs with no page. */
+export { CATALOGUE_REFRESHED_EVENT, MODEL_REPLACED_EVENT, SETTINGS_CHANGED_EVENT } from '@shared/engine/platform/runEvents'

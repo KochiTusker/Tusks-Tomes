@@ -1,14 +1,19 @@
 import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import { toast } from 'sonner'
+import { clearRunSpendCap } from '@/features/providers'
 import { extractSymbolFromError, requestBundle, shouldAutoCheckpointOnError } from '@/features/maintenance'
-import type { PipelineStatus, RefinementState } from '@/features/pipeline/lib/types'
+import type { RefinementState } from '@shared/engine/pipeline/types'
 import type { RetryState } from '../components/RetryBanner'
 import type { RefinementActions } from './useRefinementState'
 import type { WriteCheckpoint } from './useCheckpointWriter'
 
+export interface PipelineErrorOptions {
+  label?: string
+}
+
 export type PipelineErrorHandler = (
   err: unknown,
-  opts?: { cancelMsg?: string; cancelStatus?: PipelineStatus; label?: string },
+  opts?: PipelineErrorOptions,
 ) => void
 
 /** What happens when a run fails or is cancelled: the status and toast, an
@@ -16,40 +21,51 @@ export type PipelineErrorHandler = (
  *  bundle for anything that was not a cancel. */
 export function usePipelineErrorHandler({
   actions,
-  state,
+  stateRef,
   setRetryState,
   writeCheckpointRef,
 }: {
   actions: RefinementActions
-  state: RefinementState
+  /** The live run state. A run keeps the handler it started with, so reading
+   *  the state of that render would describe the page before the run began. */
+  stateRef: RefObject<RefinementState>
   setRetryState: Dispatch<SetStateAction<RetryState | null>>
   writeCheckpointRef: RefObject<WriteCheckpoint | null>
 }): PipelineErrorHandler {
   const handlePipelineError = useCallback(
-    (err: unknown, opts?: { cancelMsg?: string; cancelStatus?: PipelineStatus; label?: string }) => {
+    (err: unknown, opts?: PipelineErrorOptions) => {
+      const state = stateRef.current
       // The run either errored out (retry exhausted) or was aborted —
       // either way the banner is no longer meaningful.
       setRetryState(null)
       if ((err as Error).name === 'AbortError') {
-        toast.info(opts?.cancelMsg ?? 'Refinement cancelled.')
-        actions.setStatus(opts?.cancelStatus ?? 'idle')
+        toast.info('Refinement cancelled.')
+        actions.setStatus('idle')
         return
       }
       console.error(err)
       const msg = (err as Error).message
+      // Pausing lifts the limit so other paid features keep working; Resume re-reads it.
+      if ((err as { isRunSpendCap?: boolean }).isRunSpendCap === true) clearRunSpendCap()
       actions.setError(msg)
       // Decide whether to auto-checkpoint. Returns 'daily_quota' for the
       // gemini.ts fast-fail marker, 'error' for any other mid-phase
       // failure with accumulated work, or null when there's nothing
-      // worth preserving (e.g. failure before chunk 1 completes).
+      // worth preserving (e.g. failure before the run's first chunk completes).
       // The principle: the user should NEVER lose in-progress work to
       // a transient or unattended-recovery failure. Checkpoint by
       // default; the Resume banner gives them a one-click retry.
-      const checkpointReason = shouldAutoCheckpointOnError({
-        err,
-        currentPhase: state.currentPhase,
-        currentChunkIndex: state.currentChunkIndex,
-      })
+      // Polish has no paused run of its own; the error screen's Continue
+      // carries on from the chronicle already on the page.
+      const checkpointReason =
+        state.currentPhase === 'phase5_polish'
+          ? null
+          : shouldAutoCheckpointOnError({
+              err,
+              currentPhase: state.currentPhase,
+              currentChunkIndex: state.currentChunkIndex,
+              hasFinishedPhase: state.groundedTranscript.trim().length > 0,
+            })
       const isDailyQuota = checkpointReason === 'daily_quota'
       if (checkpointReason !== null) {
         const checkpointFn = writeCheckpointRef.current
@@ -86,10 +102,12 @@ export function usePipelineErrorHandler({
                   toast.warning(
                     `Daily Free-tier quota hit at ${phaseLabel} chunk ${state.currentChunkIndex}. ` +
                       `Run auto-paused — your progress is saved. ` +
-                      `Resume after midnight UTC, OR add a Paid Gemini key in Settings → API Keys.`,
+                      `Resume after midnight UTC, OR add a Paid Gemini key in Settings → AI and models.`,
                     { duration: 20_000 },
                   )
                 }
+              } else if ((err as { isRunSpendCap?: boolean }).isRunSpendCap === true) {
+                toast.warning(`Run auto-paused — your progress is saved. ${msg}`, { duration: 20_000 })
               } else {
                 // Generic recovery toast — applies to per-minute rate
                 // limits, exhausted 5xx retries, network errors, any
@@ -145,7 +163,8 @@ export function usePipelineErrorHandler({
       // ring + probe cache + routing carry the rest of the context.
       const stack = (err as Error).stack
       const symbolHint = extractSymbolFromError(err) ?? undefined
-      void requestBundle({
+      // Reaching the user's own spending limit is not a fault: no diagnosis.
+      if ((err as { isRunSpendCap?: boolean }).isRunSpendCap !== true) void requestBundle({
         trigger: 'hard_error',
         errorMessage: msg,
         errorStack: stack,
@@ -181,9 +200,8 @@ export function usePipelineErrorHandler({
           // toast that overshadows the original error.
         })
     },
-    [actions, state.status, state.currentPhase, state.currentChunkIndex, state.totalChunks, state.chronicle, state.outputSelection]
-    // writeCheckpoint accessed via writeCheckpointRef (forward-ref) so
-    // it's NOT in deps — its identity is stable via the ref.
+    [actions]
+    // The state and writeCheckpoint are read through refs, so neither is a dep.
   )
   return handlePipelineError
 }

@@ -1,8 +1,14 @@
 # Setting up without a terminal
 
+<sub>Last edited 26 December 2026. Last checked for Tomes 3.0.0</sub>
+
 If you've **never opened a terminal, never used GitHub, and never installed a
 Node.js project**, this is the page for you. It assumes none of that and
 explains each step as it comes.
+
+> **Docker is the recommended way to install Tomes**. It takes one line pasted
+> into Docker Desktop's Terminal: see [Install with Docker](docker.md). The steps below are
+> the install without Docker.
 
 ![The road from nothing to a first chronicle, as eight numbered steps in three stretches. Once, on your computer: 1, install Node.js and Git from nodejs.org and git-scm.com; 2, download Tusk's Tomes by cloning it or taking the ZIP; 3, double-click setup.bat, which takes one to three minutes. Each time you start it: 4, double-click Start_Tusks_Tomes.bat, wait for READY and keep the window open; 5, your browser opens the app. In the app: 6, add a way to reach a model, a Gemini or OpenRouter key or Claude Code or Codex; 7, add your lore and players; then 8, chronicle a session, drawn in gold as what comes out. A dashed box between 7 and 8 marks an optional step with no number: audio transcription, with Python first and then Install.](../assets/diagrams/getting-it-running.svg)
 
@@ -21,10 +27,10 @@ It's fiddlier than double-clicking an installer, and I know that. A proper
 standalone installer is on the [roadmap](../about/roadmap.md); it isn't built yet,
 and I'd rather tell you that now than halfway down the page.
 
-> **What you get straight away:** the Chronicle tab (paste a transcript, get a
-> proper write-up), Caption Repair (drop in a YouTube `.sbv`), Tome of Lore
-> (your campaign notes and glossary), and Settings. The Sessions tab,
-> with audio upload at the top of it, arrives with the add-on if you decide you want it.
+> **What you get straight away:** the **Add a session** page (paste a transcript, get a
+> proper write-up), tidying a caption file (drop in a YouTube `.sbv`), Campaign
+> (your notes and glossary), and Settings. Uploading
+> recordings arrives with the add-on if you decide you want it.
 
 > **If you get stuck, that's a bug in this guide, not a failing on your part.**
 > Tell me via the [feedback form](https://docs.google.com/forms/d/e/1FAIpQLSdxdqOhb1SQvI3fs50gMJv_Cesh2MuxUm95QO2iZia5sFhyyQ/viewform?usp=header)
@@ -60,7 +66,7 @@ That's it. You don't need to "do anything" with Node — just installing it make
 > **Skip this step if you don't need audio transcription.** You can always come back later when you decide you want it. The Audio Transcription add-on (which needs Python) unlocks Craig multitrack uploads and direct audio-to-text. If you're starting from YouTube `.sbv` captions or pasting transcripts directly, you'll never touch Python.
 
 1. Go to <https://python.org/downloads>.
-2. Click the big yellow **Download Python 3.12** button (or 3.10 or 3.11 — any of those three).
+2. Find **Python 3.12** in the list of versions and download it (3.10 and 3.11 work too). The big button at the top may offer a newer one, which Tomes does not support yet.
 3. Run the installer. **Important:** tick the box that says **"Add python.exe to PATH"** at the bottom of the first screen. Then click Install Now.
 4. Restart your computer.
 
@@ -113,7 +119,7 @@ You have two options here. Option B is recommended because it gets you one-click
 1. Open the folder where you put Tusk's Tomes.
 2. **Double-click `setup.bat`**. A black window opens. It will:
    - Confirm Node and Git are present (prints exact `winget` install commands for anything missing).
-   - Detect your GPU (reports only — no install).
+   - Detect your GPU (reports only — no install), and say so if an NVIDIA driver is too old for transcription to use the card.
    - Copy `.env.example` to `.env`.
    - Install the Node packages (1–3 minutes, depending on your connection).
 3. When it says "Setup complete", close the window.
@@ -150,13 +156,13 @@ You have two options here. Option B is recommended because it gets you one-click
 
 Everything below happens in your browser. No code, no config files.
 
-1. **Add an LLM API key.** Settings → Providers & models → paste a Gemini or OpenRouter key → **Save**.
-   - **Don't have one yet?** See [providers.md](../models/choosing-a-provider.md) for paid-key sign-up walkthroughs. (Gemini Pro moved behind billing in 2026 — a paid key is required for the main pipeline; the project has been engineered to keep that bill small.)
-   - **Want the mechanical phases on your own machine?** Install [Ollama](https://ollama.com), start it, then open Settings → Providers & models; the panel detects it, and **Detect again** repeats the check. The chronicle still needs a cloud model or a subscription. There is nothing to install on the Tomes side.
-2. *(Optional)* **Install Audio Transcription.** If you want to upload Craig recordings or transcribe audio files directly: **Settings → Transcription → Install**. This downloads the Whisper sidecar (about 1.5–2.5 GB) and requires Python from Step 2. Restart `Start_Tusks_Tomes.bat` when prompted. This is the only module that installs anything.
-3. **Drop in your campaign lore.** Tome of Lore tab → upload PDFs / Word docs / notes. Add Glossary entries for proper nouns the model would otherwise mangle.
-4. **List your players.** Same tab → Speakers card → add a row per player with their player name + character name.
-5. **Chronicle a session.** Either paste a transcript into the Chronicle tab, or follow one of the [three routes](../importing/README.md).
+1. **Add an LLM API key.** Press **Set up Tusk's Tomes** on the first page, choose **OpenRouter**, and paste your key. It tests the key and picks the models. If you pay for Claude or ChatGPT, sign in there instead: no key needed.
+   - **Don't have one yet?** See [Choosing a provider](../models/choosing-a-provider.md) for how to get an OpenRouter or Gemini key.
+   - **Have a strong graphics card, and want the mechanical phases on your own machine?** Install [Ollama](https://ollama.com), start it, then open Settings → AI and models; the panel detects it, and **Detect again** repeats the check. The chronicle still needs a cloud model or a subscription. There is nothing to install on the Tomes side.
+2. *(Optional)* **Install Audio Transcription.** If you want to upload Craig recordings or transcribe audio files directly: **Settings → Add-ons**, find **Turn recordings into text**, and press **Install**. This downloads the Whisper sidecar (about 1.5–2.5 GB) and requires Python from Step 2. Restart `Start_Tusks_Tomes.bat` when prompted. This is the only module that installs anything. Without an NVIDIA card transcription is slow; the screen says so and offers optional paid cloud transcription, which sends the speech in your recording off your computer.
+3. **Point Tomes at your campaign lore.** **Campaign** → Input folder **Choose folder…** → pick the folder with your PDFs, Word docs or notes (Tomes only reads it). Further down, add glossary entries for proper nouns the model would otherwise mangle.
+4. **List your players.** Same page → **Speakers** → **Add speaker** for each player, with their player name + character name. The AI you choose is told the character, never the player.
+5. **Chronicle a session.** On **Home**, press **Add a session** and paste a transcript, or follow one of the [three routes](../importing/README.md).
 
 ---
 
@@ -174,7 +180,7 @@ Same idea, terminal-flavoured:
 ```sh
 # 1. Install Node 22+, Python 3.10-3.12 (optional), Git
 # macOS:  brew install node python git
-# Debian: sudo apt install nodejs npm python3 python3-venv git
+# Debian: Node 22 or newer from nodejs.org, then sudo apt install python3 python3-venv git
 # Fedora: sudo dnf install nodejs npm python3 git
 # Arch:   sudo pacman -S nodejs npm python git
 

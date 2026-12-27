@@ -16,6 +16,8 @@ import { spawn } from 'node:child_process'
 import { validateLocalBaseUrl } from '../../../platform/validators.js'
 import { loopbackOnly } from '../../../platform/loopbackGate.js'
 import { createOAuth2TokenSource } from '../../../platform/oauth2Token.js'
+import { startJob } from '../../../platform/statusLines.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
 type LocalProvider = 'ollama' | 'lmstudio' | 'unsloth'
 
@@ -178,8 +180,13 @@ export function localProxyRouter(): Router {
     try {
       validated = await validateLocalBaseUrl(baseUrl)
     } catch (err) {
-      return res.status(400).json({ error: (err as Error).message })
+      return res.status(400).json(faultReply(err))
     }
+    // A caller that leaves takes its question back, or the model would go on
+    // with an answer nobody reads while the next question waits behind it.
+    const left = new AbortController()
+    res.on('close', () => left.abort())
+    const job = startJob('AI request to your local model')
     try {
       const r = await forwardJson({
         baseUrl: validated,
@@ -187,11 +194,16 @@ export function localProxyRouter(): Router {
         method: 'POST',
         body,
         auth,
+        signal: left.signal,
       })
       res.status(r.status).type('application/json').send(r.bodyText)
+      if (r.status < 400) job.finish()
+      else job.fail()
     } catch (err) {
+      job.fail()
+      if (left.signal.aborted) return
       console.error('[local/generate] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 

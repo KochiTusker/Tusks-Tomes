@@ -4,7 +4,7 @@ import {
   cloudChunkSize,
   cloudProfileFor,
   cloudSizingKeyFor,
-} from './chunking'
+} from '@shared/engine/providers/chunking'
 import type { ModelTier } from '@/features/providers'
 
 describe('cloudProfileFor', () => {

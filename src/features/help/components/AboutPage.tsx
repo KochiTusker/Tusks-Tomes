@@ -10,7 +10,7 @@ import { BMAC_URL } from '../../../platform/components/BuyMeACoffeeButton'
 const CONVICTIONS: Array<{ title: string; body: string }> = [
   {
     title: 'Local-first, not SaaS',
-    body: 'Your transcripts, your keys, your hardware. Audio never leaves the machine; only the text you choose reaches the LLM provider. No account, no telemetry, no rug-pull risk.',
+    body: 'Your transcripts, your keys, your hardware. Audio stays on the machine unless you turn on cloud transcription; only the text you choose reaches the LLM provider. No account, no telemetry, no rug-pull risk.',
   },
   {
     title: 'AI as scribe, not storyteller',
@@ -152,7 +152,7 @@ export function AboutPage() {
               Version
             </p>
             <p className="text-sm text-[var(--color-arcane)]">
-              0.1.0 — early access
+              2.10.0
             </p>
           </div>
         </div>

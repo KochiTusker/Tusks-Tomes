@@ -1,4 +1,4 @@
-// Zip Slip defence regression. extractMultitrack.ts iterates the zip
+// Zip Slip defence regression. zipAudio.ts iterates the zip
 // entries before extraction and rejects any whose resolved target
 // escapes the workdir.
 //
@@ -12,14 +12,15 @@
 // list rather than crafting a real malicious archive (which would
 // require building a zip header by hand).
 
+import AdmZip from 'adm-zip'
 import { describe, expect, it } from 'vitest'
 import path from 'node:path'
 
 // Import the REAL predicate from the production module. Phase 6.3
 // closed the copy-paste regression that previously had a stale copy
-// here. A future change to extractMultitrack.ts's predicate trips this
+// here. A future change to that predicate trips this
 // test the same day, not weeks later in a /ship.
-import { isEntrySafe } from './extractMultitrack.js'
+import { isEntrySafe } from './zipAudio.js'
 
 describe('Zip Slip predicate (workdir containment)', () => {
   const workdir = path.resolve('/tmp/zipslip-fixture')
@@ -108,5 +109,161 @@ describe('duration probe parsing', () => {
   it('handles a duration with no fractional part and multi-hour values', () => {
     expect(parseHeaderDurationMs('Duration: 100:00:00, bitrate: 1 kb/s')).toBe(360000000)
     expect(parseLastProgressTimeMs('time=01:02:03')).toBe(3723000)
+  })
+})
+
+// ── Unreadable audio refusal (F37 part 2) ───────────────────────────────
+//
+// A plain text file renamed `.wav` used to pass through probeDurationMs()
+// as 0 ms and be saved as a 0:00 session with no error.
+
+import { afterAll, beforeAll, beforeEach } from 'vitest'
+import { promises as fs } from 'node:fs'
+import os from 'node:os'
+import { spawnSync } from 'node:child_process'
+import { appendMultitrackUpload, extractMultitrackUpload } from './extractMultitrack.js'
+import { listSessions, readManifest } from '../sessions/sessionManifest.js'
+
+const hasFfmpeg = spawnSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-version'], { stdio: 'ignore' }).status === 0
+
+function makeSilentWav(targetPath: string, durationSec: number): void {
+  const res = spawnSync(
+    process.env.FFMPEG_PATH || 'ffmpeg',
+    ['-y', '-f', 'lavfi', '-i', 'anullsrc=r=16000:cl=mono', '-t', String(durationSec), targetPath],
+    { stdio: 'pipe' },
+  )
+  if (res.status !== 0) {
+    throw new Error(`ffmpeg failed to create silent fixture: ${res.stderr?.toString()}`)
+  }
+}
+
+describe.skipIf(!hasFfmpeg)('unreadable audio refusal', () => {
+  let sessionsDir: string
+  let inputsDir: string
+  let priorSessionsDir: string | undefined
+
+  beforeAll(async () => {
+    priorSessionsDir = process.env.TUSKS_SESSIONS_DIR
+    sessionsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'tusks-extract-sessions-'))
+    inputsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'tusks-extract-inputs-'))
+    process.env.TUSKS_SESSIONS_DIR = sessionsDir
+  })
+
+  beforeEach(async () => {
+    const existing = await fs.readdir(sessionsDir)
+    for (const name of existing) {
+      await fs.rm(path.join(sessionsDir, name), { recursive: true, force: true })
+    }
+  })
+
+  afterAll(async () => {
+    if (priorSessionsDir === undefined) delete process.env.TUSKS_SESSIONS_DIR
+    else process.env.TUSKS_SESSIONS_DIR = priorSessionsDir
+    await fs.rm(sessionsDir, { recursive: true, force: true }).catch(() => undefined)
+    await fs.rm(inputsDir, { recursive: true, force: true }).catch(() => undefined)
+  })
+
+  it('refuses a plain text file renamed .wav and leaves no session on disk', async () => {
+    const brokenPath = path.join(inputsDir, 'broken.wav')
+    await fs.writeFile(brokenPath, 'this is plain text, not audio\n', 'utf8')
+
+    await expect(
+      extractMultitrackUpload({
+        inputs: [{ path: brokenPath, originalName: 'broken.wav' }],
+        voiceChannelName: 'Broken upload',
+      }),
+    ).rejects.toThrow(/broken\.wav.*not audio Tomes can read/i)
+
+    expect(await listSessions()).toEqual([])
+    expect(await fs.readdir(sessionsDir)).toEqual([])
+  })
+
+  it('refuses a plain text file renamed .wav when appending and leaves the session unchanged', async () => {
+    const validPath = path.join(inputsDir, 'PC-Alpha.wav')
+    makeSilentWav(validPath, 1)
+    const created = await extractMultitrackUpload({
+      inputs: [{ path: validPath, originalName: 'PC-Alpha.wav' }],
+      voiceChannelName: 'Part one',
+    })
+    const speakerId = created.tracks[0].speakerId
+    const manifestBefore = await readManifest(created.sessionId)
+    const audioBefore = await fs.readdir(path.join(sessionsDir, created.sessionId, 'audio', speakerId))
+
+    // Include a valid file alongside the broken file to prove nothing in the
+    // rejected batch is written to the existing session's manifest or audio dir.
+    const validPart2 = path.join(inputsDir, 'PC-Beta.wav')
+    makeSilentWav(validPart2, 1)
+    const brokenPart2 = path.join(inputsDir, 'broken-part2.wav')
+    await fs.writeFile(brokenPart2, 'still just text\n', 'utf8')
+
+    await expect(
+      appendMultitrackUpload({
+        sessionId: created.sessionId,
+        inputs: [
+          { path: validPart2, originalName: 'PC-Beta.wav' },
+          { path: brokenPart2, originalName: 'broken-part2.wav' },
+        ],
+      }),
+    ).rejects.toThrow(/broken-part2\.wav.*not audio Tomes can read/i)
+
+    const manifestAfter = await readManifest(created.sessionId)
+    expect(manifestAfter).toEqual(manifestBefore)
+    const speakerDirs = await fs.readdir(path.join(sessionsDir, created.sessionId, 'audio'))
+    expect(speakerDirs).toEqual([speakerId])
+    const audioAfter = await fs.readdir(path.join(sessionsDir, created.sessionId, 'audio', speakerId))
+    expect(audioAfter).toEqual(audioBefore)
+  })
+
+  it('takes a zip made on a Mac, leaving out its hidden companion files', async () => {
+    const wav = path.join(inputsDir, 'mac-track.wav')
+    makeSilentWav(wav, 1)
+    const zip = new AdmZip()
+    zip.addLocalFile(wav, '', '1-alpha.wav')
+    zip.addFile('__MACOSX/._1-alpha.wav', Buffer.from('not audio'))
+    zip.addFile('._1-alpha.wav', Buffer.from('not audio'))
+    const zipPath = path.join(inputsDir, 'mac.zip')
+    zip.writeZip(zipPath)
+
+    const result = await extractMultitrackUpload({
+      inputs: [{ path: zipPath, originalName: 'mac.zip' }],
+      voiceChannelName: 'Mac zip',
+    })
+
+    expect(result.tracks).toHaveLength(1)
+  })
+
+  it('keeps when the recording was made, over every part added to it', async () => {
+    const wav = path.join(inputsDir, 'timed.wav')
+    makeSilentWav(wav, 1)
+    const craig = (name: string, start: string) => {
+      const zip = new AdmZip()
+      zip.addLocalFile(wav, '', '1-alpha.wav')
+      zip.addFile('info.txt', Buffer.from(`Recording x\n\nStart time:\t${start}\n\nTracks:\n`))
+      zip.writeZip(path.join(inputsDir, name))
+      return { path: path.join(inputsDir, name), originalName: name }
+    }
+    const { sessionId } = await extractMultitrackUpload({ inputs: [craig('one.zip', '2026-11-13T19:00:00.000Z')] })
+    expect((await readManifest(sessionId))?.recorded?.from).toBe('2026-11-13T19:00:00.000Z')
+    await appendMultitrackUpload({ sessionId, inputs: [craig('two.zip', '2026-11-13T21:30:00.000Z')] })
+    const recorded = (await readManifest(sessionId))?.recorded
+    expect(recorded?.from).toBe('2026-11-13T19:00:00.000Z')
+    expect(recorded?.to).toMatch(/^2026-11-13T21:30:0[01]/)
+  })
+
+  it('still accepts a genuinely silent but valid .wav file', async () => {
+    const silentPath = path.join(inputsDir, 'silent-valid.wav')
+    makeSilentWav(silentPath, 1)
+
+    const result = await extractMultitrackUpload({
+      inputs: [{ path: silentPath, originalName: 'silent-valid.wav' }],
+      voiceChannelName: 'Silent session',
+    })
+
+    expect(result.tracks).toHaveLength(1)
+    // ffmpeg reports where the last packet starts, which varies by version.
+    expect(result.totalDurationMs).toBeGreaterThanOrEqual(850)
+    expect(result.totalDurationMs).toBeLessThanOrEqual(1100)
+    const saved = await readManifest(result.sessionId)
+    expect(saved?.participants).toHaveLength(1)
   })
 })

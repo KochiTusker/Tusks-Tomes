@@ -1,140 +1,142 @@
-import { useCallback, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { toast } from 'sonner'
-import { getAliasIndex } from '@/features/lore'
-import type { PersonasDocument } from '@/features/personas'
-import type { RunSession } from '@/features/routing'
-import { computeCondenseTarget, countWords } from '@/platform/lib/wordCount'
-import { runPhase4, runPhase6, type PipelineCallbacks } from '@/features/pipeline/lib/pipeline'
-import { fetchRunSettings } from '@/features/pipeline/lib/runSettings'
-import { warnIfCondenseOvershoot, warnIfCondenseShort } from '@/features/pipeline/lib/condenseWarnings'
-import { resolvePersonaTemplates, sessionPhaseArgs } from '@/features/pipeline/lib/refinementRun'
-import type { KBDocument, RefinementState } from '@/features/pipeline/lib/types'
+import { emitChronicleLibraryChanged, getChronicle, sessionName } from '@/features/library'
+import { DESK } from '@/platform/lib/look'
+import { isGone, type FollowUp } from '@shared/contracts/jobs'
+import type { KeptWord } from '@shared/engine/pipeline/runSequence'
+import type { RefinementState } from '@shared/engine/pipeline/types'
+import type { ServerSide } from '../components/RefinementTool'
 import type { RefinementActions } from './useRefinementState'
-import type { PipelineErrorHandler } from './usePipelineErrorHandler'
 
-/** Condense (Phase 6) and Extras (Phase 4) run on their own from the finished
- *  chronicle, each with its own loading flag, independent of `running`. */
+const READY: Record<FollowUp, { here: string; elsewhere: string }> = {
+  extras: {
+    here: 'Extras generated — quotes, jests, and gore tabs are now available.',
+    elsewhere: 'the extras are ready, with the chronicle in your library.',
+  },
+  condensed: {
+    here: DESK ? 'The short version is ready.' : 'Condense complete — see the Condensed tab.',
+    elsewhere: 'the short version is ready, with the chronicle in your library.',
+  },
+  quickRecap: {
+    here: 'Quick recap ready — see its tab.',
+    elsewhere: 'the quick recap is ready, with the chronicle in your library.',
+  },
+}
+
+/** Extras, Condense and the quick recap asked for on a finished chronicle. The
+ *  server makes them and puts them in the chronicle's library entry; the page
+ *  asks, shows that one is on its way, and takes the entry's when it is done. */
 export function useFollowUpPhases({
   state,
+  stateRef,
   actions,
-  kb,
-  campaign,
-  sessionNumber,
-  callbacks,
-  handlePipelineError,
-  abortRef,
-  sessionRef,
-  personasRef,
-  safetyMultiplierRef,
+  server,
+  saveNow,
+  onTold,
 }: {
   state: RefinementState
+  stateRef: RefObject<RefinementState>
   actions: RefinementActions
-  kb: KBDocument[]
-  campaign: string
-  sessionNumber: number
-  callbacks: PipelineCallbacks
-  handlePipelineError: PipelineErrorHandler
-  abortRef: RefObject<AbortController | null>
-  sessionRef: RefObject<RunSession | null>
-  personasRef: RefObject<PersonasDocument>
-  safetyMultiplierRef: RefObject<number>
+  server: ServerSide | undefined
+  /** Try again to put this chronicle in the library. */
+  saveNow: () => void
+  /** What the server had to say with nobody there. */
+  onTold: (said: KeptWord[]) => void
 }) {
-  // Phase 6 (Condense) — optional opt-in run from the ChronicleView card.
-  // Doesn't affect the existing pipeline; just produces an additional
-  // CondenseOutput written to state.condensed alongside the chronicle.
-  const [condensing, setCondensing] = useState(false)
-  const runCondense = useCallback(async () => {
-    if (condensing) return
-    if (!state.chronicle.trim()) {
-      toast.error('No chronicle to condense.')
-      return
-    }
-    const ctrl = new AbortController()
-    abortRef.current = ctrl
-    setCondensing(true)
-    actions.setStatus('phase6_condense')
-    try {
-      const session = sessionRef.current
-      const personaTemplates = resolvePersonaTemplates(personasRef.current)
-      const runSettings = await fetchRunSettings()
-      const condensed = await runPhase6({
-        chronicle: state.chronicle,
-        kb,
-        dmAnswers: state.dmAnswers,
-        campaign,
-        sessionNumber,
-        callbacks: { ...callbacks, signal: ctrl.signal },
-        ...sessionPhaseArgs(session, 'phase6'),
-        personaTemplates: personaTemplates.phase6,
-        safetyMultiplier: () => safetyMultiplierRef.current,
-        thinkingOn: runSettings.perPhaseThinking.phase6,
-            retrieveVaultKb: runSettings.retrieveVaultKb,
-            aliasIndex: await getAliasIndex(),
-        targetWordCount: computeCondenseTarget(countWords(state.chronicle), state.outputSelection.condensePercentage),
-      })
-      actions.completePhase6(condensed)
-      const targetForWarning = computeCondenseTarget(countWords(state.chronicle), state.outputSelection.condensePercentage)
-      warnIfCondenseShort(condensed)
-      warnIfCondenseOvershoot(condensed, targetForWarning)
-      actions.markRunComplete()
-      toast.success('Condense complete — Condensed and Recap tabs are now available.')
-    } catch (err) {
-      handlePipelineError(err, { cancelMsg: 'Condense cancelled.', cancelStatus: 'done', label: 'Condense' })
-    } finally {
-      setCondensing(false)
-      abortRef.current = null
-    }
-  }, [actions, callbacks, campaign, condensing, handlePipelineError, kb, sessionNumber, state.chronicle, state.dmAnswers])
+  const [asking, setAsking] = useState<FollowUp | null>(null)
+  const id = state.savedChronicleId
+  const all = server?.followUps ?? []
+  const going = (kind: FollowUp) =>
+    asking === kind || all.some((j) => j.kind === kind && j.chronicleId === id && (j.state === 'running' || (j.state === 'queued' && !j.held)))
 
-  // Phase 4 (Extras) — optional opt-in run when the user opted out at the
-  // OutputPicker step and later wants the extras anyway. Mirrors runCondense:
-  // separate state for the loading flag, independent of `running`.
-  const [generatingExtras, setGeneratingExtras] = useState(false)
-  const runExtrasOnly = useCallback(async () => {
-    if (generatingExtras) return
-    if (!state.groundedTranscript.trim()) {
-      toast.error('No grounded transcript — extras need the grounding output from Phase 1.')
+  const ask = async (kind: FollowUp) => {
+    if (going(kind)) return
+    if (!server || !id) {
+      saveNow()
+      toast.error('This chronicle is not in your library yet. Tomes is trying to save it again; press this once it says it is saved.')
       return
     }
-    const ctrl = new AbortController()
-    abortRef.current = ctrl
-    setGeneratingExtras(true)
-    actions.setStatus('phase4_extras')
+    setAsking(kind)
     try {
-      const session = sessionRef.current
-      const runSettings = await fetchRunSettings()
-      const extras = await runPhase4({
-        kb,
-        groundedTranscript: state.groundedTranscript,
-        dmAnswers: state.dmAnswers,
-        callbacks: { ...callbacks, signal: ctrl.signal },
-        ...sessionPhaseArgs(session, 'phase4'),
-        safetyMultiplier: () => safetyMultiplierRef.current,
-        thinkingOn: runSettings.perPhaseThinking.phase4,
-        reassembleQuotes: runSettings.reassembleQuotes,
+      await server.startFollowUp({
+        kind,
+        chronicleId: id,
+        // 0% on the slider means no condensed version; its button asks for one.
+        condensePercentage: state.outputSelection.condensePercentage || undefined,
         funnyMoments: state.funnyMoments,
       })
-      actions.completePhase4(extras)
-      actions.markRunComplete()
-      toast.success('Extras generated — quotes, jests, and gore tabs are now available.')
     } catch (err) {
-      handlePipelineError(err, {
-        cancelMsg: 'Extras cancelled.',
-        cancelStatus: 'done',
-        label: 'Extras',
-      })
+      toast.error((err as Error).message)
     } finally {
-      setGeneratingExtras(false)
-      abortRef.current = null
+      setAsking(null)
     }
-  }, [
-    actions,
-    callbacks,
-    generatingExtras,
-    handlePipelineError,
-    state.dmAnswers,
-    state.funnyMoments,
-    state.groundedTranscript,
-  ])
-  return { condensing, runCondense, generatingExtras, runExtrasOnly }
+  }
+
+  /** Bring what the library entry has been given to the chronicle here. */
+  const takeUp = useCallback(
+    async (chronicleId: string) => {
+      if (stateRef.current.savedChronicleId !== chronicleId) return false
+      const entry = await getChronicle(chronicleId)
+      if (stateRef.current.savedChronicleId !== chronicleId) return false
+      if (entry.extras) actions.completePhase4(entry.extras)
+      if (entry.condensed) actions.completePhase6(entry.condensed)
+      if (entry.refusals) actions.setRefusals(entry.refusals)
+      return true
+    },
+    [actions, stateRef],
+  )
+
+  const latest = useRef({ server, takeUp, onTold, actions })
+  useEffect(() => {
+    latest.current = { server, takeUp, onTold, actions }
+  })
+  /** The ones seen here and not yet over, by the chronicle each is for. */
+  const watched = useRef(new Map<string, string>())
+  const handled = useRef(new Set<string>())
+  useEffect(() => {
+    const { server, takeUp, onTold, actions } = latest.current
+    const listed = new Set(all.map((j) => j.id))
+    for (const [jobId, chronicleId] of watched.current) {
+      if (listed.has(jobId)) continue
+      // Another tab saw it finish and cleared it away.
+      watched.current.delete(jobId)
+      if (!handled.current.has(jobId)) takeUp(chronicleId).catch(() => {})
+    }
+    for (const job of all) {
+      watched.current.set(job.id, job.chronicleId!)
+      if (job.state !== 'done' || handled.current.has(job.id)) continue
+      handled.current.add(job.id)
+      void (async () => {
+        try {
+          // Another tab may clear it away first; the library has it all the same.
+          const { run, toTell } = await server!.read(job.id).catch((err: unknown) => {
+            if (isGone(err)) return { run: null, toTell: undefined }
+            throw err
+          })
+          const here = await takeUp(job.chronicleId!)
+          if (here) {
+            if (run?.fallbacks?.length) actions.setFallbacks((before) => [...before, ...run.fallbacks!])
+            onTold(toTell ?? [])
+          }
+          emitChronicleLibraryChanged()
+          const kind = job.kind as FollowUp
+          const empty = kind === 'quickRecap' && run && !run.condensed?.quickRecap
+          if (!empty) toast.success(here ? READY[kind].here : `${sessionName(job)}: ${READY[kind].elsewhere}`)
+          else if (!here) onTold(toTell ?? [])
+          await server!.forget(job.id)
+        } catch (err) {
+          toast.error(`What was added to ${sessionName(job)} could not be shown here: ${(err as Error).message} It is in your library.`)
+        }
+      })()
+    }
+    // `all` is a new array each draw; the server's own list is not.
+  }, [server?.followUps])
+
+  return {
+    condensing: going('condensed') ? ('condensed' as const) : going('quickRecap') ? ('quickRecap' as const) : null,
+    runCondense: () => void ask('condensed'),
+    runQuickRecap: () => void ask('quickRecap'),
+    generatingExtras: going('extras'),
+    runExtrasOnly: () => void ask('extras'),
+  }
 }

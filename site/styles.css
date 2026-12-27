@@ -1392,28 +1392,16 @@ tbody tr:nth-child(even) td {
   text-wrap: pretty;
 }
 
-.sample-subhead {
-  margin-top: 1.75rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--arcane-bright);
-}
-
-.sample-list,
-.sample-bullets {
+.sample-list {
   margin: 0;
   padding-left: 1.25rem;
 }
 
-.sample-list li,
-.sample-bullets li {
+.sample-list li {
   margin-bottom: 0.9rem;
 }
 
-.sample-list li::marker,
-.sample-bullets li::marker {
+.sample-list li::marker {
   color: var(--arcane);
 }
 
@@ -1454,15 +1442,6 @@ tbody tr:nth-child(even) td {
   font-size: 0.92rem;
   line-height: 1.6;
   color: var(--muted);
-}
-
-.provenance-note {
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--border);
-}
-
-.provenance-note strong {
-  color: var(--fg);
 }
 
 .quotes {
@@ -1589,7 +1568,6 @@ tbody tr:nth-child(even) td {
   color: var(--fg);
 }
 
-.sample-bullets strong,
 .sample-body strong {
   color: var(--fg);
   font-weight: 600;

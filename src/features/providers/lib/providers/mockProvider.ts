@@ -26,7 +26,7 @@ import type {
   ProviderEvent,
   ProviderName,
   Usage,
-} from './llm'
+} from '@shared/engine/providers/providers/llm'
 
 /** Shape recorded for every generate() invocation. */
 export interface MockProviderCall {

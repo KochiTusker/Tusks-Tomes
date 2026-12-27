@@ -1,9 +1,11 @@
 # Module isolation
 
-← Back to [add-on README](README.md) · Also lives at [the same path in Tusk's Vault](https://github.com/KochiTusker/Tusks-Vault/blob/main/docs/add-ons/node-isolation.md) so both repos enforce the same contract.
+<sub>Last edited 26 December 2026. Last checked for Tomes 3.0.0</sub>
+
+← Back to [add-on README](README.md)
 
 > [!IMPORTANT]
-> **The promise to the user:** installing a module must never change anything outside this repo's working directory. Uninstalling must remove every byte the install wrote. The host computer's Python, Node, PATH, registry, and home directory stay untouched. Apart from the download caches that pip and faster-whisper keep in your user profile (described below), the one thing a module keeps outside the repo is its on/off switch in `{configDir}/addons.json`, written only when you flip it.
+> **The promise to the user:** installing a module must never change anything outside this repo's working directory. Uninstalling must remove every byte the install wrote. The host computer's Python, Node, PATH, registry, and home directory stay untouched. Apart from the download caches that pip and faster-whisper keep in your user profile (described below), the one thing a module keeps outside the repo is its on/off switch in `{configDir}/addons.json`, written only when you flip it. Your recordings and engine settings are your data, not part of the install, and stay after an uninstall. **Listen for laughter**, a switch rather than a module, keeps its 7 MB model in Tomes' cache folder.
 
 > [!NOTE]
 > **This contract binds installable modules only.** Today that is Audio
@@ -160,7 +162,7 @@ These are blockers on PR review:
 7. Download a binary into `/usr/local/bin`, `C:\Program Files`, or anywhere on the system PATH.
 8. Symlink anything outside the repo working tree.
 9. Run any operation that requires sudo / admin elevation. (If your add-on needs admin, redesign it.)
-10. Use `child_process.spawn(cmd, args, { shell: true })` with un-quoted args — see `runGraphifyBuild` in [`vaultTools.ts`](../../server/features/lore/services/obsidian/vaultTools.ts) for the pattern: literal arguments only, with any untrusted value passed through `cwd`.
+10. Use `child_process.spawn(cmd, args, { shell: true })` with un-quoted args — pass literal arguments only, with any untrusted value passed through `cwd`.
 
 </div>
 </details>

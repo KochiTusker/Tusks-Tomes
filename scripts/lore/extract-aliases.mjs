@@ -99,7 +99,7 @@ function looksLikeFileTitle(headingText, filename) {
   const firstWord = baseName.split(/[-_\s]/)[0]
   const heading = headingText.toLowerCase()
   if (heading.startsWith(firstWord)) return true
-  // The filename "Too Many Bruisers - Session Logs.md" contains "session logs"
+  // The filename "The Lantern Road - Session Logs.md" contains "session logs"
   // → any heading that's a substring of the filename is treated as the
   // file's own title.
   if (baseName.includes(heading) && heading.length >= 5) return true
@@ -217,8 +217,8 @@ function extractEntities(content, filename) {
     const name = m[1].trim()
     // ANY heading that looks like a file title — start of filename match OR
     // substring of filename — is filtered. Not just the first heading: the
-    // file "Too Many Bruisers - Session Logs.md" has "# Session Logs" + "# Too
-    // Many Bruisers" inside, both of which should be skipped as file titles.
+    // file "The Lantern Road - Session Logs.md" has "# Session Logs" + "# The
+    // Tollkeepers" inside, both of which should be skipped as file titles.
     if (looksLikeFileTitle(name, filename)) continue
     if (SECTION_TITLE_PATTERNS.some((re) => re.test(name))) continue
     if (looksLikeTimePeriod(name)) continue

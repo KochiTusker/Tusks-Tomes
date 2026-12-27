@@ -13,8 +13,8 @@
 // the event fires).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PROVIDERS_CHANGED_EVENT, refreshProviders } from './index'
-import type { ProvidersChangedDetail } from './index'
+import { PROVIDERS_CHANGED_EVENT, refreshProviders } from '@shared/engine/providers/providers/index'
+import type { ProvidersChangedDetail } from '@shared/engine/providers/providers/index'
 
 function stubKeysResponse(payload: object) {
   vi.stubGlobal(

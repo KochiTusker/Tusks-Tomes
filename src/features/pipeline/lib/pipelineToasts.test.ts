@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type { CleanupReport } from './transcriptCleanup'
+import type { CleanupReport } from '@shared/engine/pipeline/transcriptCleanup'
 import type { PreGroundReport } from '@/features/corrections'
 
 const mockToastMessage = vi.fn()

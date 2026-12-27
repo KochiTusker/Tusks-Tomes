@@ -68,8 +68,11 @@ if (!python) {
 // and too little for all three to, which is what makes the throttle
 // observable rather than assumed.
 const STUB_FASTER_WHISPER = `
+import json
 import time
 from types import SimpleNamespace
+
+import onnxruntime
 
 __version__ = "0.0.0-stub"
 
@@ -87,6 +90,8 @@ class WhisperModel:
         self.model = _Backend()
 
     def transcribe(self, audio, **kwargs):
+        with open(str(audio) + ".kwargs", "w") as fh:
+            json.dump(kwargs, fh)
         # A piece named like this fails, as a machine taken away would.
         if "lost-machine" in str(audio):
             raise RuntimeError("CUDA error: device lost")
@@ -108,6 +113,25 @@ class WhisperModel:
                 start = end
 
         return gen(), info
+
+
+class BatchedInferencePipeline:
+    def __init__(self, model):
+        self.model = model
+
+    def transcribe(self, audio, batch_size=8, **kwargs):
+        if "no-memory" in str(audio):
+            raise RuntimeError("CUDA failed with error out of memory")
+        segments, info = self.model.transcribe(audio, **kwargs)
+        with open(str(audio) + ".batch", "w") as fh:
+            fh.write(str(batch_size))
+        return segments, info
+`
+
+// Stands in for the speech finder's library: loading it says what it was told.
+const STUB_ONNXRUNTIME = `
+import os, sys
+print("onnxruntime loaded with ORT_DISABLE_TELEMETRY=" + str(os.environ.get("ORT_DISABLE_TELEMETRY")), file=sys.stderr)
 `
 
 const STUB_CTRANSLATE2 = `
@@ -137,7 +161,7 @@ function writePackage(root, name, source) {
 }
 
 /** Run the script to completion with `stdinText` written and then closed. */
-function runScript(args, { pythonPath, stdinText = '' }) {
+function runScript(args, { pythonPath, stdinText = '', env = {} }) {
   return new Promise((resolve, reject) => {
     const child = spawn(python.cmd, [...python.args, SCRIPT, ...args], {
       env: {
@@ -145,6 +169,7 @@ function runScript(args, { pythonPath, stdinText = '' }) {
         PYTHONPATH: pythonPath,
         PYTHONUNBUFFERED: '1',
         PYTHONIOENCODING: 'utf-8',
+        ...env,
       },
       windowsHide: true,
     })
@@ -179,6 +204,7 @@ describe.skipIf(!python)(
       const healthy = path.join(root, 'stubs')
       const broken = path.join(root, 'stubs-broken-torch')
       writePackage(healthy, 'faster_whisper', STUB_FASTER_WHISPER)
+      writePackage(healthy, 'onnxruntime', STUB_ONNXRUNTIME)
       writePackage(healthy, 'ctranslate2', STUB_CTRANSLATE2)
       writePackage(healthy, 'torch', STUB_TORCH_HEALTHY)
       writePackage(broken, 'torch', STUB_TORCH_BROKEN)
@@ -265,6 +291,20 @@ describe.skipIf(!python)(
       expect(response.result.segments.map((s) => s.endMs)).toEqual([800, 1700, 2500])
     })
 
+    // The promise is that nothing is sent out while transcribing, so the setting
+    // has to be there before the library loads, however Tomes was started.
+    it.each([
+      ['--serve', ['--serve', '--device', 'cpu', '--model', 'stub-model']],
+      ['one-shot', ['--device', 'cpu', '--model', 'stub-model', '--audio', 'AUDIO']],
+    ])('%s loads the speech finder with its usage reporting off', async (_mode, args) => {
+      const { code, stderr } = await runScript(args.map((a) => (a === 'AUDIO' ? audioPath : a)), {
+        pythonPath: healthyPath,
+        env: { ORT_DISABLE_TELEMETRY: '0' },
+      })
+      expect(code, stderr).toBe(0)
+      expect(stderr).toContain('onnxruntime loaded with ORT_DISABLE_TELEMETRY=1')
+    })
+
     it('--serve warns on stderr when torch cannot be imported, and still becomes ready', async () => {
       const { code, stdout, stderr } = await runScript(
         ['--serve', '--device', 'cuda', '--model', 'stub-model'],
@@ -301,6 +341,43 @@ describe.skipIf(!python)(
       expect(doc.durationMs).toBe(2500)
       expect(doc.segments).toHaveLength(3)
       expect(doc.segments.map((s) => s.text)).toEqual(['segment 1', 'segment 2', 'segment 3'])
+    })
+
+    it('--serve: fast mode changes the call only when a request asks', async () => {
+      const files = ['plain', 'fast', 'no-memory'].map((n) => path.join(root, `${n}.flac`))
+      for (const f of files) writeFileSync(f, '')
+      const [plain, fast, noMemory] = files
+      const requests = [
+        { id: 'a', audio: plain, initialPrompt: 'Names.' },
+        { id: 'b', audio: fast, initialPrompt: 'Names.', fast: true },
+        { id: 'c', audio: noMemory, initialPrompt: 'Names.', fast: true },
+      ]
+      const { code, stdout, stderr } = await runScript(['--serve', '--model', 'stub-model'], {
+        pythonPath: healthyPath,
+        stdinText: requests.map((r) => JSON.stringify(r)).join('\n') + '\n',
+      })
+      expect(code, stderr).toBe(0)
+      expect(parseEnvelopes(stdout).filter((e) => e.kind === 'response').map((e) => e.ok)).toEqual([true, true, true])
+      const kwargs = (f) => JSON.parse(readFileSync(`${f}.kwargs`, 'utf8'))
+
+      // Exactly what every run sent before the switch existed.
+      const usual = {
+        language: 'en',
+        beam_size: 5,
+        temperature: [0, 0.2, 0.4],
+        vad_filter: true,
+        word_timestamps: true,
+        condition_on_previous_text: false,
+        no_speech_threshold: 0.6,
+        initial_prompt: 'Names.',
+      }
+      expect(kwargs(plain)).toEqual(usual)
+      expect(readFileSync(`${fast}.batch`, 'utf8')).toBe('4')
+      expect(kwargs(fast)).toMatchObject({ without_timestamps: false, word_timestamps: true, initial_prompt: 'Names.' })
+      // A track that does not fit the card is read the usual way instead.
+      expect(existsSync(`${noMemory}.batch`)).toBe(false)
+      expect(kwargs(noMemory)).toEqual(usual)
+      expect(stderr).toMatch(/fast mode failed/)
     })
 
     // The cloud GPU job (batch mode). A Spot machine can be taken away at

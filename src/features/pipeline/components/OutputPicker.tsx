@@ -1,20 +1,22 @@
 // Output picker — sits between the DM-questions step and the actual run.
-// User picks which of {Chronicle, Extras, Condensed} this run should
+// User picks which of {Chronicle, Extras, Condensed, Quick recap} this run should
 // produce. Selection persists across runs via localStorage so a returning
 // user resumes their preferred shape.
 //
-// Phase dependency note: Condensed (Phase 6) requires Chronicle (Phase 3)
-// because Phase 6's prompt consumes the chronicle text. The picker
-// enforces this by auto-flipping Chronicle on whenever Condensed is
-// turned on. No direct-condense path today.
+// Phase dependency note: Condensed and Quick recap (both Phase 6) require
+// Chronicle (Phase 3) because they are written from the chronicle text.
+// OutputChoices enforces this. No direct-condense path today.
 
 import { useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/platform/ui/card'
 import { Button } from '@/platform/ui/button'
-import { BookOpen, FileText, Play, Sparkles } from 'lucide-react'
-import type { OutputSelection } from '@/features/pipeline/lib/types'
-import { CondenseSlider } from './CondenseSlider'
-import { FunnyMomentsField } from './FunnyMomentsField'
+import { Play, Sparkles } from 'lucide-react'
+import type { OutputSelection } from '@shared/engine/pipeline/types'
+import { Button as DeskButton, Card as DeskCard } from '@/platform/desk'
+import { DESK } from '@/platform/lib/look'
+import { useChronicleLength } from '@/features/library'
+import { LengthNote } from './LengthNote'
+import { OutputChoices } from './OutputChoices'
 
 type Props = {
   /** Initial selection — typically the value persisted in localStorage
@@ -26,16 +28,16 @@ type Props = {
   /** The run's "moments I found funny" notes so far (per run, unlike the
    *  selection, which persists across runs). */
   initialFunnyMoments?: string
+  /** The notes typed so far, when their box is left, so going back a step or a
+   *  reload keeps them. */
+  onFunnyMoments?: (funnyMoments: string) => void
   /** Fired when the user clicks "Back" so they can change DM answers. */
   onBack?: () => void
   /** Approximate chunk count from the grounded transcript so we can show
    *  a rough cost-hint per phase. Optional. */
   estimatedChunks?: number
-  /** Best-available word-count estimate of the (not-yet-generated)
-   *  chronicle, used as the basis for the Condense Slider's live
-   *  preview. Phase 6 recomputes the actual target at runtime using
-   *  the real chronicle word count, so this is only for UI feedback. */
-  chronicleWordCountEstimate?: number
+  /** What the chronicle is written from, for how long it should be. */
+  transcript: string
 }
 
 export function OutputPicker({
@@ -43,34 +45,63 @@ export function OutputPicker({
   onConfirm,
   onBack,
   estimatedChunks,
-  chronicleWordCountEstimate,
+  transcript,
   initialFunnyMoments = '',
+  onFunnyMoments,
 }: Props) {
-  const [chronicle, setChronicle] = useState(initial.chronicle)
-  const [extras, setExtras] = useState(initial.extras)
-  const [condensed, setCondensed] = useState(initial.condensed)
-  const [condensePercentage, setCondensePercentage] = useState(initial.condensePercentage)
+  const [selection, setSelection] = useState(initial)
+  const length = useChronicleLength(transcript)
   const [funnyMoments, setFunnyMoments] = useState(initialFunnyMoments)
 
-  const noneSelected = !chronicle && !extras && !condensed
-
-  // Clicking Condensed when Chronicle is off auto-flips Chronicle on. We
-  // do this in the onChange handler rather than disabling the checkbox so
-  // the user gets the affordance without an extra click.
-  function onCondensedToggle(next: boolean) {
-    setCondensed(next)
-    if (next && !chronicle) setChronicle(true)
-  }
-  // Clicking Chronicle off auto-flips Condensed off (since Condensed needs
-  // Chronicle). Matches the same one-click affordance.
-  function onChronicleToggle(next: boolean) {
-    setChronicle(next)
-    if (!next && condensed) setCondensed(false)
-  }
+  const { chronicle, extras, condensed, quickRecap = false } = selection
+  const noneSelected = !chronicle && !extras && !condensed && !quickRecap
+  // The slider at 0% means no condensed version, as its note says.
+  const condensedWillRun = condensed && selection.condensePercentage > 0
 
   function onRun() {
     if (noneSelected) return
-    onConfirm({ chronicle, extras, condensed, condensePercentage }, funnyMoments)
+    onConfirm({ ...selection, condensed: condensedWillRun, quickRecap }, funnyMoments)
+  }
+
+  const choices = (
+    <>
+      <OutputChoices
+        value={selection}
+        onChange={setSelection}
+        funnyMoments={funnyMoments}
+        onFunnyMoments={setFunnyMoments}
+        chronicleWords={length.words}
+      />
+      <LengthNote length={length} outputs={selection} />
+    </>
+  )
+  /** What is typed is kept each time its box is left. */
+  const keepNotes = () => {
+    if (funnyMoments !== initialFunnyMoments) onFunnyMoments?.(funnyMoments)
+  }
+
+  if (DESK) {
+    const writes = [chronicle, extras, condensedWillRun].filter(Boolean).length
+    const requests = (estimatedChunks ?? 0) * writes + (quickRecap ? 1 : 0)
+    return (
+      <DeskCard lead title="What should Tomes write?">
+        <p>You can add the rest later from the finished chronicle.</p>
+        <div className="w-full space-y-4" onBlur={keepNotes}>
+          {choices}
+        </div>
+        {noneSelected ? (
+          <p className="desk-notice">Tick at least one thing to go on.</p>
+        ) : (
+          !!estimatedChunks && requests > 0 && <p className="desk-quiet">That is about {requests} {requests === 1 ? 'request' : 'requests'} to your AI.</p>
+        )}
+        <div className="flex flex-wrap gap-3">
+          <DeskButton go onClick={onRun} disabled={noneSelected}>
+            Start writing
+          </DeskButton>
+          {onBack && <DeskButton onClick={onBack}>Back to the questions</DeskButton>}
+        </div>
+      </DeskCard>
+    )
   }
 
   // Phase plan preview — describes exactly which phases will fire so the
@@ -82,7 +113,7 @@ export function OutputPicker({
   const phasesThatWillRun: string[] = []
   if (chronicle) phasesThatWillRun.push('Phase 3 (Chronicle)', 'Phase 3.5 (Polish — local-LLM only; cloud providers skip)')
   if (extras) phasesThatWillRun.push('Phase 4 (Extras)')
-  if (condensed) phasesThatWillRun.push('Phase 5 (Condense)')
+  if (condensedWillRun) phasesThatWillRun.push('Phase 5 (Condense)')
 
   return (
     <Card>
@@ -97,73 +128,11 @@ export function OutputPicker({
           always generate the remaining outputs later from the chronicle card.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <label className="flex cursor-pointer items-start gap-3 rounded border p-3 hover:bg-muted/40">
-          <input
-            type="checkbox"
-            checked={chronicle}
-            onChange={(e) => onChronicleToggle(e.target.checked)}
-            className="mt-1 h-4 w-4"
-            aria-label="Generate chronicle"
-          />
-          <span className="flex flex-1 flex-col">
-            <span className="flex items-center gap-2 font-medium">
-              <BookOpen className="h-4 w-4" /> Chronicle
-            </span>
-            <span className="text-xs text-muted-foreground">
-              Narrative prose of the session. Runs Phase 3 (and Phase 3.5 Polish if your active provider is a local LLM; cloud providers skip Phase 3.5 by design).
-              Most expensive output — skip if you only want quotes/jests/gore.
-            </span>
-          </span>
-        </label>
-
-        <label className="flex cursor-pointer items-start gap-3 rounded border p-3 hover:bg-muted/40">
-          <input
-            type="checkbox"
-            checked={extras}
-            onChange={(e) => setExtras(e.target.checked)}
-            className="mt-1 h-4 w-4"
-            aria-label="Generate extras"
-          />
-          <span className="flex flex-1 flex-col">
-            <span className="flex items-center gap-2 font-medium">
-              <Sparkles className="h-4 w-4" /> Extras (quotes, jests, gore)
-            </span>
-            <span className="text-xs text-muted-foreground">
-              Curated lists of memorable lines, comedic bits, and combat moments.
-              Independent of Chronicle — you can take extras without a chronicle
-              for the fastest token-light run.
-            </span>
-          </span>
-        </label>
-        {extras && <FunnyMomentsField value={funnyMoments} onChange={setFunnyMoments} />}
-
-        <label className="flex cursor-pointer items-start gap-3 rounded border p-3 hover:bg-muted/40">
-          <input
-            type="checkbox"
-            checked={condensed}
-            onChange={(e) => onCondensedToggle(e.target.checked)}
-            className="mt-1 h-4 w-4"
-            aria-label="Generate condensed chronicle"
-          />
-          <span className="flex flex-1 flex-col">
-            <span className="flex items-center gap-2 font-medium">
-              <FileText className="h-4 w-4" /> Condensed chronicle
-            </span>
-            <span className="text-xs text-muted-foreground">
-              Tighter narrative + 10–15 catch-up bullets. <strong>Requires Chronicle</strong> —
-              the condense prompt consumes the chronicle text. Picking this auto-enables
-              Chronicle.
-            </span>
-            {condensed && (
-              <CondenseSlider
-                value={condensePercentage}
-                onChange={setCondensePercentage}
-                estimatedChronicleWords={chronicleWordCountEstimate ?? 0}
-              />
-            )}
-          </span>
-        </label>
+      <CardContent
+        className="space-y-4"
+        onBlur={keepNotes}
+      >
+        {choices}
 
         {!noneSelected && phasesThatWillRun.length > 0 && (
           <div className="rounded border border-blue-500/30 bg-blue-50 p-3 text-xs dark:bg-blue-950/30">
@@ -172,6 +141,7 @@ export function OutputPicker({
               {phasesThatWillRun.map((p) => (
                 <li key={p}>{p}</li>
               ))}
+              {quickRecap && <li>Quick recap (one small extra call)</li>}
             </ul>
             {estimatedChunks && estimatedChunks > 0 ? (
               <p className="mt-2 text-muted-foreground">

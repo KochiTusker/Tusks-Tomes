@@ -7,26 +7,32 @@
 // old add-on menu made features undiscoverable. Absent means one visible
 // row with a remedy — a next step, not a dead end.
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckCircle2, CircleDashed, Loader2, RefreshCw, TriangleAlert } from 'lucide-react'
 import { ExperimentalChip } from '@/platform/ui/experimental-chip'
 import type { ConnectionProbeResult } from '@/features/providers/lib/connections'
 import { cn } from '@/platform/lib/utils'
+import { CONNECTION_STATUS_CHANGED_EVENT, emitConnectionStatusChanged } from '@/platform/lib/appEvents'
 
 const STATE_META = {
   connected: { label: 'Connected', cls: 'bg-green-500/15 text-green-600 dark:text-green-400', Icon: CheckCircle2 },
   attention: { label: 'Needs a step', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400', Icon: TriangleAlert },
   absent: { label: 'Not found', cls: 'bg-muted text-muted-foreground', Icon: CircleDashed },
+  unavailable: { label: 'Not available', cls: 'bg-muted text-muted-foreground', Icon: CircleDashed },
   unknown: { label: "Couldn't check", cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400', Icon: TriangleAlert },
 } as const
 
 export function ConnectionRow({
   name,
+  connection,
   experimental,
   probe,
   children,
 }: {
   name: string
+  /** Names the connection whose panel (inside this row) may announce a fresh
+   *  status, so the header follows it. */
+  connection?: string
   experimental?: boolean
   /** Answers "is it there?" — see src/features/providers/lib/connections.ts. Re-run by the
    *  row's refresh button; failures render as a checking error, never as
@@ -38,8 +44,16 @@ export function ConnectionRow({
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(true)
 
+  // One probe answers at a time: starting a check drops the one before it, so
+  // a slow first probe cannot overwrite a fresher result.
+  const cancelPrevious = useRef<() => void>(() => {})
+
   const run = useCallback(() => {
+    cancelPrevious.current()
     let cancelled = false
+    cancelPrevious.current = () => {
+      cancelled = true
+    }
     setChecking(true)
     setError(null)
     probe()
@@ -58,6 +72,21 @@ export function ConnectionRow({
   }, [probe])
 
   useEffect(() => run(), [run])
+
+  useEffect(() => {
+    if (!connection) return
+    let stop = () => {}
+    const onChanged = (e: Event) => {
+      if ((e as CustomEvent<{ connection?: string }>).detail?.connection !== connection) return
+      stop()
+      stop = run()
+    }
+    window.addEventListener(CONNECTION_STATUS_CHANGED_EVENT, onChanged)
+    return () => {
+      window.removeEventListener(CONNECTION_STATUS_CHANGED_EVENT, onChanged)
+      stop()
+    }
+  }, [connection, run])
 
   const meta = result ? STATE_META[result.state] : null
 
@@ -97,7 +126,9 @@ export function ConnectionRow({
           title="Check again"
           onClick={(e) => {
             e.preventDefault()
-            run()
+            // The panel inside reads its status again too.
+            if (connection) emitConnectionStatusChanged(connection)
+            else run()
           }}
         >
           <RefreshCw className={cn('h-3.5 w-3.5', checking && 'animate-spin')} />

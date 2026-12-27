@@ -2,7 +2,8 @@
 // Chronicle-tab picker, the Settings card, and the pipeline don't all hit
 // the server independently. Notifies subscribers when the cache changes.
 
-import { createDocClient, writeFailure } from '@/platform/docClient'
+import { refusal } from '@shared/engine/platform/apiClient'
+import { createDocClient, writeFailure } from '@shared/engine/platform/docClient'
 import type { Persona, PersonaPrompts, PersonasDocument } from './personas/types'
 
 const EMPTY: PersonasDocument = { selectedId: null, personas: [] }
@@ -24,11 +25,7 @@ export function peekPersonas(): PersonasDocument {
 
 export const subscribePersonas = client.subscribe
 
-/** Find the currently selected persona, or null when bard is active. */
-export function findSelectedPersona(doc: PersonasDocument): Persona | null {
-  if (!doc.selectedId) return null
-  return doc.personas.find((p) => p.id === doc.selectedId) ?? null
-}
+export { findSelectedPersona } from '@shared/engine/personas/selectedPersona'
 
 export async function setSelectedPersona(id: string | null): Promise<PersonasDocument> {
   const res = await fetch('/api/personas/selected', {
@@ -64,6 +61,7 @@ export class PersonaValidationError extends Error {
 
 async function unwrap<T>(res: Response): Promise<T> {
   if (res.ok) return (await res.json()) as T
+  const again = res.clone()
   const body = await res.text().catch(() => '')
   try {
     const parsed = JSON.parse(body) as PersonaValidationFailure
@@ -73,7 +71,7 @@ async function unwrap<T>(res: Response): Promise<T> {
   } catch (err) {
     if (err instanceof PersonaValidationError) throw err
   }
-  throw new Error(`${res.url} failed: HTTP ${res.status}. ${body.slice(0, 400)}`)
+  throw await refusal(again, () => `${res.url} failed: HTTP ${res.status}. ${body.slice(0, 400)}`)
 }
 
 export async function createPersona(draft: PersonaDraft): Promise<{ persona: Persona; document: PersonasDocument }> {

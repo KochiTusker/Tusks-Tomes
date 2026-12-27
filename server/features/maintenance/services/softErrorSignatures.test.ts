@@ -351,7 +351,7 @@ describe('prompt_blocked_prohibited_content', () => {
     const ring = [softSkipped(1000, 'phase2_audit', 11, 'gemini-2.5-flash')]
     const matches = runSignatures({ ring })
     const match = matches.find((m) => m.id === 'prompt_blocked_prohibited_content')
-    expect(match?.nextStep).toContain('gemini-2.5-pro')
+    expect(match?.nextStep).toContain('Gemini Pro')
     expect(match?.nextStep).toContain('Flash')
   })
 

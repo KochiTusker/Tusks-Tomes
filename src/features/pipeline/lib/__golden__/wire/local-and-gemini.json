@@ -1,0 +1,341 @@
+{
+  "outputs": {
+    "grounded": "0f2919f117cf",
+    "questions": "0ffbb4969381",
+    "chronicle": "f9c55913d4a7",
+    "polished": "f9c55913d4a7",
+    "extras": "ddbd0915fdf2",
+    "condensed": "f9cdcb377d4c",
+    "events": "69b4b8ab346b"
+  },
+  "calls": [
+    {
+      "n": 1,
+      "method": "GET",
+      "url": "/api/provider-keys",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 2,
+      "method": "GET",
+      "url": "/api/settings",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 3,
+      "method": "GET",
+      "url": "/api/profiles",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 4,
+      "method": "GET",
+      "url": "/api/routing",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 5,
+      "method": "GET",
+      "url": "/api/glossary",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 6,
+      "method": "GET",
+      "url": "/api/speakers",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 7,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 7486,
+        "sha256": "3d0aafe52625c47c4c293f8b1a1348c10888006e343e4640146a28b5f74d2fb6",
+        "start": "{\"provider\":\"ollama\",\"baseUrl\":\"http://localhost:11434\",\"body\":{\"model\":\"local-model-alpha\",\"prompt\":\"Correct misspelled"
+      }
+    },
+    {
+      "n": 8,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 9922,
+        "sha256": "06ad7bb499722e0626b59d07db243fc7a0efad328cb6f5b88ed8f0cb2b0bb6bf",
+        "start": "{\"provider\":\"ollama\",\"baseUrl\":\"http://localhost:11434\",\"body\":{\"model\":\"local-model-alpha\",\"prompt\":\"Correct misspelled"
+      }
+    },
+    {
+      "n": 9,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 10048,
+        "sha256": "17fb8a87a1e47f9356460c7d5b4a829f96d15fd8595d509c9f468848fda73856",
+        "start": "{\"provider\":\"ollama\",\"baseUrl\":\"http://localhost:11434\",\"body\":{\"model\":\"local-model-alpha\",\"prompt\":\"Correct misspelled"
+      }
+    },
+    {
+      "n": 10,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 10251,
+        "sha256": "e79135e8500875dcd3de8dca0e6496543d3d8b0afe61ea57bf5abb8e8f75ff54",
+        "start": "{\"provider\":\"ollama\",\"baseUrl\":\"http://localhost:11434\",\"body\":{\"model\":\"local-model-alpha\",\"prompt\":\"Correct misspelled"
+      }
+    },
+    {
+      "n": 11,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 7847,
+        "sha256": "847efb953dddadd965fdbed06e4956877d2bf12ba75140f888122b70aaae529f",
+        "start": "{\"provider\":\"ollama\",\"baseUrl\":\"http://localhost:11434\",\"body\":{\"model\":\"local-model-alpha\",\"prompt\":\"Correct misspelled"
+      }
+    },
+    {
+      "n": 12,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 6538,
+        "sha256": "9b961f32db1c49379e079bb3dc07d9949cc4ba207172658916387311b29c55ee",
+        "start": "{\"provider\":\"ollama\",\"baseUrl\":\"http://localhost:11434\",\"body\":{\"model\":\"local-model-alpha\",\"prompt\":\"Correct misspelled"
+      }
+    },
+    {
+      "n": 13,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 10187,
+        "sha256": "71de3b745bceba7f6212159dd9b2ac4541bd5753333ee5db02aa6bb4730f929d",
+        "start": "{\"provider\":\"ollama\",\"baseUrl\":\"http://localhost:11434\",\"body\":{\"model\":\"local-model-alpha\",\"prompt\":\"Correct misspelled"
+      }
+    },
+    {
+      "n": 14,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 7851,
+        "sha256": "c17b36789cfad35a6b94fafb9909165d1d86fad90911e2fd752d49f12b6be02b",
+        "start": "{\"provider\":\"ollama\",\"baseUrl\":\"http://localhost:11434\",\"body\":{\"model\":\"local-model-alpha\",\"prompt\":\"Correct misspelled"
+      }
+    },
+    {
+      "n": 15,
+      "method": "GET",
+      "url": "/api/sessions",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 16,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 10578,
+        "sha256": "e77230af9f3bb2c38893ede442ec815007c2d1759e18805e93b4e300f53f296f",
+        "start": "{\"provider\":\"lmstudio\",\"baseUrl\":\"http://localhost:1234\",\"body\":{\"model\":\"local-model-beta\",\"messages\":[{\"role\":\"user\",\""
+      }
+    },
+    {
+      "n": 17,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 15349,
+        "sha256": "82e175fc0420e87b16440661029a4b32361a1815579c96b7db3d49678ba91222",
+        "start": "{\"provider\":\"lmstudio\",\"baseUrl\":\"http://localhost:1234\",\"body\":{\"model\":\"local-model-beta\",\"messages\":[{\"role\":\"user\",\""
+      }
+    },
+    {
+      "n": 18,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 15429,
+        "sha256": "d38e523b31c49cc71bea36507b2ccec71aefec2ff764954672b313ba23b2f049",
+        "start": "{\"provider\":\"lmstudio\",\"baseUrl\":\"http://localhost:1234\",\"body\":{\"model\":\"local-model-beta\",\"messages\":[{\"role\":\"user\",\""
+      }
+    },
+    {
+      "n": 19,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 15398,
+        "sha256": "fbd20b81157fdf89b70275af48ca799d8a8b522341b8ec455c11369f712538ae",
+        "start": "{\"provider\":\"lmstudio\",\"baseUrl\":\"http://localhost:1234\",\"body\":{\"model\":\"local-model-beta\",\"messages\":[{\"role\":\"user\",\""
+      }
+    },
+    {
+      "n": 20,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 14808,
+        "sha256": "5651623c87c780e38495848c6d5196005ebcc471d3eb11da1e9caff17da3c1e3",
+        "start": "{\"provider\":\"lmstudio\",\"baseUrl\":\"http://localhost:1234\",\"body\":{\"model\":\"local-model-beta\",\"messages\":[{\"role\":\"user\",\""
+      }
+    },
+    {
+      "n": 21,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 15245,
+        "sha256": "b28f6cf6c5647c9b192c648d9bf8edc04842beea07865dc0fb0d0e124a146561",
+        "start": "{\"provider\":\"lmstudio\",\"baseUrl\":\"http://localhost:1234\",\"body\":{\"model\":\"local-model-beta\",\"messages\":[{\"role\":\"user\",\""
+      }
+    },
+    {
+      "n": 22,
+      "method": "POST",
+      "url": "/api/local/generate",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "bytes": 12924,
+        "sha256": "3180d5ff700dc18d4c3fc6e9421f78411a5e9be2ac91c42aa1d75a58d97f7391",
+        "start": "{\"provider\":\"lmstudio\",\"baseUrl\":\"http://localhost:1234\",\"body\":{\"model\":\"local-model-beta\",\"messages\":[{\"role\":\"user\",\""
+      }
+    },
+    {
+      "n": 23,
+      "method": "GET",
+      "url": "/api/personas",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 24,
+      "method": "GET",
+      "url": "/api/lore/index",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 25,
+      "method": "GET",
+      "url": "/api/openrouter/models",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 26,
+      "method": "GET",
+      "url": "/api/sessions",
+      "headers": {},
+      "body": null
+    },
+    {
+      "n": 27,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 45179,
+        "sha256": "f5edfb7f49c3040cd2d38a5a28c1591e35e995fd79871f993ff61d932ad19630",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"You are writing an exhaustive, Notebook-LM-style narrative chronicle of a D&D session. T"
+      }
+    },
+    {
+      "n": 28,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 48976,
+        "sha256": "9c1f751d64a5c4d232888310012a94a22d071e1ec67ab55032943511cbcd6f88",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"You are extracting standout moments from one chunk of a D&D session.\\n\\n# KNOWLEDGE BASE"
+      }
+    },
+    {
+      "n": 29,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 2486,
+        "sha256": "d69dab0f222273986873e81a1f201367df89eb67fc102cc9adc2c1e34748041e",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"You are the final editor of a D&D session's highlight lists. Each entry\\nbelow was picke"
+      }
+    },
+    {
+      "n": 30,
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "headers": {
+        "content-type": "application/json",
+        "x-goog-api-key": "test-gemini-paid-key"
+      },
+      "body": {
+        "bytes": 11566,
+        "sha256": "0ccbedde5d59d4a0df632cf7c120012ec6aaef3420fba7e58ed1ef491888cff4",
+        "start": "{\"contents\":[{\"parts\":[{\"text\":\"You are condensing a D&D session chronicle: read all of it, pick out the key parts of th"
+      }
+    }
+  ]
+}

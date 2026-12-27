@@ -18,7 +18,7 @@ import {
   DEFAULT_OUTPUT_SELECTION,
   initialRefinementState,
   type RefinementState,
-} from '@/features/pipeline/lib/types'
+} from '@shared/engine/pipeline/types'
 import { INTERRUPTED_RUN_MESSAGE } from '../lib/refinementRun'
 
 vi.mock('sonner', async () => (await import('@/platform/__ui_golden__/sonnerMock')).sonnerMock)
@@ -39,8 +39,8 @@ const phases = vi.hoisted(() => {
   return g.__interruptedPhases
 })
 
-vi.mock('@/features/pipeline/lib/pipeline', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/features/pipeline/lib/pipeline')>()),
+vi.mock('@shared/engine/pipeline/pipeline', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shared/engine/pipeline/pipeline')>()),
   runPhase2: phases.runPhase2,
   runPhase3: phases.runPhase3,
   runPhase4: phases.runPhase4,
@@ -65,8 +65,13 @@ afterEach(() => {
 })
 
 /** Mount with an interrupted run already persisted, as a reload leaves it. */
-async function bootInterrupted(overrides: Partial<RefinementState>): Promise<void> {
+async function bootInterrupted(
+  overrides: Partial<RefinementState>,
+  routes: Scenario['routes'] = {},
+  look?: 'desk',
+): Promise<void> {
   scenario = installScenario({ audio: false, populated: true })
+  Object.assign(scenario.routes, routes)
   // A save answers with an id, so the auto-save on completion can be counted.
   scenario.routes['POST /api/chronicle-library'] = { body: { id: 'saved-1' } }
   scenario.routes['PUT /api/chronicle-library/saved-0'] = { body: { id: 'saved-0' } }
@@ -76,6 +81,7 @@ async function bootInterrupted(overrides: Partial<RefinementState>): Promise<voi
     ...overrides,
   }
   localStorage.setItem('refinement_state', JSON.stringify(stored))
+  if (look) localStorage.setItem('look', look)
   app = await mountApp(scenario)
 }
 
@@ -99,6 +105,16 @@ const running = (currentPhase: RefinementState['currentPhase']): Partial<Refinem
 })
 
 describe('interrupted run screen', () => {
+  it('beside Start again, says what reading it for Campaign Wrapped adds', async () => {
+    const settings = { serverRuns: true, campaignWrapped: true, wrappedReads: true, wrappedReadsPaidBy: ['gemini', 'openrouter'], wrappedReadsUsd: 9 }
+    const routes = { 'GET /api/settings': { body: settings } }
+    await bootInterrupted(running('phase1_ground'), routes)
+    expect(screen.getByTestId('who-pays').textContent).toMatch(/Reading it for Campaign Wrapped afterwards costs less than a cent more\./)
+    app?.unmount()
+    await bootInterrupted({ ...running('phase1_ground'), skipWrapped: true }, routes)
+    expect(screen.getByTestId('who-pays').textContent).not.toMatch(/Campaign Wrapped/)
+  })
+
   it('Phase 1 unfinished: names the interruption and offers only Start again and Reset', async () => {
     await bootInterrupted({ ...running('phase1_ground'), currentChunkIndex: 3, totalChunks: 9 })
     expect(screen.getByText('Run interrupted')).toBeTruthy()
@@ -231,5 +247,163 @@ describe('continued run and the saved library', () => {
     await settle(scenario)
     expect(savesMade().some((s) => s.startsWith('POST'))).toBe(false)
     expect(savesMade()).toHaveLength(1)
+  })
+
+  it('saves a chronicle whose page went while its short version was being written', async () => {
+    await bootInterrupted({ ...finishedChronicle, ...running('phase6_condense') })
+    await settle(scenario)
+    expect(savesMade()).toEqual(['POST /api/chronicle-library'])
+    expect(JSON.parse(localStorage.getItem('refinement_state')!).status).toBe('done')
+  })
+
+  it('says in the Desk look that the short version is still being written, and offers no second one', async () => {
+    let written = (_: object) => {}
+    phases.runPhase6.mockImplementationOnce((a: { callbacks: { onEvent: (e: object) => void } }) => {
+      a.callbacks.onEvent({ type: 'phase_start', phase: 'phase6_condense', totalChunks: 1 })
+      return new Promise((resolve) => (written = resolve))
+    })
+    const outputSelection = { ...DEFAULT_OUTPUT_SELECTION, chronicle: true, extras: true, condensed: true }
+    await bootInterrupted({ ...finishedChronicle, outputSelection }, {}, 'desk')
+    // Home comes first there.
+    const { emitSwitchTab } = await import('@/platform/lib/appEvents')
+    emitSwitchTab('refinement')
+    await settle(scenario)
+    await app!.user.click(continueButton()!)
+    await settle(scenario)
+    expect(screen.getByRole('list', { name: 'Steps' }).querySelector('[aria-current]')?.textContent).toBe('Condensing the chronicle')
+    expect(screen.queryByTestId('finished-chronicle')).toBeNull()
+    written({ narrative: 'Short.', bulletPoints: [] })
+    await settle(scenario)
+    expect(screen.getByTestId('finished-chronicle')).toBeTruthy()
+    expect(savesMade()[0]).toBe('POST /api/chronicle-library')
+  })
+})
+
+// A reload forgets the session a run resolved. The steps asked for afterwards
+// must still run where the saved settings send them.
+describe('phases set to a local model, after a reload', () => {
+  const local = { target: 'local', modelId: 'local-model-alpha', baseUrl: 'http://localhost:11434' } as const
+  const routing = {
+    'GET /api/routing': {
+      body: {
+        version: 3,
+        lastSelectedProvider: 'gemini',
+        geminiTier: 'paid',
+        perPhase: { phase4: local, phase6: local },
+      },
+    },
+  }
+  const targetOf = (spy: ReturnType<typeof vi.fn>) =>
+    spy.mock.calls.map((c) => (c[0] as { phaseTarget?: unknown }).phaseTarget)
+
+  const waiting: Partial<RefinementState> = {
+    status: 'awaiting_outputs',
+    groundedTranscript: 'Grounded.',
+    outputSelection: { ...DEFAULT_OUTPUT_SELECTION, chronicle: true, extras: true, condensed: true },
+  }
+
+  it('runs Extras and Condense locally when picked after a reload', async () => {
+    await bootInterrupted(waiting, routing)
+    await app!.user.click(screen.getByRole('checkbox', { name: /condensed/i }))
+    await app!.user.click(screen.getByRole('button', { name: /Run with selection/ }))
+    await settle(scenario)
+
+    expect(targetOf(phases.runPhase4)).toEqual([local])
+    expect(targetOf(phases.runPhase6)).toEqual([local])
+    expect(targetOf(phases.runPhase3)).toEqual([{ target: 'cloud' }])
+  })
+
+  const cloudOnly = { 'GET /api/routing': { body: { ...routing['GET /api/routing'].body, perPhase: {} } } }
+
+  it('the picker follows a routing saved after the audit ran', async () => {
+    phases.runPhase2.mockResolvedValueOnce({
+      questions: [{ id: 'q1', question: 'Who is Person-Beta?' }],
+      groundedTranscript: 'Grounded.',
+      fixes: [],
+    })
+    await bootInterrupted(
+      { status: 'phase2_audit', currentPhase: 'phase2_audit', groundedTranscript: 'Grounded.' },
+      cloudOnly,
+    )
+    await app!.user.click(continueButton()!)
+    await settle(scenario)
+
+    Object.assign(scenario.routes, routing, { 'PUT /api/routing': { body: {} } })
+    const { putRouting } = await import('@/features/routing')
+    await putRouting(routing['GET /api/routing'].body as Parameters<typeof putRouting>[0])
+    await app!.user.click(screen.getByRole('button', { name: 'Continue to chronicle' }))
+    await settle(scenario)
+    await app!.user.click(screen.getByRole('button', { name: /Run with selection/ }))
+    await settle(scenario)
+
+    expect(targetOf(phases.runPhase4)).toEqual([local])
+  })
+})
+
+describe('starting again with server runs on', () => {
+  it('files the new run under what the page says now, and starts nothing else meanwhile', async () => {
+    await bootInterrupted(
+      { ...running('phase3_chronicle'), groundedTranscript: 'Grounded.', ownIdentity: true, campaign: 'Campaign-Earlier', sessionNumber: 2 },
+      {
+        'GET /api/settings': { body: { serverRuns: true } },
+        'GET /api/jobs': { body: { jobs: [] } },
+      },
+    )
+    localStorage.setItem('campaign', JSON.stringify('Campaign-Alpha'))
+    localStorage.setItem('sessionNumber', JSON.stringify(5))
+    app!.unmount()
+    app = await mountApp(scenario)
+    const sent: unknown[] = []
+    const answered = globalThis.fetch
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST' || !String(url).endsWith('/api/jobs')) return answered(url, init)
+      sent.push(JSON.parse(String(init.body)))
+      return new Promise<Response>(() => {})
+    })
+    const again = screen.getByRole<HTMLButtonElement>('button', { name: 'Start again from Phase 1' })
+    expect(again.disabled).toBe(false)
+    await app!.user.click(again)
+    expect(sent).toMatchObject([{ campaign: 'Campaign-Alpha', sessionNumber: 5 }])
+    expect(again.disabled).toBe(true)
+    expect((continueButton() as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('a transcript sent over while a finished chronicle is on the page', () => {
+  const next = 'PC-Beta: The next session begins.'
+  const saved: Partial<RefinementState> = {
+    status: 'done', groundedTranscript: 'Grounded.', chronicle: 'Kept chronicle.', savedChronicleId: 'saved-0', ownIdentity: true, campaign: 'Campaign-Alpha',
+  }
+  const send = async () => {
+    window.dispatchEvent(new CustomEvent('sbts:load-transcript', { detail: { text: next } }))
+    await settle(scenario)
+  }
+  const stored = () => JSON.parse(localStorage.getItem('refinement_state')!) as RefinementState
+  const box = () => screen.getByLabelText<HTMLTextAreaElement>('Raw transcript')
+
+  it("leaves the chronicle's own transcript, and is there after a reload and Start over", async () => {
+    await bootInterrupted(saved)
+    const own = stored().rawTranscript
+    await send()
+    expect(stored().rawTranscript).toBe(own)
+    app!.unmount()
+    app = await mountApp(scenario)
+    await app.user.click(screen.getByRole('button', { name: 'Start over' }))
+    expect(box().value).toBe(next)
+  })
+
+  it('is there after a reforge took the page, in the page and in what a reload reads', async () => {
+    await bootInterrupted(saved)
+    await send()
+    const { emitReforgeComplete } = await import('@/platform/lib/appEvents')
+    emitReforgeComplete({
+      campaign: 'Campaign-Alpha', sessionNumber: 1, chronicle: 'Reforged.', extras: null, condensed: null,
+      groundedTranscript: '', dmQuestions: [], dmAnswers: {}, savedChronicleId: 'saved-2',
+    })
+    expect(stored().waitingTranscript).toBe(next)
+    await settle(scenario)
+    expect(stored()).toMatchObject({ chronicle: 'Reforged.', waitingTranscript: next })
+    await app!.user.click(screen.getByRole('button', { name: 'Start over' }))
+    expect(box().value).toBe(next)
   })
 })

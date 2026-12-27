@@ -155,7 +155,7 @@ function runVariant(name: string, opts: { audio: boolean; populated: boolean }) 
       app = await mountApp(scenario)
       await goTo('Tome of Lore')
       scenario.take()
-      for (const title of ['Lore source', 'Lore library', 'Names & corrections']) {
+      for (const title of ['Folders', 'Names & corrections']) {
         const d = await openSection(title)
         expect.soft(snap(d)).toMatchSnapshot(`Tome of Lore > ${title}`)
       }

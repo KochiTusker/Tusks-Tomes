@@ -15,11 +15,20 @@ export type TranscriptionEngineConfig = {
    *  track. Off until the side-by-side comparison proves the local result
    *  unchanged. */
   cutSilence: boolean
+  /** faster-whisper decodes several speech chunks at once. Quicker, at the
+   *  cost of more graphics memory and no second try on an unclear chunk. */
+  fastMode: boolean
+  /** Listen for laughs after a transcription (experimental; see laughter.ts).
+   *  Any engine: it runs here, in the transcription add-on's Python. */
+  laughter: boolean
   /** OpenRouter requests in flight at once, per track. */
   cloudConcurrency: number
-  /** The OpenRouter speech model. Any can be chosen; only those in
-   *  TESTED_CLOUD_MODELS are recommended. It must return word timings. */
+  /** The OpenRouter speech model. It must return word timings; only those
+   *  in TESTED_CLOUD_MODELS have passed the timing test. */
   cloudModel: string
+  /** What OpenRouter is told is spoken. `auto` tells it nothing: the model
+   *  guesses for each piece, which it can get wrong on a short one. */
+  cloudLanguage: 'en' | 'auto'
 }
 
 export const CLOUD_CONCURRENCY_MIN = 1
@@ -29,8 +38,11 @@ export const DEFAULT_TRANSCRIPTION_ENGINE: TranscriptionEngineConfig = {
   version: 1,
   engine: 'local',
   cutSilence: false,
+  fastMode: false,
+  laughter: false,
   cloudConcurrency: 8,
   cloudModel: 'openai/whisper-large-v3',
+  cloudLanguage: 'en',
 }
 
 /** Is the OpenRouter key one this engine can bill against? */
@@ -67,13 +79,42 @@ export type SpeechModel = { id: string; name: string; rates: SpeechRate[] }
  *  chosen, but are not recommended until they pass it. */
 export const TESTED_CLOUD_MODELS: readonly string[] = ['openai/whisper-large-v3']
 
+/** Models that work but showed a fault in a trial: what a user should know
+ *  before picking one. They are offered only under Show all. */
+export const SPEECH_MODEL_CAUTIONS: Readonly<Record<string, string>> = {
+  'qwen/qwen3-asr-0.6b': 'In our test of an English session, this model wrote some lines in Chinese.',
+}
+
+/** A model's cheapest hourly price; Infinity when none is plainly per hour. */
+export function hourlyFrom(m: SpeechModel | undefined): number {
+  return m?.rates.find((r) => r.usdPerHour !== null)?.usdPerHour ?? Infinity
+}
+
+/** The models in the order Settings lists them (the default, then cheapest
+ *  first), and which of them it shows before Show all: the default, models that
+ *  passed the timing test, models cheaper than the default (price is the one
+ *  gain the feed can show) and the saved choice. A model with a caution is
+ *  not among them unless it is the saved choice. */
+export function rankSpeechModels(usable: SpeechModel[], saved: string): { all: SpeechModel[]; picks: SpeechModel[] } {
+  const standard = DEFAULT_TRANSCRIPTION_ENGINE.cloudModel
+  const bar = hourlyFrom(usable.find((m) => m.id === standard))
+  const rank = (m: SpeechModel): number => (m.id === standard ? -1 : hourlyFrom(m))
+  const all = [...usable].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+  // With the default missing there is no price to compare with: show them all.
+  const recommended = (m: SpeechModel): boolean =>
+    !(m.id in SPEECH_MODEL_CAUTIONS) &&
+    (bar === Infinity || m.id === standard || TESTED_CLOUD_MODELS.includes(m.id) || hourlyFrom(m) < bar)
+  const picks = all.filter((m) => m.id === saved || recommended(m))
+  return { all, picks }
+}
+
 export type TranscriptionEngineStatus = {
   config: TranscriptionEngineConfig
   /** This Tomes runs in the cloud with a GPU job beside it, which then does
    *  the "local" transcription. */
   cloudGpu: boolean
   key: { state: CloudKeyState; message: string }
-  /** Every speech model OpenRouter lists, with live rates per provider.
+  /** Every speech model Tomes can use, with live rates per provider.
    *  Empty while the key is 'unchecked'. */
   models: SpeechModel[]
   /** True when the list is the built-in fallback, not today's. */
@@ -91,6 +132,20 @@ export type SpeechMeasure = {
   /** Audio billed when every piece shorter than N seconds is billed as N,
    *  for the minimums in use (keyed by N). */
   billedMsAtMinimum: Record<string, number>
+}
+
+/** What the upload panel says before Start. The measure covers the tracks
+ *  measured so far; the lengths are known from the upload. */
+export type SpeechEstimate = SpeechMeasure & {
+  totalTracks: number
+  /** Length of the recording: the players' tracks run side by side. */
+  recordingMs: number
+  /** Every track's audio, measured or not. */
+  allTrackMs: number
+  players: number
+  /** How fast the chosen engine last ran here, in seconds of track audio per
+   *  second of work. Null until it has transcribed something to go by. */
+  pace: number | null
 }
 
 /** Cost of one rate for a measured session: sending whole tracks (cut only

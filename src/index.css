@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./platform/desk/desk.css";
+@import "./palette.css";
 
 /* Typefaces are served from /fonts (public/fonts, OFL-1.1) so opening the app
    makes no third-party request. Cinzel ships 500, 600 and 700; a 400 request
@@ -13,7 +15,10 @@
 @font-face { font-family: "Inter"; font-weight: 500; font-style: normal; font-display: swap; src: url("/fonts/inter-500.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 600; font-style: normal; font-display: swap; src: url("/fonts/inter-600.woff2") format("woff2"); }
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *):not(:where([data-look="desk"] .desk-paper[data-shade="light"] *)));
+/* Only in the Desk look (src/platform/lib/look.ts). When it is the only look,
+   the prefix goes and its classes stay. */
+@custom-variant desk (&:is([data-look="desk"] *));
 
 @theme inline {
   --color-background: var(--background);
@@ -243,18 +248,8 @@
 /* Brand wordmark — dramatic violet aura with secondary ember halo.
    4s loop (was 7s) so the pulse is visible at a glance. */
 @keyframes brand-pulse {
-  0%, 100% {
-    text-shadow:
-      0 0 18px oklch(0.65 0.22 295 / 0.4),
-      0 0 36px oklch(0.65 0.22 295 / 0.2),
-      0 0 60px oklch(0.7 0.18 50 / 0.08);
-  }
-  50% {
-    text-shadow:
-      0 0 24px oklch(0.7 0.24 295 / 0.65),
-      0 0 48px oklch(0.7 0.24 295 / 0.35),
-      0 0 80px oklch(0.7 0.18 50 / 0.18);
-  }
+  0%, 100% { opacity: 0; }
+  50%      { opacity: 1; }
 }
 
 /* Rune-trace shimmer for header underlines and section dividers. The
@@ -262,8 +257,7 @@
    spell-line being drawn left to right and back. 12s loop for that
    contemplative magical pace. */
 @keyframes rune-trace {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 220% 50%; }
+  to { transform: translateX(-60%); }
 }
 
 /* Slow CCW rotation for the arcane circle behind the brand logo. Full
@@ -303,18 +297,8 @@
    the slow build of arcane energy. Lifts on hover via separate
    selectors below. */
 @keyframes spell-charge {
-  0%, 100% {
-    box-shadow:
-      0 0 0 1px oklch(0.65 0.22 295 / 0.4),
-      0 8px 24px -8px oklch(0.65 0.22 295 / 0.45),
-      0 0 0 0 oklch(0.7 0.24 295 / 0);
-  }
-  50% {
-    box-shadow:
-      0 0 0 1px oklch(0.72 0.24 295 / 0.6),
-      0 10px 28px -6px oklch(0.7 0.24 295 / 0.55),
-      0 0 0 4px oklch(0.7 0.24 295 / 0.08);
-  }
+  0%, 100% { opacity: 0; }
+  50%      { opacity: 1; }
 }
 
 /* Ember drift — single particle floats up and fades. The wrapper
@@ -582,16 +566,16 @@ details.docs-section > .docs-section-body {
 /* Pulsing brightness — the wisp "breathes" magical light as it drifts.
    Combines with the path keyframes for layered motion. */
 @keyframes wisp-pulse {
-  0%, 100% { filter: blur(2px) brightness(0.9); }
-  50%      { filter: blur(4px) brightness(1.4); }
+  0%, 100% { filter: brightness(0.9); }
+  50%      { filter: brightness(1.4); }
 }
 /* Tiny secondary sway — adds micro-jitter so the wisp isn't visibly
    rigid along its curved path. Compounds with translate3d on parent. */
 @keyframes wisp-sway {
-  0%, 100% { margin-left: 0px;  margin-top: 0px;  }
-  25%      { margin-left: 6px;  margin-top: -4px; }
-  50%      { margin-left: -3px; margin-top: 5px;  }
-  75%      { margin-left: 5px;  margin-top: 2px;  }
+  0%, 100% { translate: 0px 0px;  }
+  25%      { translate: 6px -4px; }
+  50%      { translate: -3px 5px; }
+  75%      { translate: 5px 2px;  }
 }
 
 /* Spell-sigil reveal — a single arcane glyph fades in at a corner of
@@ -636,6 +620,32 @@ details.docs-section > .docs-section-body {
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    position: relative;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .brand-title {
+      text-shadow:
+        0 0 18px oklch(0.65 0.22 295 / 0.4),
+        0 0 36px oklch(0.65 0.22 295 / 0.2),
+        0 0 60px oklch(0.7 0.18 50 / 0.08);
+    }
+  }
+
+  /* The brighter half of the pulse: the same word again, shadow only,
+     faded in and out. */
+  .brand-title::after {
+    content: attr(aria-label);
+    content: attr(aria-label) / "";
+    position: absolute;
+    inset: 0;
+    white-space: pre;
+    font-kerning: none;
+    pointer-events: none;
+    text-shadow:
+      0 0 24px oklch(0.7 0.24 295 / 0.42),
+      0 0 48px oklch(0.7 0.24 295 / 0.19),
+      0 0 80px oklch(0.7 0.18 50 / 0.11);
+    opacity: 0;
     animation: brand-pulse 4s ease-in-out infinite;
   }
 
@@ -724,6 +734,15 @@ details.docs-section > .docs-section-body {
   /* Rune-trace shimmer for header underlines + section dividers. */
   .ornament-shimmer,
   .rune-shimmer {
+    overflow: hidden;
+  }
+  /* Two repeats of the line, slid sideways behind the clipped strip. */
+  .ornament-shimmer::before,
+  .rune-shimmer::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 440%;
     background: linear-gradient(
       90deg,
       transparent 0%,
@@ -733,17 +752,40 @@ details.docs-section > .docs-section-body {
       oklch(0.65 0.22 295 / 0) 85%,
       transparent 100%
     );
-    background-size: 220% 100%;
+    background-size: 50% 100%;
     animation: rune-trace 12s linear infinite;
   }
 
   /* Primary CTA — continuous spell-charge glow. The data-slot="primary-cta"
      attribute is set by the Button component when variant="default". */
   .dark button[data-slot="primary-cta"]:not(:disabled) {
+    position: relative;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .dark button[data-slot="primary-cta"]:not(:disabled) {
+      box-shadow:
+        0 0 0 1px oklch(0.65 0.22 295 / 0.4),
+        0 8px 24px -8px oklch(0.65 0.22 295 / 0.45);
+    }
+  }
+  /* The brighter half of the glow, faded in and out over the resting one. */
+  .dark button[data-slot="primary-cta"]:not(:disabled)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      0 0 0 1px oklch(0.75 0.24 295 / 0.35),
+      0 10px 28px -6px oklch(0.72 0.24 295 / 0.25),
+      0 0 0 4px oklch(0.7 0.24 295 / 0.08);
+    opacity: 0;
     animation: spell-charge 3.6s ease-in-out infinite;
   }
+  .dark button[data-slot="primary-cta"]:not(:disabled):hover::after {
+    animation: none;
+  }
   .dark button[data-slot="primary-cta"]:not(:disabled):hover {
-    animation-play-state: paused;
     box-shadow:
       0 0 0 1px oklch(0.85 0.22 295 / 0.7),
       0 10px 32px -4px oklch(0.7 0.24 295 / 0.65),
@@ -975,7 +1017,8 @@ details.docs-section > .docs-section-body {
     opacity: 0.7;
   }
 
-  /* Sessions — warm candle glow corner. */
+  /* Sessions — warm candle glow near the corner. It fades out before the
+     wrapper's top and right edges, where it would show as a cut line. */
   .tab-bg[data-tab="sessions"]::before {
     content: "";
     position: absolute;
@@ -984,7 +1027,7 @@ details.docs-section > .docs-section-body {
     pointer-events: none;
     background:
       radial-gradient(
-        ellipse 40% 30% at 92% 8%,
+        ellipse 40% 30% at 74% 19.5%,
         oklch(0.65 0.2 50 / 0.18),
         transparent 65%
       );
@@ -1044,6 +1087,16 @@ details.docs-section > .docs-section-body {
     width: 14px;
     height: 14px;
     border-radius: 50%;
+    will-change: transform, opacity, filter;
+  }
+  /* The glowing body sits on a child with a fixed blur, so the parent only
+     animates brightness, which the graphics card can do on its own. */
+  .wisp-veil > span::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    filter: blur(3px);
     /* Amethyst body — overridden by colour-variant classes below. */
     background: radial-gradient(
       circle,
@@ -1056,9 +1109,8 @@ details.docs-section > .docs-section-body {
       0 0 14px oklch(0.7  0.24 295 / 0.65),
       0 0 32px oklch(0.65 0.22 295 / 0.35),
       0 0 56px oklch(0.6  0.2  295 / 0.18);
-    will-change: transform, opacity, filter;
   }
-  .wisp-veil > .wisp-ember {
+  .wisp-veil > .wisp-ember::before {
     background: radial-gradient(
       circle,
       oklch(0.95 0.14 60 / 0.95) 8%,
@@ -1071,7 +1123,7 @@ details.docs-section > .docs-section-body {
       0 0 32px oklch(0.66 0.18 55 / 0.35),
       0 0 56px oklch(0.56 0.16 50 / 0.18);
   }
-  .wisp-veil > .wisp-silver {
+  .wisp-veil > .wisp-silver::before {
     background: radial-gradient(
       circle,
       oklch(0.96 0.03 285 / 0.9) 8%,
@@ -1180,14 +1232,6 @@ details.docs-section > .docs-section-body {
   .arcane-sigil--tl { top: 8%;  left: 4%;  }
   .arcane-sigil--br { bottom: 10%; right: 5%; animation-delay: -14s; color: oklch(0.72 0.18 55); filter: drop-shadow(0 0 18px oklch(0.72 0.2 55 / 0.5)); }
 
-  /* Spell-glow utility — drop on any element you want to feel charged.
-     Pulses an amethyst halo at a slow, deliberate rate. */
-  .spell-glow {
-    box-shadow:
-      0 0 0 1px oklch(0.65 0.22 295 / 0.4),
-      0 0 24px -2px oklch(0.7 0.24 295 / 0.4);
-    animation: spell-charge 4s ease-in-out infinite;
-  }
 }
 
 /* ── Run-reactive ambience ─────────────────────────────────────────────
@@ -1265,11 +1309,26 @@ details[open] > .reveal-on-open {
   transition: border-color 300ms ease, background-color 300ms ease, opacity 300ms ease;
 }
 .phase-rung-active {
+  position: relative;
+}
+.phase-rung-active::after {
+  content: '';
+  position: absolute;
+  inset: -2px -1px -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 14px 1px oklch(0.65 0.22 295 / 0.35);
+  opacity: 0;
   animation: rung-breathe 2.4s ease-in-out infinite;
 }
 @keyframes rung-breathe {
-  0%, 100% { box-shadow: 0 0 0 0 oklch(0.65 0.22 295 / 0); }
-  50%      { box-shadow: 0 0 14px 1px oklch(0.65 0.22 295 / 0.35); }
+  0%, 100% { opacity: 0; }
+  50%      { opacity: 1; }
+}
+
+/* Something closed inside an open Desk fold keeps a closed arrow. */
+.desk-fold[open] details:not([open]) > summary::before {
+  transform: rotate(-45deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1278,7 +1337,26 @@ details[open] > .reveal-on-open {
   :root[data-pipeline='running'] .tab-bg::before,
   details[id^='page-section-'][open] > div,
   details[open] > .reveal-on-open,
-  .phase-rung-active {
+  .phase-rung-active::after {
     animation: none;
+  }
+}
+
+/* Campaign Wrapped's place in the menu, which is there only while it is on: the
+   third of six. Tusk's Vault, where the menu is made, has five and no picture
+   of a present. */
+.desk-menu li:nth-child(3):nth-last-child(4) .desk-icon {
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C9 8 6 7 7 4.5s4-1 5 3.5c1-4.5 4-6 5-3.5s-2 3.5-5 3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.desk-menu li:nth-child(3):nth-last-child(4) .desk-icon path {
+  display: none;
+}
+@media (max-width: 480px) {
+  .desk-menu ul:has(> :nth-child(6)) {
+    grid-auto-columns: auto;
+  }
+  .desk-menu ul:has(> :nth-child(6)) button {
+    font-size: 12px;
   }
 }

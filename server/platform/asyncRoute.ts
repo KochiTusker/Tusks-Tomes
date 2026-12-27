@@ -1,4 +1,5 @@
 import type { Request, RequestHandler, Response } from 'express'
+import { faultReply } from './diskFault.js'
 
 /**
  * Wrap an async route handler so a thrown error is logged under `tag` and
@@ -16,7 +17,7 @@ export function asyncRoute(
       await handler(req, res)
     } catch (err) {
       console.error(`[${tag}] failed:`, err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   }
 }

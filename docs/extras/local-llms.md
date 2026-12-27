@@ -1,12 +1,16 @@
-# Local LLMs
+# Run an AI on your own computer (local LLMs)
 
-Built-in routing to Ollama, LM Studio and Unsloth Studio. Until you connect a
-runner the pipeline runs on your cloud or subscription route (Gemini,
-OpenRouter, Claude Code or Codex). Connect a runner if you want some phases to
+<sub>Last edited 26 December 2026. Last checked for Tomes 3.0.0</sub>
+
+Built-in routing to Ollama, LM Studio and Unsloth Studio, for the few with a
+graphics card strong enough to run a capable model. Most people do better with
+[one OpenRouter key](../models/choosing-a-provider.md). Until you connect a
+runner the pipeline runs on your cloud or subscription route (OpenRouter,
+Gemini, Claude Code or Codex). Connect a runner if you want some phases to
 run on a local model instead.
 
 > [!NOTE]
-> **View in app:** this doc renders inside Tusk's Tomes too — open the **Help** tab and pick "Local LLMs", or click **Read docs** from the Local LLMs row in Settings.
+> **View in app:** this doc renders inside Tusk's Tomes too — open **Help** and pick "Local LLMs".
 
 <details class="docs-section">
 <summary><h2>When this is worth it</h2></summary>
@@ -38,8 +42,9 @@ Tomes doesn't install a local runner for you. Pick one (or more):
   or via `lms server start`.
 - **Unsloth Studio** — OpenAI-compatible API on `localhost:8888` with
   OAuth2 password auth. The `unsloth` CLI must be on your `PATH`.
-- Any other OpenAI-compatible local runner (vLLM, llama.cpp server,
-  koboldcpp). Point Tusk's Tomes at its base URL.
+- Another OpenAI-compatible runner, such as the llama.cpp server on its usual
+  port, 8080. Tomes looks only at the usual ports (Ollama 11434, LM Studio 1234,
+  llama.cpp 8080, Unsloth 8888).
 
 Start the runner yourself: the Local LLMs panel detects a running Ollama,
 LM Studio, llama.cpp server or Unsloth Studio, but has no button to launch one.
@@ -58,8 +63,8 @@ LM Studio, llama.cpp server or Unsloth Studio, but has no button to launch one.
 > models appear in the routing rows.
 
 1. Install and start a runner — [Ollama](https://ollama.com), [LM Studio](https://lmstudio.ai) or Unsloth Studio.
-2. Open **Settings → Providers & models** inside Tusk's Tomes.
-3. The Local LLMs panel probes localhost on each backend's default port when
+2. Open **Settings → AI and models** inside Tusk's Tomes.
+3. Open the row for local runners. It probes localhost on each backend's default port when
    it opens and lists the models it finds; **Detect again** repeats the check.
    Enter auth credentials in the Unsloth section if your runner needs them,
    and use **Run probe** on a model for its capability check.
@@ -113,14 +118,14 @@ later restores your setup unchanged.
 > are well above the sizes that have been tested here.
 
 Local models on consumer GPUs (8–16 GB VRAM) don't have the accuracy of
-Gemini 2.5 Pro on long-context grounding. Tusk's Tomes already chunks
+a large cloud model on long-context grounding. Tusk's Tomes already chunks
 local-phase work much tighter than cloud-phase work to keep accuracy
 acceptable.
 
 **The recommended compromise:** run the mechanical phases (1 grounding,
 2 audit, 4 extras) locally and send **Phase 3 — the chronicle — to a cloud
 model or a Claude Code / Codex subscription**. Per-phase hybrid routing exists
-for exactly this, and the grid under **Hybrid routing** shows which phases may go local. You keep most of the cost saving and all of the
+for exactly this, and the rows under **Customise phases** show which phases may go local. You keep most of the cost saving and all of the
 prose quality.
 
 Commonly-used models and what to expect. **These are starting points, not
@@ -146,7 +151,7 @@ rather than relying on the table above — which is the right way to settle it.
 <div class="docs-section-body">
 
 
-Open **Settings → Providers & models** and use the per-phase routing rows.
+Open **Settings → AI and models** and use the per-phase routing rows.
 Each phase has a target:
 
 - **Cloud** — uses the cloud provider set in Settings, or the phase's own provider when its row names one.
@@ -211,7 +216,7 @@ uninstaller; Tomes never installed it and never touches it.
 <div class="docs-section-body">
 
 
-- [Audio Transcription add-on](audio-transcription.md) — same install pattern, different feature.
+- [Audio Transcription add-on](audio-transcription.md) — the one add-on that does install something.
 - [Providers](../models/choosing-a-provider.md) — overall provider model.
 - [Configuration](../settings/configuration.md) — `TUSKS_HOST`, env vars, paths.
 

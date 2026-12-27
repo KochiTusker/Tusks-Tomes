@@ -127,6 +127,17 @@ describe('vault map folder roles', () => {
     expect(layout.roles).toEqual({ '02 - NPCs': 'canon', Templates: 'exclude', '13 - Planning': 'exclude', '13 - Planning/Arc 2': 'exclude' })
   })
 
+  it('takes out no notes the model was not asked about, or gave another role', () => {
+    const roles = (joined: string[], ...rows: Array<[string, 'canon' | 'exclude']>) =>
+      layoutFromMap({ ...base, folders: rows.map(([path, role]) => ({ path, purpose: 'p', consultWhen: 'c', role })) }, 'now', ['World', 'World/Coast', 'World/Drafts', 'Templates', 'Templates/Old'], ['Templates'], joined)!.roles
+    const usual = { Templates: 'exclude', 'Templates/Old': 'exclude' }
+    expect(roles([], ['World', 'exclude'], ['World/Coast', 'canon'], ['World/Drafts', 'exclude'])).toEqual({ ...usual, 'World/Coast': 'canon', 'World/Drafts': 'exclude' })
+    expect(roles(['World/Drafts'], ['World', 'exclude'], ['World/Coast', 'exclude'])).toEqual({ ...usual, 'World/Coast': 'exclude' })
+    expect(roles([], ['World', 'exclude'], ['World/Coast', 'exclude'])).toEqual({ ...usual, World: 'exclude', 'World/Coast': 'exclude' })
+    // A folder on the built-in list stays out either way.
+    expect(roles(['Templates/Old'], ['Templates', 'exclude'])).toEqual(usual)
+  })
+
   it('gives no layout for a map with no roles, as maps written before roles had', () => {
     expect(layoutFromMap({ ...base, folders: [{ path: 'Templates', purpose: 'p', consultWhen: 'c' }] }, 'now', SCANNED, DEFAULTS)).toBeNull()
   })

@@ -13,6 +13,7 @@
 // are placeholders.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mayPassSoon } from '../../../../shared/engine/providers/providers/shared.js'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import express from 'express'
@@ -28,6 +29,7 @@ import {
   type SpawnOutcome,
   type SpawnRecord,
 } from '../../../testing/golden/harness.js'
+import { codexCheckAnswer } from '../../../testing/codexCheck.js'
 
 type Cli = 'claude-code' | 'codex'
 
@@ -43,6 +45,19 @@ const PARENT_ENV: Record<string, string> = {
   OPENAI_BASE_URL: 'http://placeholder.invalid',
   OPENAI_API_BASE: 'http://placeholder.invalid',
   TT_GOLDEN_KEEP: '1',
+}
+
+/** Runs fn as if on the given platform: a spawn ENOENT means different things
+ * with and without the Windows shell, and the golden must read the same on
+ * every machine. */
+async function onPlatform<T>(platform: NodeJS.Platform, fn: () => Promise<T>): Promise<T> {
+  const original = Object.getOwnPropertyDescriptor(process, 'platform')!
+  Object.defineProperty(process, 'platform', { value: platform })
+  try {
+    return await fn()
+  } finally {
+    Object.defineProperty(process, 'platform', original)
+  }
 }
 
 beforeAll(async () => {
@@ -145,7 +160,11 @@ async function runGenerate(
   opts: { abort?: boolean } = {},
 ): Promise<Row> {
   spawnCapture.reset()
-  if (outcome) spawnCapture.when(cli === 'claude-code' ? 'claude' : 'codex', () => outcome)
+  if (outcome) {
+    // Codex first says what it can do (codexTools.ts), then gets the call.
+    if (cli === 'codex') spawnCapture.when('codex', (rec) => codexCheckAnswer(rec.args) ?? outcome)
+    else spawnCapture.when('claude', () => outcome)
+  }
   return withCli(cli, async (port) => {
     // Abort only once the prompt has been delivered, so the route is
     // genuinely mid-run when the socket closes.
@@ -294,7 +313,9 @@ describe('GET /api/claude-code/status', () => {
       await status('absent (exit 1)', { code: 1 }, false),
       await status('absent (exit 127)', { code: 127, stderr: 'not found' }, '.credentials.json'),
       await status('NTSTATUS failure code', { code: 0xc0000142 }, false),
-      await status('spawn error', { emitError: new Error('spawn claude ENOENT') }, false),
+      await onPlatform('linux', () => status('spawn error ENOENT on Linux or macOS (not installed)', { emitError: Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' }) }, false)),
+      await onPlatform('win32', () => status('spawn error ENOENT on Windows (the shell did not start)', { emitError: Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' }) }, false)),
+      await status('spawn error other (could not look)', { emitError: Object.assign(new Error('spawn claude EACCES'), { code: 'EACCES' }) }, false),
     ]
     expect(rows).toMatchSnapshot()
   })
@@ -400,7 +421,9 @@ describe('GET /api/codex/status', () => {
       await status('exit 0 with empty stdout', { code: 0 }, false),
       await status('absent (exit 1)', { code: 1 }, false),
       await status('NTSTATUS failure code', { code: 0xc0000142 }, false),
-      await status('spawn error', { emitError: new Error('spawn codex ENOENT') }, false),
+      await onPlatform('linux', () => status('spawn error ENOENT on Linux or macOS (not installed)', { emitError: Object.assign(new Error('spawn codex ENOENT'), { code: 'ENOENT' }) }, false)),
+      await onPlatform('win32', () => status('spawn error ENOENT on Windows (the shell did not start)', { emitError: Object.assign(new Error('spawn codex ENOENT'), { code: 'ENOENT' }) }, false)),
+      await status('spawn error other (could not look)', { emitError: Object.assign(new Error('spawn codex EACCES'), { code: 'EACCES' }) }, false),
     ]
     expect(rows).toMatchSnapshot()
   })
@@ -420,5 +443,36 @@ describe('GET /api/codex/status', () => {
       return { first: replyShape(a), second: replyShape(b), spawnCount: spawnCapture.records().length }
     })
     expect(out).toMatchSnapshot()
+  })
+})
+
+// The engine reads the plan's limit from the route's own answer, so the two are
+// checked together: worth a minute's wait, or time to pause the run.
+describe('a limit, as the engine reads it', () => {
+  const claude = (result: string) => ({ code: 1, stdout: JSON.stringify({ is_error: true, api_error_status: 429, result }) })
+  it.each<[Cli, string, SpawnOutcome, boolean]>([
+    ['claude-code', 'too fast', claude("This request would exceed your account's rate limit. Please try again later."), true],
+    ['claude-code', 'too fast on stderr', { code: 1, stderr: 'API Error: 429 Too many requests' }, true],
+    ['claude-code', 'a busy server', claude('Server is temporarily limiting requests (not your usage limit) · Rate limited'), true],
+    ['claude-code', 'window used up', claude("You've hit your limit · resets 3:45pm"), false],
+    ['claude-code', 'five hours used up', claude('5-hour limit reached · resets 3pm'), false],
+    ['claude-code', 'extra usage used up', claude("You're out of extra usage for now"), false],
+    ['codex', 'too fast', { code: 1, stdout: JSON.stringify({ type: 'error', message: 'exceeded retry limit, last status: 429 Too Many Requests' }) }, true],
+    ['codex', 'window used up', { code: 1, stderr: "You've hit your usage limit. Try again later." }, false],
+  ])('%s, %s', async (cli, name, outcome, soon) => {
+    const { response } = await runGenerate(cli, name, { prompt: 'x' }, outcome)
+    const { code, error } = (response as { body: { code: string; error: string } }).body
+    expect(code).toBe('usage_limit')
+    expect(mayPassSoon(error)).toBe(soon)
+  })
+
+  it('Codex: a request it sent again itself does not rename another failure', async () => {
+    const { response } = await runGenerate('codex', 'other failure', { prompt: 'x' }, {
+      code: 1,
+      stdout: JSON.stringify({ type: 'error', message: 'stream disconnected before completion' }),
+      stderr: 'WARN 429 Too Many Requests, retrying',
+    })
+    expect(response).toMatchObject({ body: { error: 'Codex CLI failed: stream disconnected before completion' } })
+    expect(response).not.toMatchObject({ body: { code: 'usage_limit' } })
   })
 })

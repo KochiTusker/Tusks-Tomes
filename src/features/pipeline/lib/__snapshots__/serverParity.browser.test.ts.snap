@@ -1,0 +1,50 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`server parity: browser (jsdom, web SDK build) > claude-code 2`] = `{}`;
+
+exports[`server parity: browser (jsdom, web SDK build) > codex 2`] = `{}`;
+
+exports[`server parity: browser (jsdom, web SDK build) > gemini-paid 2`] = `
+{
+  "gemini": {
+    "user-agent": [
+      "google-genai-sdk/<v> gl-node/web",
+    ],
+    "x-goog-api-client": [
+      "google-genai-sdk/<v> gl-node/web",
+    ],
+  },
+}
+`;
+
+exports[`server parity: browser (jsdom, web SDK build) > local-and-gemini 2`] = `
+{
+  "gemini": {
+    "user-agent": [
+      "google-genai-sdk/<v> gl-node/web",
+    ],
+    "x-goog-api-client": [
+      "google-genai-sdk/<v> gl-node/web",
+    ],
+  },
+}
+`;
+
+exports[`server parity: browser (jsdom, web SDK build) > openrouter 2`] = `
+{
+  "openrouter": {
+    "x-stainless-arch": [
+      "<arch>",
+    ],
+    "x-stainless-os": [
+      "<os>",
+    ],
+    "x-stainless-runtime": [
+      "node",
+    ],
+    "x-stainless-runtime-version": [
+      "<v>",
+    ],
+  },
+}
+`;

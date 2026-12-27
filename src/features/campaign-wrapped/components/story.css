@@ -1,0 +1,457 @@
+/* The cards of a Campaign Wrapped, on the whole screen. Their colours are the
+   grounds in lib/grounds.ts, which a test checks can be read. */
+
+.wrapped-story {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  color: var(--ink);
+  background: var(--ground);
+  font: 16px/1.5 var(--font-sans);
+  outline: none;
+  touch-action: pan-y;
+}
+.wrapped-story :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.wrapped-story > header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0 20px;
+  align-items: center;
+  padding: 14px max(3vw, 16px) 6px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--ground);
+}
+.wrapped-story > header h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wrapped-story > header button {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.wrapped-segments {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px;
+}
+.wrapped-segments i {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: currentColor;
+  opacity: 0.3;
+}
+.wrapped-segments i[data-on] {
+  opacity: 1;
+}
+.wrapped-story > nav {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  padding: 10px max(3vw, 16px) 18px;
+  background: var(--ground);
+}
+.wrapped-story > nav button {
+  min-height: 48px;
+  padding: 0 24px;
+  border: 2px solid currentColor;
+  border-radius: 48px;
+  background: var(--ground);
+  font-weight: 600;
+}
+.wrapped-story > nav .wrapped-more {
+  margin-inline: auto;
+  padding: 0 12px;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.wrapped-next {
+  margin-inline-start: auto;
+}
+.wrapped-stage {
+  position: absolute;
+  inset: 72px 0 76px;
+}
+/* A card goes by the size of what it is in, never by the window: a video is
+   drawn in its own size, whatever it is made on. */
+.wrapped-stage,
+.wrapped-film {
+  container-type: size;
+}
+
+/* ── One card ──────────────────────────────────────────────────────────── */
+
+.wrapped-card {
+  container-type: size;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 56px;
+  align-items: center;
+  align-content: safe center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden auto;
+  padding: 12px max(5cqi, 24px);
+  background: var(--g);
+  color: var(--i);
+}
+.wrapped-card[data-solo] {
+  grid-template-columns: minmax(0, 940px);
+}
+.wrapped-words,
+.wrapped-picture {
+  position: relative;
+}
+.wrapped-doodles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wrapped-doodles svg {
+  position: absolute;
+  fill: none;
+  stroke: var(--d);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: url(#wrapped-rough);
+}
+.wrapped-kicker {
+  margin-bottom: 12px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.wrapped-words h2,
+.wrapped-two blockquote {
+  font: 700 clamp(30px, 4.7cqi, 56px) / 1.1 var(--font-display);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.wrapped-words h2[data-long] {
+  font-size: clamp(24px, 3.2cqi, 40px);
+  line-height: 1.2;
+}
+.wrapped-under {
+  max-width: 46ch;
+  margin-top: 16px;
+  font-size: clamp(17px, 1.6cqi, 20px);
+}
+.wrapped-source {
+  max-width: 46ch;
+  margin-top: 20px;
+  font-size: 14px;
+}
+
+.wrapped-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 32px;
+}
+.wrapped-numbers dd {
+  color: var(--a);
+  font: 700 clamp(30px, 4.4cqi, 54px) / 1.1 var(--font-display);
+}
+.wrapped-numbers dt {
+  font-weight: 600;
+}
+
+.wrapped-bars {
+  display: grid;
+  gap: 14px;
+}
+.wrapped-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  font-weight: 600;
+}
+.wrapped-bars i {
+  grid-column: 1 / -1;
+  height: 26px;
+  border-radius: 4px;
+  background: var(--s);
+  transform-origin: 0 50%;
+  animation: wrapped-grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.wrapped-bars:not([data-split]) li[data-most] i {
+  height: 52px;
+  background: var(--a);
+}
+.wrapped-bars[data-split] i {
+  height: 34px;
+}
+.wrapped-bars u {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--a);
+}
+
+.wrapped-sheet {
+  max-width: 460px;
+  max-height: calc(100cqb - 24px);
+  margin-inline: auto;
+  overflow-y: auto;
+  padding: 22px;
+  border-radius: 20px;
+  background: #1d1734;
+  color: #f3eff9;
+  box-shadow: 0 18px 40px #1a0f3855;
+}
+.wrapped-sheet-title,
+.wrapped-emblem h3 {
+  color: #ffd38a;
+  font: 700 24px/1.1 var(--font-display);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.wrapped-sheet-title {
+  padding-bottom: 14px;
+  border-bottom: 3px double #8577b8;
+}
+.wrapped-sheet > p + p {
+  padding-top: 12px;
+}
+.wrapped-sheet [data-counted] {
+  color: #ffd38a;
+}
+.wrapped-emblem {
+  padding: 6px 0 14px;
+  border-bottom: 3px double #8577b8;
+  text-align: center;
+}
+.wrapped-emblem p {
+  margin-top: 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.wrapped-sheet li {
+  padding: 10px 0;
+  border-bottom: 1px solid #4a3f73;
+}
+.wrapped-sheet blockquote {
+  padding-top: 14px;
+  font: 400 18px/1.45 "Literata", Georgia, serif;
+}
+
+.wrapped-two {
+  display: grid;
+  gap: 34px;
+}
+.wrapped-two figcaption {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.wrapped-two blockquote {
+  font-size: clamp(24px, 3.8cqi, 46px);
+}
+.wrapped-two:not([data-many]) figure + figure {
+  color: var(--a);
+}
+.wrapped-two[data-many] {
+  gap: 22px;
+}
+.wrapped-two[data-many] blockquote {
+  font-size: clamp(18px, 2.2cqi, 26px);
+}
+
+.wrapped-pegs {
+  width: 100%;
+  max-height: calc(100cqb - 24px);
+}
+.wrapped-rope,
+.wrapped-twist {
+  fill: none;
+  stroke: var(--i);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.wrapped-rope {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: wrapped-grow 1.2s ease-out both;
+}
+.wrapped-twist {
+  stroke: var(--g);
+  stroke-width: 2;
+  stroke-dasharray: 4 7;
+}
+.wrapped-key {
+  margin-top: 8px;
+  font-size: 14px;
+  text-align: center;
+}
+.wrapped-example {
+  margin-top: 20px;
+  font-family: "Literata", Georgia, serif;
+  font-size: clamp(16px, 1.7cqi, 20px);
+  line-height: 1.4;
+}
+.wrapped-pegs circle {
+  fill: var(--d);
+}
+.wrapped-pegs circle[data-on] {
+  fill: var(--a);
+}
+.wrapped-pegs text {
+  fill: var(--i);
+  font-size: 14px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.wrapped-pick {
+  display: grid;
+  gap: 10px;
+  max-width: 620px;
+  margin-top: 24px;
+}
+.wrapped-pick button {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 60px;
+  overflow: hidden;
+  padding: 10px 20px;
+  border: 2px solid var(--i);
+  border-radius: 12px;
+  font: 600 20px/1.3 "Literata", Georgia, serif;
+  text-align: start;
+}
+.wrapped-pick button:not([aria-disabled="true"]):hover {
+  background: var(--d);
+}
+.wrapped-pick button > :not(i) {
+  position: relative;
+}
+.wrapped-pick small {
+  display: block;
+  font: 400 16px/1.4 var(--font-sans);
+}
+.wrapped-pick b {
+  font: 600 16px/1.4 var(--font-sans);
+}
+.wrapped-pick i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--d);
+  transform-origin: 0 50%;
+  animation: wrapped-grow 0.6s ease-out both;
+}
+.wrapped-pick [data-win] {
+  border-width: 4px;
+}
+.wrapped-pick p {
+  min-height: 1.5em;
+  font-weight: 600;
+}
+.wrapped-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+.wrapped-who button {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 2px solid var(--i);
+  border-radius: 46px;
+  font-weight: 600;
+}
+.wrapped-who button[aria-pressed="true"] {
+  background: var(--i);
+  color: var(--g);
+}
+
+@keyframes wrapped-grow {
+  from { transform: scaleX(0); }
+}
+
+@container (max-width: 760px) {
+  .wrapped-card,
+  .wrapped-card[data-solo] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    padding: 12px 22px;
+  }
+  .wrapped-doodles svg {
+    max-width: 44px;
+  }
+  .wrapped-doodles svg:nth-child(3n + 1),
+  .wrapped-doodles svg:nth-child(3) {
+    display: none;
+  }
+  .wrapped-pegs {
+    max-height: 44cqb;
+  }
+  .wrapped-sheet {
+    max-height: none;
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-story .wrapped-card * {
+    animation: none !important;
+  }
+}
+
+/* ── In a video ───────────────────────────────────────────────────────── */
+
+/* Where it has a size and nobody sees it, also through a page without a ground. */
+.wrapped-unseen {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  clip-path: inset(100%);
+  pointer-events: none;
+}
+.wrapped-film {
+  position: fixed;
+  inset: 0 auto auto 0;
+  overflow: hidden;
+  font: 16px/1.5 var(--font-sans);
+}
+/* Nothing in it can be scrolled: a card that doesn't fit is drawn smaller. */
+.wrapped-film .wrapped-card {
+  overflow: hidden;
+  padding-block: 40px;
+}
+.wrapped-film .wrapped-sheet {
+  max-width: 540px;
+  max-height: calc(100cqb - 80px);
+  overflow: hidden;
+}
+.wrapped-film:not([data-first]) :is(.wrapped-kicker, h2, .wrapped-under, .wrapped-pick button, .wrapped-numbers div, .wrapped-two figure, .wrapped-sheet) {
+  animation: wrapped-rise 0.5s ease-out both;
+}
+.wrapped-film:not([data-first]) :is(.wrapped-under, .wrapped-pick button, .wrapped-numbers div, .wrapped-two figure + figure) {
+  animation-delay: 0.3s;
+}
+.wrapped-film:not([data-first]) .wrapped-sheet {
+  animation-delay: 0.15s;
+}
+@keyframes wrapped-rise {
+  from { opacity: 0; transform: translateY(18px); }
+}
+
+/* Nobody can press anything in it. */
+.wrapped-film .wrapped-hint {
+  display: none;
+}

@@ -2,32 +2,19 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { resolveWikilinks, buildModeBHeader, buildObsidianKbConcat, listObsidianDocuments } from './vaultKb.js'
+import { resolveWikilinks, buildObsidianKbConcat, listObsidianDocuments } from './vaultKb.js'
 
 describe('resolveWikilinks', () => {
   it('renders aliased and bare wikilinks to plaintext', () => {
-    expect(resolveWikilinks('met [[Eamon Corvel|Merr]] today')).toBe('met Merr today')
-    expect(resolveWikilinks('the [[Dustvale Accord]] moved')).toBe('the Dustvale Accord moved')
+    expect(resolveWikilinks('met [[Meera Tarn|Merr]] today')).toBe('met Merr today')
+    expect(resolveWikilinks('the [[Brindlemoor Accord]] moved')).toBe('the Brindlemoor Accord moved')
     // path-style target keeps the leaf
-    expect(resolveWikilinks('see [[04 - Locations/Caminus Primordialis]]')).toBe(
-      'see Caminus Primordialis',
+    expect(resolveWikilinks('see [[04 - Locations/Tarnwick Hollow]]')).toBe(
+      'see Tarnwick Hollow',
     )
   })
   it('strips Obsidian callout markers', () => {
     expect(resolveWikilinks('> [!incomplete] needs work')).toBe('> needs work')
-  })
-})
-
-describe('buildModeBHeader', () => {
-  it('summarises relationship frontmatter into one line', () => {
-    const raw = `---\ntype: npc\naffiliations:\n  - "[[The Dustvale Accord]]"\n  - "[[Kerrin Voss]]"\npatron: "[[Aveline]]"\n---\nbody`
-    const header = buildModeBHeader(raw, 'Lucen Draunt', 'npc')
-    expect(header).toContain('Lucen Draunt (npc)')
-    expect(header).toContain('affiliations: The Dustvale Accord, Kerrin Voss')
-    expect(header).toContain('patron: Aveline')
-  })
-  it('returns empty string when no relationship fields', () => {
-    expect(buildModeBHeader('---\ntype: npc\n---\nbody', 'X', 'npc')).toBe('')
   })
 })
 
@@ -38,8 +25,8 @@ describe('KB assembly against a synthetic vault', () => {
     await fs.mkdir(path.join(vault, '02 - NPCs'), { recursive: true })
     await fs.mkdir(path.join(vault, 'Templates'), { recursive: true })
     await fs.writeFile(
-      path.join(vault, '02 - NPCs', 'Sorrel Grast.md'),
-      `---\ntype: npc\naffiliations:\n  - "[[The Cinderpall Brotherhood]]"\n---\nKnown as [[Sorrel Grast|Gravedust]], a grim figure.`,
+      path.join(vault, '02 - NPCs', 'Quillfeather.md'),
+      `---\ntype: npc\naffiliations:\n  - "[[The Tin Lantern Company]]"\n---\nKnown as [[Quillfeather|Ashpenny]], a grim figure.`,
     )
     // Excluded folder — must not appear in KB.
     await fs.writeFile(path.join(vault, 'Templates', 'NPC.md'), `---\ntype: npc\n---\n{{template}}`)
@@ -55,20 +42,14 @@ describe('KB assembly against a synthetic vault', () => {
   })
 
   it('lists notes (excluding Templates/ + CLAUDE.md) with wikilinks resolved', async () => {
-    const docs = await listObsidianDocuments(vault, { modeB: false })
-    expect(docs.map((d) => d.name)).toEqual(['Sorrel Grast'])
-    expect(docs[0].text).toContain('Known as Gravedust')
+    const docs = await listObsidianDocuments(vault)
+    expect(docs.map((d) => d.name)).toEqual(['Quillfeather'])
+    expect(docs[0].text).toContain('Known as Ashpenny')
   })
 
   it('excludes CLAUDE.md from the KB concat', async () => {
-    const { text } = await buildObsidianKbConcat(vault, { modeB: false })
+    const { text } = await buildObsidianKbConcat(vault)
     expect(text).not.toContain('Vault navigation guide')
     expect(text).not.toContain('### CLAUDE')
-  })
-
-  it('prepends the Mode-B header when enabled', async () => {
-    const { text } = await buildObsidianKbConcat(vault, { modeB: true })
-    expect(text).toContain('### Sorrel Grast')
-    expect(text).toContain('affiliations: The Cinderpall Brotherhood')
   })
 })

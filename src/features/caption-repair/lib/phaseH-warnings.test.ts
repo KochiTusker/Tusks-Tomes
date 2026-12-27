@@ -2,22 +2,20 @@
 //
 // K.3.4 — Phase H warning paths.
 //
-// Phase H (commit `1fdd078`) added user-facing warnings on four previously-
+// Phase H (commit `1fdd078`) added user-facing warnings on three previously-
 // silent edge cases:
 //
 //   1. SBV files with malformed timestamp lines — parseSbvWithStats reports
 //      a count so CaptionRepair can warn the user.
 //   2. Phase 6 condense output below the empirical floor (1,200 words) —
 //      warnIfCondenseShort fires a toast.
-//   3. KB files above the size threshold (500 KB) — KnowledgeBaseManager
-//      warns the user that the file will inflate per-chunk cost.
-//   4. Pipeline event listeners throwing inside chunkedGenerate's recovery
+//   3. Pipeline event listeners throwing inside chunkedGenerate's recovery
 //      paths — vlogged as `listener_failed` so the diagnose bundle captures
 //      what was previously console-only.
 //
-// (1), (2), and (3) are covered by pure-function / helper-level tests in
-// this file. (4) is exercised at integration level — the recovery paths
-// require Free→Paid escalation OR fusion fallback OR transient-5xx auto-
+// (1) and (2) are covered by pure-function / helper-level tests in
+// this file. (3) is exercised at integration level — the recovery paths
+// require Free→Paid escalation OR transient-5xx auto-
 // fallback to fire, which is heavier than a unit test should be. The catch+
 // vlog pattern itself is straightforward and reviewed in the diff for
 // `1fdd078`; locking it down with integration coverage belongs in Phase
@@ -148,10 +146,8 @@ vi.mock('sonner', () => ({
 }))
 
 // Importing the SUT after vi.mock so the mocked sonner is in effect.
-const { warnIfCondenseShort, CONDENSE_FLOOR_WC } = await import('../../pipeline/components/RefinementTool')
-const { KB_LARGE_FILE_THRESHOLD_BYTES } = await import(
-  '../../lore/components/KnowledgeBaseManager'
-)
+const { warnIfCondenseShort } = await import('../../pipeline/lib/condenseWarnings')
+const { CONDENSE_FLOOR_WC } = await import('@shared/engine/pipeline/condenseChecks')
 
 describe('warnIfCondenseShort — Phase 5 floor', () => {
   beforeEach(() => {
@@ -163,13 +159,9 @@ describe('warnIfCondenseShort — Phase 5 floor', () => {
     warnIfCondenseShort({ narrative: tooShort, bulletPoints: [] })
     expect(mockToastWarning).toHaveBeenCalledTimes(1)
     const [message] = mockToastWarning.mock.calls[0]
-    expect(message).toMatch(/Phase 5 condense produced only \d+ words/)
-    // v1.1.0 — Phase 6 target is now slider-driven, not the legacy
-    // `min(2000, 25%)` formula. The catastrophic-floor warning instead
-    // tells the user that ≤200 words at any slider position implies a
-    // truncated response, malformed JSON, or quota-mid-flight failure.
-    expect(message).toMatch(/at any slider position/)
-    expect(message).toMatch(/200 words/)
+    expect(message).toMatch(/short version came out at only \d+ words/)
+    expect(message).toMatch(/Write the short version again/)
+    expect(message).not.toMatch(/Phase|JSON/)
   })
 
   it('does NOT fire when narrative word count is at or above the floor', () => {
@@ -219,40 +211,13 @@ describe('warnIfCondenseShort — Phase 5 floor', () => {
   })
 })
 
-// ──────────────────── KB-size warning threshold ────────────────────
-
-describe('KB_LARGE_FILE_THRESHOLD_BYTES — KB size warning threshold', () => {
-  it('is exported as the expected value (lock-down)', () => {
-    // 500 KB picked empirically. Bumping requires a follow-up to the
-    // prompt-cost messaging in KnowledgeBaseManager.tsx — surface that
-    // by failing this test on drift.
-    expect(KB_LARGE_FILE_THRESHOLD_BYTES).toBe(500_000)
-  })
-
-  it('threshold sanity-check: typical small lore file (~50 KB) is below', () => {
-    expect(50_000 > KB_LARGE_FILE_THRESHOLD_BYTES).toBe(false)
-  })
-
-  it('threshold sanity-check: a 600 KB campaign bible is above', () => {
-    expect(600_000 > KB_LARGE_FILE_THRESHOLD_BYTES).toBe(true)
-  })
-
-  it('threshold sanity-check: exactly at the boundary is NOT above (strict >)', () => {
-    expect(KB_LARGE_FILE_THRESHOLD_BYTES > KB_LARGE_FILE_THRESHOLD_BYTES).toBe(false)
-  })
-})
-
 // ──────────────────── listener_failed gap note ────────────────────
 
 describe('listener_failed — gap note', () => {
-  // The three sites in pipeline.ts that catch a thrown listener and
-  // vlog `listener_failed` are inside chunkedGenerate's recovery paths:
+  // The site that catches a thrown listener and vlogs `listener_failed` is
+  // inside chunkedGenerate's recovery path, free_transient_5xx_auto_fallback.
   //
-  //   - free_prohibited_content_fallback (line ~513)
-  //   - chunk_fusion_recovered           (line ~648)
-  //   - free_transient_5xx_auto_fallback (line ~773)
-  //
-  // Each requires a multi-step provider stub (free provider fails with a
+  // It requires a multi-step provider stub (free provider fails with a
   // specific error shape; paid provider succeeds) plus an onPipelineEvent
   // listener that throws on the recovery event. Setting that up exceeds
   // the value of a unit test — the catch-and-vlog pattern is plain and

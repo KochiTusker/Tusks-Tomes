@@ -22,11 +22,12 @@
 import express, { type Router } from 'express'
 import path from 'node:path'
 import { repoRoot } from '../../../platform/repoRoot.js'
+import { writeFileAtomic } from '../../../platform/appData.js'
 import { promises as fs } from 'node:fs'
-import { randomBytes } from 'node:crypto'
 import { ensureWritable } from '../../../platform/fsProbe.js'
-import { sanitizeSegment } from '../../../platform/validators.js'
+import { campaignOnDisk, sanitizeSegment } from '../../../platform/validators.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
 const REPO_ROOT = repoRoot()
 
@@ -46,6 +47,11 @@ export type VaultPairStatus = {
   /** Path we tried but rejected, with the reason. Only populated when
    *  paired === false and we want to give the user a useful hint. */
   notes?: string[]
+  /** `off`: the user switched it off, so nothing was looked for.
+   *  `not-found`: they chose nothing, and there is no Vault here.
+   *  `by-folder`: Vault reads the folder Tomes saves in, so nothing is sent
+   *  (the Docker version's answer, in docker/gate/gate.mjs). */
+  link: 'on' | 'off' | 'not-found' | 'by-folder'
 }
 
 async function isVaultInstall(dir: string): Promise<boolean> {
@@ -76,7 +82,8 @@ async function isVaultInstall(dir: string): Promise<boolean> {
   return false
 }
 
-export async function detectVault(): Promise<VaultPairStatus> {
+/** Which Vault this Tomes can send to, whether or not the link is on. */
+export async function detectVault(): Promise<Omit<VaultPairStatus, 'link'>> {
   const notes: string[] = []
 
   // 1. Env-var override.
@@ -114,24 +121,12 @@ export async function detectVault(): Promise<VaultPairStatus> {
     }
   }
 
-  notes.push(
-    `No Tusk's Vault install detected as a sibling of ${REPO_ROOT}. ` +
-      `Looked for ${SIBLING_CANDIDATES.map((n) => `"${n}"`).join(', ')}. ` +
-      `Set TUSKS_VAULT_DIR in .env to point at your Vault checkout if it lives somewhere else.`
-  )
   return { paired: false, source: 'none', notes }
 }
 
 // sanitizeSegment is imported below — keeps chronicle/lore/vault on
 // the same shared implementation including the Windows reserved-name
 // guard.
-
-async function writeAtomic(absPath: string, content: string): Promise<void> {
-  await fs.mkdir(path.dirname(absPath), { recursive: true })
-  const tmp = `${absPath}.${randomBytes(6).toString('hex')}.tmp`
-  await fs.writeFile(tmp, content, 'utf8')
-  await fs.rename(tmp, absPath)
-}
 
 /**
  * Copy a chronicle markdown into the paired Vault's Lore tree at:
@@ -155,15 +150,16 @@ export async function exportChronicleToVault(args: {
   if (!status.paired || !status.loreDir) {
     throw new Error('Tusk\'s Vault not detected. Install it as a sibling directory of this repo, or set TUSKS_VAULT_DIR.')
   }
-  const safeCampaign = sanitizeSegment(args.campaign)
+  const safeCampaign = campaignOnDisk(args.campaign)
   if (!safeCampaign) {
     throw new Error('Campaign name is required to export a chronicle.')
   }
-  const sn = Math.floor(args.sessionNumber)
+  const sn = args.sessionNumber
   if (!Number.isFinite(sn) || sn <= 0) {
-    throw new Error('Session number must be a positive integer.')
+    throw new Error('Session number must be a positive number.')
   }
-  const defaultFileName = `Tusk's Tomes - ${safeCampaign} - Session ${sn}.md`
+  const rest = ` - Session ${sn}.md`
+  const defaultFileName = `Tusk's Tomes - ${campaignOnDisk(args.campaign, `Tusk's Tomes - ${rest}`)}${rest}`
   const fileName = sanitizeSegment(args.fileName ?? defaultFileName) || defaultFileName
   const targetDir = path.join(status.loreDir, 'Tomes', safeCampaign)
   const absPath = path.join(targetDir, fileName)
@@ -180,7 +176,7 @@ export async function exportChronicleToVault(args: {
       `Refusing to write outside the Tomes vault tree (resolved="${resolvedTarget}", root="${safeRoot}"). This is a defence-in-depth check; the inputs were already sanitised.`,
     )
   }
-  await writeAtomic(absPath, args.content)
+  await writeFileAtomic(absPath, args.content)
   const relativeToVault = path
     .relative(status.vaultRoot!, absPath)
     .split(path.sep)
@@ -188,12 +184,17 @@ export async function exportChronicleToVault(args: {
   return { written: absPath, relativeToVault }
 }
 
-export function vaultRouter(): Router {
+/** The user's choice in Settings: null until there is one. */
+export type VaultLinkChoice = () => Promise<boolean | null>
+
+export function vaultRouter(linkChoice: VaultLinkChoice): Router {
   const router = express.Router()
 
   router.get('/pair', asyncRoute('api/vault/pair', async (_req, res) => {
-    const status = await detectVault()
-    res.json(status)
+    const choice = await linkChoice()
+    const found = choice === false ? { paired: false, source: 'none' as const } : await detectVault()
+    const link = choice === false ? 'off' : choice || found.paired ? 'on' : 'not-found'
+    res.json({ ...found, link } satisfies VaultPairStatus)
   }))
 
   router.post('/export-chronicle', async (req, res) => {
@@ -213,6 +214,9 @@ export function vaultRouter(): Router {
       if (typeof content !== 'string' || !content.trim()) {
         return res.status(400).json({ error: 'content is required' })
       }
+      if ((await linkChoice()) === false) {
+        return res.status(409).json({ error: "The link with Tusk's Vault is switched off in Settings." })
+      }
       const result = await exportChronicleToVault({
         campaign,
         sessionNumber,
@@ -223,7 +227,7 @@ export function vaultRouter(): Router {
     } catch (err) {
       console.error('[api/vault/export-chronicle] failed:', err)
       const status = /not detected/i.test((err as Error).message) ? 404 : 500
-      res.status(status).json({ error: (err as Error).message })
+      res.status(status).json(faultReply(err))
     }
   })
 

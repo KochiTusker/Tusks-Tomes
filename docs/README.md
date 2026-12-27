@@ -1,69 +1,105 @@
 # Documentation
 
-Everything in detail, so the README doesn't have to carry it all. This is the
-contents page.
+Every guide, by what you are trying to do. The app has the same guides, in the
+same groups, under **Help**, with a search that reads all of them and works
+offline.
 
 > [!TIP]
-> **New here?** Read these three in order and ignore everything else until
-> something goes wrong: [Without a terminal](getting-started/without-a-terminal.md)
-> → [Installation](getting-started/installation.md) →
+> **New here?** Read these two in order and ignore everything else until
+> something goes wrong: [Install with Docker](getting-started/docker.md), then
 > [Your first chronicle](getting-started/quickstart.md).
 
-## Getting started
+<!-- The list below is written by scripts/guides.mjs from docs/guides.json. -->
 
-- [What you need installed](getting-started/requirements.md) — the two required things, and the optional ones
-- [Installation](getting-started/installation.md) — install and first run, start to finish
-- [Install with Docker](getting-started/docker.md) — the recommended install, step by step
-- [Without a terminal](getting-started/without-a-terminal.md) — the same setup with no command line at all
-- [Your first chronicle](getting-started/quickstart.md) — end to end, including what to do if a run stalls
+## Set it up
 
-## Bringing a session in
+Install Tomes and write your first chronicle.
 
-- [Three ways in](importing/README.md) — which route suits your table
-- [A transcript](importing/a-transcript.md) — paste text from anywhere; nothing to install
-- [Session audio](importing/session-audio.md) — Craig multitrack and loose audio, transcribed on your machine
-- [YouTube captions](importing/youtube-captions.md) — let YouTube transcribe; no GPU needed
+- [Install with Docker](getting-started/docker.md): The recommended way in, one numbered step at a time.
+- [Your first chronicle](getting-started/quickstart.md): From a recording or transcript to a finished chronicle.
+- [Installation](getting-started/installation.md): Install without Docker, updating, removing, and set-up problems.
+- [Setting up without a terminal](getting-started/without-a-terminal.md): Install without Docker, using only clicks.
+- [Requirements](getting-started/requirements.md): What your computer needs, and what is only nice to have.
 
-## Writing the chronicle
+## Bring a session in
 
-- [How the phases work](chronicling/how-the-phases-work.md) — what each of the five phases does
-- [Recommended settings](chronicling/recommended-settings.md) — sensible defaults, and when to move off them
-- [Reforging](chronicling/reforging.md) — redo the later phases on a different model without starting over
+A recording, YouTube captions, or text you already have.
 
-## Models & cost
+- [Bringing a session in](importing/README.md): Three ways in, and which suits your table.
+- [Import session audio](importing/session-audio.md): Record so every voice is clear, then turn it into text.
+- [Audio Transcription](extras/audio-transcription.md): Set up transcription, and make it faster.
+- [Transcribe on an AMD, Intel or Apple graphics card (whisper.cpp)](extras/whisper-cpp.md): Use an AMD, Intel or Apple graphics card.
+- [Import YouTube captions](importing/youtube-captions.md): Let YouTube do the transcribing.
+- [Import a transcript](importing/a-transcript.md): Paste text from anywhere. Nothing to install.
 
-- [Choosing a provider](models/choosing-a-provider.md) — Gemini, OpenRouter, a subscription, or local models for the mechanical phases
-- [Per-phase routing](models/per-phase-routing.md) — which model should run which phase, and why
-- [What it costs](models/costs.md) — per-session figures for every route
+## Write and improve the chronicle
 
-## Extras & integrations
+Right names, your style, and trying again.
 
-- [All extras](extras/README.md) — the optional half; only one of them installs anything
-- [Audio Transcription](extras/audio-transcription.md) · [whisper.cpp bridge](extras/whisper-cpp.md) · [Local LLMs](extras/local-llms.md)
-- [Personas](extras/personas.md) · [Claude Code](extras/claude-code.md) · [Codex](extras/codex.md)
-- [Obsidian vault lore](extras/obsidian-vault.md) · [Tusk's Vault](extras/tusks-vault.md)
+- [Input folder and Obsidian vault](extras/obsidian-vault.md): Give Tomes your notes, so names and places come out right.
+- [Reforging a chronicle](chronicling/reforging.md): Write it again, or only part of it, with another AI.
+- [Chronicle Personas](extras/personas.md): Change the narrator's voice.
+- [Recommended settings](chronicling/recommended-settings.md): Settings that suit most tables, and when to change them.
+- [Dice from Foundry](chronicling/dice-from-foundry.md): Which rolls really counted in a session (experimental).
+- [Campaign Wrapped](chronicling/campaign-wrapped.md): What your campaign adds up to, and your running jokes counted (experimental).
+- [How the phases work](chronicling/how-the-phases-work.md): What happens in each step of a run.
 
-## Settings & files
+## Choose an AI, and what it costs
 
-- [Configuration](settings/configuration.md) — every setting, environment variable, and file on disk
+Free, paid, a subscription, or one on your own computer.
 
-## Privacy & safety
+- [Choosing a provider](models/choosing-a-provider.md): The ways to connect an AI, and which to start with.
+- [What it costs](models/costs.md): What a session costs on each, and how to set a limit.
+- [Claude Code](extras/claude-code.md): Use the Claude plan you already pay for.
+- [Codex](extras/codex.md): Use the ChatGPT plan you already pay for.
+- [Run an AI on your own computer (local LLMs)](extras/local-llms.md): Run some steps on your own computer.
+- [Use a different AI for each step](models/per-phase-routing.md): Use a different AI for each step.
 
-- [Security and privacy](security/overview.md) — what stays local, what leaves, what is encrypted
-- [What it installs](security/what-it-installs.md) — the honest version, including what could go wrong
+## Settings and files
 
-## Troubleshooting
+Where things are kept, and the optional extras.
 
-- [FAQ](troubleshooting/faq.md) — the questions that actually get asked
-- [Known issues](troubleshooting/known-issues.md) — what's broken, and what's merely awkward
-- [Diagnostic bundles](troubleshooting/diagnostic-bundles.md) — what to send when a run fails
+- [Where things moved](settings/the-new-look.md): Where each tab and setting of Tomes 2 is now, and how to go back to the old look.
+- [Configuration](settings/configuration.md): Where your files live, and every setting.
+- [Back up and bring back your work](settings/backup.md): Keep a checked copy in a folder of yours, and bring it back.
+- [Keeping campaigns apart](extras/campaigns.md): Two campaigns, each with its own notes and its own chronicles.
+- [Extras & integrations](extras/README.md): Which optional parts there are, and which install anything.
+- [Tusk's Vault](extras/tusks-vault.md): Let players ask questions about your finished chronicles.
 
-## About Tusk's Tomes
+## Privacy and safety
 
-- [Everything it does](about/features.md) — the full capability list
-- [Who it's for](about/who-its-for.md) — whether this is built for your table
-- [How it compares](about/comparison.md) — against the tabletop services, meeting transcribers and doing it yourself
-- [How it's built](about/how-its-built.md) — the architecture, in detail
-- [Changelog](about/changelog.md) — what changed between versions
-- [Roadmap](about/roadmap.md) — shipped, in progress, and deliberately not doing
-- [Contributing](../CONTRIBUTING.md) · [Security policy](../.github/SECURITY.md) · [Code of conduct](../.github/CODE_OF_CONDUCT.md)
+What leaves your computer, and what is put on it.
+
+- [Security and privacy](security/overview.md): What stays, what leaves, and what is encrypted.
+- [What it installs](security/what-it-installs.md): Everything put on your computer, and what could go wrong.
+- [Security policy](../.github/SECURITY.md): How to report a weakness.
+
+## Something's wrong
+
+Quick answers, known problems, and asking for help.
+
+- [Common questions](troubleshooting/faq.md): Short answers to what people ask first.
+- [Known issues](troubleshooting/known-issues.md): What is broken, and what is only awkward.
+- [What to send when a run fails (diagnostic bundles)](troubleshooting/diagnostic-bundles.md): What to send when a run fails.
+
+## What's new, and what's next
+
+What it does, what changed, and how it compares.
+
+- [Everything it does](about/features.md): Everything it does, in one list.
+- [Who it's for](about/who-its-for.md): Whether it suits your table.
+- [How it compares](about/comparison.md): Against tabletop services, and doing it yourself.
+- [Changelog](about/changelog.md): What changed in each version.
+- [Roadmap](about/roadmap.md): What is next, and what isn't planned.
+
+## For developers
+
+How it is built, and working on it.
+
+- [Contributing to Tusk's Tomes](../CONTRIBUTING.md): Filing issues, sending changes, running the tests.
+- [Tuskers' Code of Conduct](../.github/CODE_OF_CONDUCT.md): How people treat each other here.
+- [How it's built](about/how-its-built.md): How the pieces fit together, in detail.
+- [Module isolation](extras/isolation-contract.md): What an installable module may and may not touch.
+- [Graphify](tooling/graphify.md): A local map of the code, for development.
+
+<!-- End of the list. -->

@@ -10,6 +10,7 @@ import {
   uploadRouter,
   transcribeRouter,
   transcriptionEngineRouter,
+  stopAllListening,
 } from '../features/transcription/index.js'
 import { promises as fs } from 'node:fs'
 
@@ -50,6 +51,9 @@ export type AddonDefinition = {
   install: (emit: LogEmitter) => Promise<number>
   /** Removes prerequisites so the add-on won't load on next restart. */
   uninstall: () => Promise<void>
+  /** False when uninstall() cannot work here (the payload's folder is
+   *  read-only, as when it is built into an image); the UI then offers none. */
+  removable: () => Promise<boolean>
 }
 
 export const ADDON_REGISTRY: AddonDefinition[] = [
@@ -76,7 +80,11 @@ export const ADDON_REGISTRY: AddonDefinition[] = [
       return await runSetup(emit)
     },
     async uninstall() {
+      await stopAllListening()
       await fs.rm(venvDir(), { recursive: true, force: true })
+    },
+    async removable() {
+      return (await whisperInstalled()).removable
     },
     registerRoutes(app) {
       registerLiveImpl(getLiveSessionState, refreshLiveSbv)

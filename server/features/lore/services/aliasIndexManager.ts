@@ -75,26 +75,6 @@ function scheduleRebuild(): void {
   }, REBUILD_DEBOUNCE_MS)
 }
 
-/** Force an immediate rebuild and update the cached snapshot. Used by the
- *  lore-document write paths and by tests. */
-export async function forceRebuild(): Promise<AliasIndex> {
-  if (!loreRoot) return buildEmptyIndex()
-  if (rebuildTimer) {
-    clearTimeout(rebuildTimer)
-    rebuildTimer = null
-  }
-  if (pendingRebuild) return pendingRebuild
-  pendingRebuild = rebuildAliasIndex(loreRoot)
-    .then((next) => {
-      cachedIndex = next
-      return next
-    })
-    .finally(() => {
-      pendingRebuild = null
-    })
-  return pendingRebuild
-}
-
 export function getCachedAliasIndex(): AliasIndex | null {
   return cachedIndex
 }

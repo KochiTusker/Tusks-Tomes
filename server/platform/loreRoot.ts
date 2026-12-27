@@ -31,6 +31,7 @@ import { promises as fs } from 'node:fs'
 import { configDir } from './appData.js'
 import { createDocumentStore } from './documentStore.js'
 import { repoRoot } from './repoRoot.js'
+import { NOT_LORE_MARKER_FILENAME } from '../../shared/contracts/browserFolder.js'
 
 export const LORE_MARKER_FILENAME = 'tusks-lore.json'
 export const LORE_MARKER_VERSION = 1
@@ -43,14 +44,12 @@ export const LORE_SESSIONS_SUBDIR = 'Sessions'
 /** Cleaned transcripts (.md), one folder per campaign, kept apart from the
  *  chronicles so each kind of file is easy to find. */
 export const LORE_TRANSCRIPTS_SUBDIR = 'Transcripts'
+/** Every saved session as an Obsidian note (.md), one folder per campaign. */
+export const LORE_NOTES_SUBDIR = 'Obsidian notes'
 /** Tomes' own working data inside the lore folder (the saved-chronicle
  *  library). A dot-folder: Vault skips it when indexing, and it keeps the
  *  machine-readable records out of the way of the readable files. */
 export const LORE_APP_SUBDIR = '.tomes'
-/** Dropped into a folder of working material that is not campaign canon, so
- *  a lore indexer (Tusk's Vault) leaves it out of the corpus. A raw session
- *  transcript would otherwise be read back as lore. */
-export const NOT_LORE_MARKER_FILENAME = '.tusks-not-lore'
 
 export type LoreMarker = {
   version: number
@@ -66,6 +65,8 @@ export type ResolvedLoreRoot = {
   /** The lore folder, or null when none was found. */
   root: string | null
   source: LoreRootSource | 'none'
+  /** A folder is set and can't be used now: what was saved there is not gone. */
+  away?: true
   /** Why a configured location was passed over, for the UI. */
   notes: string[]
 }
@@ -182,6 +183,8 @@ export async function resolveLoreRoot(opts?: { repoRoot?: string }): Promise<Res
   const root = opts?.repoRoot ?? repoRoot()
   const notes: string[] = []
 
+  // What stands in for a folder that is set and missing holds none of its work.
+  let away: { away?: true } = {}
   const envDir = process.env.TUSKS_LORE_DIR?.trim()
   if (envDir) {
     const abs = path.isAbsolute(envDir) ? envDir : path.resolve(root, envDir)
@@ -206,26 +209,31 @@ export async function resolveLoreRoot(opts?: { repoRoot?: string }): Promise<Res
     }
   }
 
-  const chosen = await readChosenLorePath().catch(() => null)
+  if (envDir) away = { away: true }
+
+  const chosen = await readChosenLorePath().catch(() => {
+    away = { away: true }
+    return null
+  })
   if (chosen) {
-    if (await isLoreFolder(chosen)) return { root: chosen, source: 'chosen', notes }
+    if (await isLoreFolder(chosen)) return { root: chosen, source: 'chosen', ...away, notes }
     notes.push(
       `The lore folder you chose, "${chosen}", can't be reached or has no ${LORE_MARKER_FILENAME} marker. ` +
         `If it lives in a synced drive, check the drive is connected, or choose the folder again.`,
     )
-    return { root: null, source: 'none', notes }
+    return { root: null, source: 'none', away: true, notes }
   }
 
   // An install that names its own folder (TUSKS_LORE_DIR) never has a
   // neighbouring folder adopted behind it, even while that folder is missing.
   const adopted = envDir ? null : await adoptLegacySibling(root).catch(() => null)
-  if (adopted) return { root: adopted, source: 'chosen', notes }
+  if (adopted) return { root: adopted, source: 'chosen', ...away, notes }
 
   notes.push(
     `No lore folder chosen yet. Choose the folder Tusk's Tomes saves into and Tusk's Vault reads, ` +
       `for example one in Google Drive.`,
   )
-  return { root: null, source: 'none', notes }
+  return { root: null, source: 'none', ...away, notes }
 }
 
 async function isDirectory(dir: string): Promise<boolean> {
@@ -264,4 +272,14 @@ export function loreLibraryDir(loreRoot: string): string {
 
 export function loreTranscriptsDir(loreRoot: string): string {
   return path.join(loreRoot, LORE_TRANSCRIPTS_SUBDIR)
+}
+
+/** Drop the not-lore marker into `dir` (created if missing) unless one is
+ *  already there. Lore indexers skip the directory holding it and
+ *  everything below it. Never overwrites, so a user's edit survives. */
+export async function ensureNotLoreMarker(dir: string, note: string): Promise<void> {
+  await fs.mkdir(dir, { recursive: true })
+  await fs
+    .writeFile(path.join(dir, NOT_LORE_MARKER_FILENAME), note, { flag: 'wx' })
+    .catch(() => undefined)
 }

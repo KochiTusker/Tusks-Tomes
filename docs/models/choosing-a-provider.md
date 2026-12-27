@@ -1,12 +1,14 @@
 # Choosing a provider
 
+<sub>Last edited 25 December 2026. Last checked for Tomes 3.0.0</sub>
+
 Tusk's Tomes needs at least one LLM to run the pipeline. There are three routes to that, and you can mix them per phase:
 
-1. **A cloud API key** — Gemini directly, or OpenRouter for roughly 400 models behind a single key. You pay per token.
+1. **A cloud API key** — OpenRouter for roughly 400 models behind a single key, or Gemini directly. You pay per token. **For most people this is OpenRouter.**
 2. **A subscription you already have** — if the [Claude Code](../extras/claude-code.md) or [Codex](../extras/codex.md) CLI is installed and signed in, Tomes can draw on that plan's allowance instead of metered API credit.
-3. **Local models** — Ollama / LM Studio / Unsloth, for Ground, Audit and Extras only. No key, no bill, no network for those phases; the chronicle and Condense still need route 1 or 2.
+3. **Local models** — for the few with a strong graphics card: Ollama / LM Studio / Unsloth, for Ground, Audit and Extras only. No key, no bill, no network for those phases; the chronicle and Condense still need route 1 or 2.
 
-Everything below lives under **Settings → Providers & models**.
+Everything below lives under **Settings → AI and models**. On a new install, **Set up Tusk's Tomes** asks whether you pay for Claude or ChatGPT and signs you in there, or takes your OpenRouter or Gemini key, tests it and picks the models.
 
 <details class="docs-section">
 <summary><h2>Which provider should I pick?</h2></summary>
@@ -18,8 +20,9 @@ Everything below lives under **Settings → Providers & models**.
 
 Short answer:
 
-![Four wants, each pointing at a route. Already paying for Claude or ChatGPT: use Claude Code or Codex. Wanting the cheapest strong cloud: use Gemini with a paid key. Wanting the widest choice from one key: use OpenRouter, with about 400 models. Wanting Ground, Audit and Extras free: use a local runner for Phases 1, 2 and 4, plus one of the other routes for the chronicle.](../assets/diagrams/which-route-suits-you.svg)
+![Four wants, each pointing at a route. Already paying for Claude or ChatGPT: use Claude Code or Codex. Wanting to use Google models: use Gemini with a paid key. Wanting the widest choice from one key: use OpenRouter, with about 400 models. Wanting Ground, Audit and Extras free: use a local runner for Phases 1, 2 and 4, plus one of the other routes for the chronicle.](../assets/diagrams/which-route-suits-you.svg)
 
+- **The simplest start** → **OpenRouter**. One key writes the chronicle and, if you have no strong graphics card, can [transcribe your recordings](../extras/audio-transcription.md) too.
 - **Lore-accurate content** → **Google Gemini**. Stays more faithful to source material that includes swearing, explicit content, and violence (toggleable in settings) where other models tend to sanitise by default.
 - **Best narrative prose** → **Gemini Pro**, or a strong prose model via OpenRouter. Both produce good long-form narration.
 - **OpenRouter** also lets you filter the picker to models measured to carry mature content without sanitising it.
@@ -32,6 +35,8 @@ For most groups, a cheap model on the mechanical phases plus a strong one on the
 
 Per-session cost for a 3-hour recording with full lore documents depends on
 the routing: $0 extra on a subscription CLI, a few dollars on the Gemini Pro routes, and more than that on the strongest OpenRouter models (see the costs page for current figures). A local runner can take Ground, Audit and Extras for nothing, but the chronicle and Condense still need one of the others.
+
+To cap what one run can cost, set a **Spending limit for one run** in **Settings → Spending**. When the run has cost that much, it pauses with your progress saved; raise the limit and press Resume to carry on. Only money charged to an API key counts (OpenRouter's billed cost, or Gemini's paid usage), so Claude Code, Codex and local runs never reach it, and the call that crosses the line still finishes.
 
 **[Costs](costs.md) owns the numbers** — the per-route breakdown, what drives
 them, and how to bring them down. They live in one place so they cannot drift
@@ -82,11 +87,44 @@ Track progress in [ROADMAP.md](../about/roadmap.md) and vote on priorities via t
 </details>
 
 <details class="docs-section">
+<summary><h2>OpenRouter — one key, around 400 models</h2></summary>
+<div class="docs-section-body">
+
+
+One key reaches most of the commercial model landscape, including every Anthropic and OpenAI model, at pass-through rates. This is the route to those models now that the direct integrations have been retired.
+
+1. Open <https://openrouter.ai/keys> and sign in.
+2. Add credit, then create a key (starts with `sk-or-...`).
+3. In Tomes: **Settings → AI and models**, press **Add** in the **OpenRouter** row, paste the key and press **Save**.
+4. In the list of plans below the keys, press **Apply** on **OpenRouter everywhere**, then **Save**. Each phase then runs on the model that measured best for it; without a plan, every phase uses one cheap general model.
+
+**Set up Tusk's Tomes** and **Guided setup** do steps 3 and 4 for you.
+
+The catalogue is public and needs no key to browse, so the model picker is populated before you've pasted anything. Once a key is in, the picker fetches the live catalogue. Claude Code's model list is drawn from the same catalogue, so re-checking it under **Customise phases** refreshes both. No OpenRouter key is needed for that. A Gemini key has its own **Re-check**, and so does Codex, which is asked for its list again.
+
+**Two filters worth knowing about**, because they encode work you'd otherwise have to do yourself:
+
+- **Tested by the maintainer** — models the maintainer has actually run and graded on real session material, rather than the whole catalogue.
+- **Handles mature content** — models measured relaying swearing, violence and explicit content faithfully instead of sanitising it. For a chronicle of what your table actually said, this matters more than benchmark scores. Only a fixed model that was run is marked: a newer one, or a name ending in `latest`, isn't.
+
+Models are grouped by **how the call is billed** rather than by who made the model, because that is the axis that determines what a run costs you.
+
+> [!WARNING]
+> Cost varies enormously across the catalogue — measured routings for a 3-hour
+> session range from well under a dollar to over ten. The cost estimate beside **Begin
+> the Chronicle** reflects the models you have actually selected, so check it before a
+> long run rather than assuming a rung's headline figure applies.
+
+
+</div>
+</details>
+
+<details class="docs-section">
 <summary><h2>Google Gemini — paid key required</h2></summary>
 <div class="docs-section-body">
 
 
-Best price/quality for this workload — typically the cheapest of the cloud options.
+The best prose measured so far, and the best at keeping mature content as it was said.
 
 > [!CAUTION]
 > **A billing-enabled (paid) Google API key is required** for the main
@@ -98,16 +136,20 @@ Best price/quality for this workload — typically the cheapest of the cloud opt
 1. Open <https://aistudio.google.com/apikey> and sign in with a Google account.
 2. Click **Create API key**. If asked, pick or create a Google Cloud project; ensure billing is enabled on it (Google Cloud Console → Billing).
 3. Copy the key (starts with `AIza...`).
-4. In Tomes: **Settings → Providers & models**, paste under **Paid tier (billing-enabled) — primary key, required**. The keystore encrypts it immediately.
+4. In Tomes: **Settings → AI and models**, press **Add** under **Paid tier (billing-enabled)**, paste the key and press **Save**. The keystore encrypts it immediately.
 
 > [!WARNING]
 > Gemini 3.x Pro and Gemini 4 Neon, Carbon and Argon need billing enabled on
 > the project; the 3.x Flash models and Gemini 4 Hydrogen also have a
-> rate-limited free tier. Default Tomes models are `gemini-2.5-pro` /
-> `gemini-2.5-flash`; override with `VITE_MODEL_PRO` in `.env` if you want to
-> pin a specific one. Google now limits the 2.5 models to accounts that used
-> them recently, so a new key may not reach them: probe the key and pick from
-> what it lists.
+> rate-limited free tier. Default Tomes models are `gemini-3.1-pro-preview` /
+> `gemini-3.8-flash`; override with `VITE_MODEL_PRO` in `.env` if you want to
+> pin a specific one. Google keeps the 2.5 models for accounts that already used
+> them. If you chose one before and it still answers for you, Tomes goes on using it.
+
+If Google or OpenRouter stops offering a model you chose, Tomes asks the one it
+would pick for that size instead, on the same connection, and says which model
+answered. Your choice stays saved, so change it when it suits you. A free model
+is only ever replaced by another free one.
 
 **Gemini 4's names.** Gemini 4 drops the Flash and Pro words. Tomes files each
 model under the tier it is priced as, so the model picker still groups them:
@@ -115,7 +157,7 @@ model under the tier it is priced as, so the model picker still groups them:
 and **Carbon** and **Argon**, Google's frontier models and the most expensive
 Gemini models, under their own **Pro+** heading above Pro. The probe checks the
 newest model in each tier first, so a new release is tested before an older
-one. It skips Google's image, speech, music and agent models, which cannot
+one. It skips Google's image, video, speech, music and agent models, which cannot
 write a chronicle. Google has withdrawn Argon for keys that had not used it
 before, and points them to Carbon; the probe shows such a model as "Retired by
 Google for new keys".
@@ -128,42 +170,14 @@ Google for new keys".
 | `paid` | The paid key only | Nothing: the free key is never used |
 | `free` | The free key only | Nothing, except that a phase whose model is on the paid-only list uses the paid key |
 
-Tomes sends a phase to the free key only when you point that phase's routing row at **Gemini Free**; the Smart Budget recipe in [Recommended settings](../chronicling/recommended-settings.md) does this for Phase 4 extras. The free-tier escalation safety net (Free → Paid retry on refused content or transient 5xx) covers a phase you have pointed at the free key if its quota stalls.
+Tomes sends a phase to the free key only when you point that phase's routing row at **Gemini Free**; the Smart Budget recipe in [Recommended settings](../chronicling/recommended-settings.md) does this for Phase 4 extras. When Google's free servers are overloaded, Tomes sends that part to your paid key instead. A part Google blocks for what is in it is not sent to the other key: it is marked, and you pick which AI writes it.
+
+**When an AI declines a part.** It can happen with any of them: each has its own limits, and Google's and OpenRouter's hosts can also stop a part at a filter of their own that no setting turns off. An answer that stops part-way, or leaves a stretch out, is asked for again in smaller pieces first. The part is marked, the rest is written, and **Repair what is missing** on the finished chronicle lets you pick another of your connected AIs for it. It starts on a plan you are signed in to, or a free key, where another AI than the one that declined has one, and says who charges.
 
 You can probe either key to check which models it can actually call — the button next to each slot runs a live check and consumes a small amount of quota. **Customise phases** shows when each key was last checked, with a button to check it again.
 
 > [!NOTE]
 > **Got a free-tier Gemini key?** Consider saving it for [Tusk's Vault](https://github.com/KochiTusker/Tusks-Vault), the AI-chatbot companion that lets you query your campaign lore in natural language. Vault's per-query token use is far lower than Tomes' five-phase pipeline, so a free-tier quota carries its workload comfortably. Pasting your free key into Tomes is fine — it'll only ever drive Phase 4 extras — but the higher-leverage use is over there.
-
-
-</div>
-</details>
-
-<details class="docs-section">
-<summary><h2>OpenRouter — one key, around 400 models</h2></summary>
-<div class="docs-section-body">
-
-
-One key reaches most of the commercial model landscape, including every Anthropic and OpenAI model, at pass-through rates. This is the route to those models now that the direct integrations have been retired.
-
-1. Open <https://openrouter.ai/keys> and sign in.
-2. Add credit, then create a key (starts with `sk-or-...`).
-3. In Tomes: **Settings → Providers & models**, paste under **OpenRouter → API key**.
-
-The catalogue is public and needs no key to browse, so the model picker is populated before you've pasted anything. Once a key is in, the picker fetches the live catalogue. Claude Code's model list is drawn from the same catalogue, so re-checking it under **Customise phases** refreshes both.
-
-**Two filters worth knowing about**, because they encode work you'd otherwise have to do yourself:
-
-- **Tested only** — models the maintainer has actually run and graded on real session material, rather than the whole catalogue.
-- **Handles mature content** — models measured relaying swearing, violence and explicit content faithfully instead of sanitising it. For a chronicle of what your table actually said, this matters more than benchmark scores.
-
-Models are grouped by **how the call is billed** rather than by who made the model, because that is the axis that determines what a run costs you.
-
-> [!WARNING]
-> Cost varies enormously across the catalogue — measured routings for a 3-hour
-> session range from well under a dollar to over ten. The cost estimate on the Run
-> button reflects the models you have actually selected, so check it before a
-> long run rather than assuming a rung's headline figure applies.
 
 
 </div>
@@ -177,7 +191,7 @@ Models are grouped by **how the call is billed** rather than by who made the mod
 Power the pipeline with your locally-installed [Claude Code](https://docs.claude.com/en/docs/claude-code) (Pro/Max) plan instead of a per-token API key. Tomes shells out to the `claude` CLI you've already logged into; it never handles your credentials.
 
 1. **Install Claude Code** and sign in with your Pro/Max plan: press **Sign in to Claude Code** in its row in Settings (or run `claude login`). Make sure `claude` is on your `PATH`. Tomes has no Anthropic key slot, and it removes any Anthropic key left in your shell from the call, so the run always bills your subscription.
-2. In Tomes: **Settings → Providers & models**. The Claude Code row detects the CLI and its login state on its own — there is nothing to install and no restart.
+2. In Tomes: **Settings → AI and models**. The Claude Code row detects the CLI and its login state on its own — there is nothing to install and no restart.
 3. Assign it per phase in the routing rows, or pick a subscription rung in guided routing.
 
 > [!CAUTION]
@@ -204,7 +218,7 @@ Power the pipeline with your locally-installed [Claude Code](https://docs.claude
 > the panel detect it (**Detect again** repeats the check).
 
 1. Install **[Ollama](https://ollama.com)** (easiest) and pull a model: `ollama pull gemma3:27b`. Or run **[LM Studio](https://lmstudio.ai)** / **[Unsloth](https://github.com/unslothai/unsloth)** on their default ports.
-2. In Tomes: **Settings → Providers & models**. The Local LLMs panel probes localhost on the default port of each backend (Ollama, LM Studio, llama.cpp and Unsloth) when it opens; **Detect again** repeats the check. Run a probe on the model, then assign it in the routing rows:
+2. In Tomes: **Settings → AI and models**. The Local LLMs panel probes localhost on the default port of each backend (Ollama, LM Studio, llama.cpp and Unsloth) when it opens; **Detect again** repeats the check. Run a probe on the model, then assign it in the routing rows:
 
 ![A path in four steps. Start a runner yourself: Ollama, LM Studio or Unsloth. Tomes finds it on its port, and Detect again repeats the check. Run a probe on a model, which has two tests. Test 1, five JSON prompts, passes at 0.8 and makes the model eligible for Phases 2 and 4. Test 2, fixing five misheard names, passes at 0.7 and makes it eligible for Phase 1. Phases 3 and 5 are never offered. Finally, assign the model to those phases in the routing rows.](../assets/diagrams/local-model-setup.svg)
 

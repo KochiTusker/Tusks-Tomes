@@ -4,14 +4,18 @@
 
 import express, { type Router } from 'express'
 import { processSession, readSessionProgress } from '../services/whisper/sessionPipeline.js'
+import { rejectWhileAddingAudio } from '../services/upload/importLock.js'
 import { rejectInvalidId } from '../../../platform/validators.js'
 import { cloudRunsFromThisComputerOnly } from './transcriptionEngine.js'
+import { faultReply } from '../../../platform/diskFault.js'
+import { forLog } from '../services/logged.js'
 
 export function transcribeRouter(): Router {
   const router = express.Router()
 
   router.post('/:id/transcribe', cloudRunsFromThisComputerOnly(), async (req, res) => {
     if (rejectInvalidId(req.params.id, res)) return
+    if (rejectWhileAddingAudio(req.params.id, res)) return
     try {
       const progress = await processSession(req.params.id)
       res.status(202).json(progress)
@@ -22,7 +26,7 @@ export function transcribeRouter(): Router {
       if (/already running/i.test(message)) {
         return res.status(409).json({ error: 'already running' })
       }
-      console.error('[api/sessions transcribe POST] failed:', err)
+      console.error('[api/sessions transcribe POST] failed:', forLog(err))
       res.status(500).json({ error: message })
     }
   })
@@ -40,8 +44,8 @@ export function transcribeRouter(): Router {
       if (!progress) return res.status(204).end()
       res.json(progress)
     } catch (err) {
-      console.error('[api/sessions transcribe status] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      console.error('[api/sessions transcribe status] failed:', forLog(err))
+      res.status(500).json(faultReply(err))
     }
   })
 

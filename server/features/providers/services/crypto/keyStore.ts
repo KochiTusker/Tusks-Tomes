@@ -14,8 +14,10 @@ import {
 } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
-import { ensureDir, providersFile, saltFile } from '../../../../platform/appData.js'
+import { ensureDir, providersFile, saltFile, writeFileAtomic } from '../../../../platform/appData.js'
 import path from 'node:path'
+import { beforeReplacing, parseJsonObject, readSavedFile, watchSavedFile } from '../../../../platform/savedFile.js'
+import type { SavedFileProblem } from '../../../../../shared/contracts/savedFileProblem.js'
 
 export type ProviderKey =
   | 'gemini'
@@ -54,22 +56,9 @@ async function deriveKey(): Promise<Buffer> {
   return scryptSync(identity, salt, 32)
 }
 
-async function readDocument(): Promise<EncryptedDocument | null> {
-  try {
-    const buf = await fs.readFile(providersFile(), 'utf8')
-    return JSON.parse(buf) as EncryptedDocument
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw err
-  }
-}
-
 async function writeDocument(doc: EncryptedDocument): Promise<void> {
   const file = providersFile()
-  await ensureDir(path.dirname(file))
-  const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`
-  await fs.writeFile(tmp, JSON.stringify(doc, null, 2))
-  await fs.rename(tmp, file)
+  await writeFileAtomic(file, JSON.stringify(doc, null, 2))
 }
 
 async function encrypt(plain: KeyBundle): Promise<EncryptedDocument> {
@@ -87,8 +76,7 @@ async function encrypt(plain: KeyBundle): Promise<EncryptedDocument> {
   }
 }
 
-async function decrypt(doc: EncryptedDocument): Promise<KeyBundle> {
-  const key = await deriveKey()
+function decrypt(doc: EncryptedDocument, key: Buffer): KeyBundle {
   const iv = Buffer.from(doc.iv, 'base64')
   const authTag = Buffer.from(doc.authTag, 'base64')
   const ciphertext = Buffer.from(doc.ciphertext, 'base64')
@@ -113,6 +101,33 @@ function seedFromEnv(): KeyBundle {
   return seed
 }
 
+/** The last file that unlocked, so looking again costs no key derivation. */
+let unlocked: { sealed: string; keys: KeyBundle } | null = null
+
+/** The keys on disk; null for a first start. `damaged` includes a file locked
+ *  to another computer or account, which this one can never open. */
+async function readStored(): Promise<{ keys: KeyBundle | null; problem?: SavedFileProblem }> {
+  const saved = await readSavedFile(providersFile(), parseJsonObject)
+  if (saved.state === 'missing') return { keys: null }
+  if (saved.state !== 'ok') return { keys: {}, problem: saved.state }
+  const sealed = JSON.stringify(saved.value)
+  if (unlocked?.sealed === sealed) return { keys: unlocked.keys }
+  let key: Buffer
+  try {
+    key = await deriveKey()
+  } catch {
+    return { keys: {}, problem: 'unreadable' }
+  }
+  try {
+    unlocked = { sealed, keys: decrypt(saved.value as unknown as EncryptedDocument, key) }
+    return { keys: unlocked.keys }
+  } catch {
+    return { keys: {}, problem: 'damaged' }
+  }
+}
+
+watchSavedFile('keys', { file: providersFile, check: async () => (await readStored()).problem })
+
 let cache: KeyBundle | null = null
 
 // Promise-chain mutex for write paths. setKey / clearKey are
@@ -133,44 +148,45 @@ function serializeWrite<T>(body: () => Promise<T>): Promise<T> {
 
 export async function loadKeys(): Promise<KeyBundle> {
   if (cache) return cache
-  const doc = await readDocument()
-  if (!doc) {
+  const { keys, problem } = await readStored()
+  // Not remembered, so putting a good file back is enough.
+  if (problem) return {}
+  if (!keys) {
     const seed = seedFromEnv()
     if (Object.keys(seed).length > 0) {
       console.warn(
         '[keystore] No providers.enc found — seeding from environment variables. Going forward, manage keys via the Settings tab.'
       )
       await writeDocument(await encrypt(seed))
-      cache = seed
-      return seed
     }
-    cache = {}
+    cache = seed
     return cache
   }
-  cache = await decrypt(doc)
+  cache = keys
   return cache
 }
 
-export async function setKey(name: ProviderKey, value: string): Promise<void> {
+/** Change the saved keys inside the write mutex, so concurrent calls see each
+ *  other's updates. A file that will not open refuses the change, and a damaged
+ *  one is copied before it is replaced. */
+function changeKeys(change: (keys: KeyBundle) => KeyBundle): Promise<void> {
   return serializeWrite(async () => {
-    // Re-read the *current* cache inside the mutex so concurrent setKey
-    // calls see each other's updates instead of overwriting.
-    const bundle = cache ?? (await loadKeys())
-    const next = { ...bundle, [name]: value }
-    const doc = await encrypt(next)
-    await writeDocument(doc)
-    cache = { ...next }
+    const { problem } = await readStored()
+    await beforeReplacing('keys', providersFile(), problem)
+    const next = change({ ...(cache ?? (await loadKeys())) })
+    await writeDocument(await encrypt(next))
+    cache = next
   })
 }
 
+export async function setKey(name: ProviderKey, value: string): Promise<void> {
+  return changeKeys((keys) => ({ ...keys, [name]: value }))
+}
+
 export async function clearKey(name: ProviderKey): Promise<void> {
-  return serializeWrite(async () => {
-    const bundle = cache ?? (await loadKeys())
-    const next = { ...bundle }
-    delete next[name]
-    const doc = await encrypt(next)
-    await writeDocument(doc)
-    cache = { ...next }
+  return changeKeys((keys) => {
+    delete keys[name]
+    return keys
   })
 }
 

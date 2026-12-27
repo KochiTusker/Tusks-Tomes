@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useRefinementState } from './useRefinementState'
-import { DEFAULT_OUTPUT_SELECTION, type RefinementState } from '@/features/pipeline/lib/types'
+import { DEFAULT_OUTPUT_SELECTION, type RefinementState } from '@shared/engine/pipeline/types'
 import { LS_REFINEMENT } from '@/features/providers'
 
 beforeEach(() => {
@@ -21,10 +21,31 @@ afterEach(() => {
   window.localStorage.removeItem(LS_REFINEMENT)
 })
 
+describe('useRefinementState — the file a chronicle was saved to', () => {
+  it('is remembered for that chronicle, never for another run that took the page', () => {
+    const { result } = renderHook(() => useRefinementState())
+    act(() => result.current.actions.completePhase3('First run.'))
+    act(() => result.current.actions.setSavedFile('Session 3.md', 'First run.'))
+    expect(result.current.state.savedFile).toBe('Session 3.md')
+    act(() => result.current.actions.reset())
+    act(() => result.current.actions.setSavedFile('Session 3.md', 'First run.'))
+    expect(result.current.state.savedFile).toBeUndefined()
+  })
+})
+
 describe('useRefinementState — initial state', () => {
   it('exposes DEFAULT_OUTPUT_SELECTION on a fresh mount', () => {
     const { result } = renderHook(() => useRefinementState())
     expect(result.current.state.outputSelection).toEqual(DEFAULT_OUTPUT_SELECTION)
+  })
+
+  it('opens a session saved with a field it no longer has', () => {
+    const { result: first } = renderHook(() => useRefinementState())
+    const saved = { ...first.current.state, status: 'done', groundedTranscript: 'We open the door.', droppedLines: { putBack: 2, leftOut: 1 } }
+    window.localStorage.setItem(LS_REFINEMENT, JSON.stringify(saved))
+    const { result } = renderHook(() => useRefinementState())
+    expect(result.current.state).toMatchObject({ status: 'done', groundedTranscript: 'We open the door.' })
+    expect(result.current.state.missingLines).toBeUndefined()
   })
 
   it('backfills outputSelection when legacy localStorage state lacks the field', () => {
@@ -82,7 +103,7 @@ describe('useRefinementState — setRefusals', () => {
     expect(result.current.state.updatedAt).not.toBe(before)
   })
 
-  it('appendRefusal accumulates without clobbering prior entries', () => {
+  it('changeRefusals accumulates without clobbering prior entries', () => {
     const { result } = renderHook(() => useRefinementState())
     const mk = (id: string) => ({
       id,
@@ -96,8 +117,8 @@ describe('useRefinementState — setRefusals', () => {
       createdAt: '2026-06-04T00:00:00.000Z',
     })
     act(() => {
-      result.current.actions.appendRefusal(mk('r-1'))
-      result.current.actions.appendRefusal(mk('r-2'))
+      result.current.actions.changeRefusals((known) => [...known, mk('r-1')])
+      result.current.actions.changeRefusals((known) => [...known, mk('r-2')])
     })
     expect(result.current.state.refusals?.map((r) => r.id)).toEqual(['r-1', 'r-2'])
   })

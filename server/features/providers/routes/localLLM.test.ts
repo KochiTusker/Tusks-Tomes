@@ -13,7 +13,7 @@
 // /unsloth-config and unslothAuthProvider re-validation tests.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backendForBaseUrl } from './localLLM.js'
+import { backendForBaseUrl } from '../services/localProbe/backendForBaseUrl.js'
 
 describe('backendForBaseUrl', () => {
   it('classifies Ollama on :11434', () => {

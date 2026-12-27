@@ -15,7 +15,7 @@
 //   measurement, and a filter must never quietly promote a guess.
 
 import { describe, expect, it } from 'vitest'
-import {
+import { cannotWrite,
   type PhaseOption,
   buildPhaseOptions,
   compareByCost,
@@ -411,5 +411,24 @@ describe('value ordering — quality per dollar', () => {
     const forwards = [...all].sort(compareByValue).map((o) => o.modelId)
     const backwards = [...all].reverse().sort(compareByValue).map((o) => o.modelId)
     expect(backwards).toEqual(forwards)
+  })
+})
+
+describe('a saved choice that cannot write text', () => {
+  const catalogue = [
+    { id: 'a/writer', contextLength: 128_000, inputModalities: ['text'], outputModalities: ['text'] },
+    { id: 'a/painter', contextLength: 128_000, inputModalities: ['text'], outputModalities: ['image'] },
+  ] as unknown as Parameters<typeof cannotWrite>[2]
+
+  it('is flagged for a picture model on either connection', () => {
+    expect(cannotWrite('openrouter', 'a/painter', catalogue)).toBe(true)
+    expect(cannotWrite('gemini', 'gemini-2.5-flash-image', catalogue)).toBe(true)
+  })
+
+  it('says nothing about a writer, an unlisted name or another connection', () => {
+    expect(cannotWrite('openrouter', 'a/writer', catalogue)).toBe(false)
+    expect(cannotWrite('openrouter', 'a/unknown', catalogue)).toBe(false)
+    expect(cannotWrite('gemini', 'gemini-helium', catalogue)).toBe(false)
+    expect(cannotWrite('local', 'a/painter', catalogue)).toBe(false)
   })
 })

@@ -14,10 +14,15 @@
 // name, and a bogus name would bubble up as a git error to the user.
 
 import express, { type Router } from 'express'
-import { readJson, settingsFile, writeJson } from '../../../platform/appData.js'
+import { settingsFile, writeJson } from '../../../platform/appData.js'
+import { keepDamagedCopy, parseJsonObject, readSavedFile, watchSavedFile } from '../../../platform/savedFile.js'
 import { coerceAutoUpdateModelList } from '../../../platform/modelListSetting.js'
 import { loopbackOnly } from '../../../platform/loopbackGate.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import type { SavedFileProblem } from '../../../../shared/contracts/savedFileProblem.js'
+import { coerceContentChoices, type ContentChoices } from '../../../../shared/engine/guardrails/contentChoices.js'
+import { NO_HUMOUR_TASTE, coerceHumourTaste, type HumourTaste } from '../../../../shared/contracts/humourTaste.js'
+import { yesIn, type Payer } from '../../../../shared/wrapped/readingYes.js'
 
 export type UpdaterRemote = 'origin' | 'dev'
 
@@ -58,6 +63,11 @@ export type Settings = {
    *  hint based on context. Toggle off if you ever observe wrong-name
    *  substitutions caused by an over-confident annotation. */
   phase1AliasHints: boolean
+  /** Most one run may cost, in US dollars; 0 is no limit (default). Counts the
+   *  dollars the meter records (billed or computed), so Claude Code, Codex and
+   *  local runs never reach it. A run that reaches it pauses with its progress
+   *  saved; raise the limit and Resume to carry on. */
+  runSpendCapUsd: number
   /** Opt-in (default false): let Phase 4 reassemble fragmented quotes.
    *
    *  Craig/Whisper transcribes each player's track separately with
@@ -67,7 +77,7 @@ export type Settings = {
    *  often interleaved with another speaker's fragments. Phase 1 is
    *  required to preserve line breaks, so Phase 4 sees the shards and —
    *  bound by its "verbatim" rule — quotes them raw. That is where
-   *  quotes like "took more than that" (the "I" is on the previous
+   *  quotes like "came back with that" (the "I" is on the previous
    *  line) come from.
    *
    *  When ON, Phase 4 is told the source is fragmented and is allowed to
@@ -99,6 +109,84 @@ export type Settings = {
    *  entities still present. Any note named in the text is always included,
    *  so this cannot silently drop grounding. */
   retrieveVaultKb: boolean
+  /** Opt-in (default false): "Skip unchanged chunks". Every model call's
+   *  reply is saved under a hash of its whole request, and a later run that
+   *  would send the identical request uses the saved reply instead of asking
+   *  again (shared/contracts/chunkReplies.ts). A re-run of an unchanged
+   *  session then costs nothing; an edit re-runs only the chunks it changes
+   *  and what reads them. Off by default until real runs prove it: with it
+   *  on, re-running to get a different wording returns the same wording. */
+  reuseChunkReplies: boolean
+  /** Opt-in (default false): "Cache the lore on Claude Code" (pipeline goal
+   *  G3). The part of each prompt that is the same for every chunk of a phase
+   *  (framing, instructions, lore) is sent as an addition to Claude Code's
+   *  system prompt, which the CLI caches, instead of inside the user turn,
+   *  which it does not. The words and their order are unchanged. Off until a
+   *  real two-chunk run shows chunk 2 reading the lore from the cache. */
+  claudeCodeCacheLore: boolean
+  /** Opt-in (default false): "Send lore as cards" (pipeline goal G4). Each
+   *  chronicle chunk is sent a short card for each character, place or thing
+   *  it names (and the chunk before named), and the relationships the lore
+   *  states between two of them, instead of the whole lore; the audit adds a
+   *  question for each name the lore lacks that sounds like one it has. Off
+   *  until the comparison run (G8) shows no loss of accuracy. */
+  loreCards: boolean
+  /** Opt-in (default false): "Keep a session ledger" (pipeline goal G5). The
+   *  audit also lists a few listener's questions per part; the chronicle
+   *  answers them by code from bounded sources and keeps a short ledger of
+   *  what the session has settled, asks the writer for a two-line "where we
+   *  are" note (removed before saving), and cuts its parts at scene breaks.
+   *  Off until the comparison run (G8) shows no loss of accuracy. */
+  sessionLedger: boolean
+  /** Opt-in (default false): "Carry the ledger to the next session" (pipeline
+   *  goal G7). With the session ledger on, a finished run saves what it
+   *  settled for its campaign and session, and the next session's run starts
+   *  from it (or from the session before's condensed chronicle). */
+  carryLedger: boolean
+  /** "Check questions against the whole session": one last request reads the
+   *  audit's questions together before the DM is asked. Default off. */
+  wholeSessionQuestions: boolean
+  /** "Run prep steps side by side" (pipeline goal G6). Default ON: the same
+   *  requests, sooner. */
+  parallelPrep: boolean
+  /** Show "Dice from Foundry" under Saved chronicles (experimental). A run
+   *  never reads it. */
+  sessionRolls: boolean
+  /** Show Campaign Wrapped: what a campaign's saved sessions add up to
+   *  (experimental). A run never reads it. */
+  campaignWrapped: boolean
+  /** Whether an AI reads each new session for Campaign Wrapped by itself once
+   *  its chronicle is saved. Null: nobody has answered yet, so none is read. */
+  wrappedReads: boolean | null
+  /** Whose keys that yes covers: the cost named these. Reading that would be
+   *  charged to another one is asked about again. */
+  wrappedReadsPaidBy: Payer[]
+  /** About what it cost for a session of the usual length when they did. */
+  wrappedReadsUsd: number
+  /** The chronicle Campaign Wrapped was offered beside, as it is offered once;
+   *  'answered' after either answer. Null: not offered yet. */
+  wrappedOffer: string | null
+  /** The link with Tusk's Vault. null until somebody chooses: then it is on
+   *  where a Vault is found, and off where none is. */
+  vaultLink: boolean | null
+  /** "What do you find funny?": steers which moments Extras prefers. Blank
+   *  (default) sends Extras nothing extra. */
+  humour: HumourTaste
+  /** What the AI may write, and who redoes a part Claude Code refuses. null
+   *  until somebody chooses. */
+  contentChoices: ContentChoices | null
+  /** "Players' real names": keep them beside the characters' in what a
+   *  finished session shows and exports. Off (default) leaves them out. */
+  sharePlayerNames: boolean
+  /** Keep every saved session as an Obsidian note in the Output folder too.
+   *  Default ON: it asks the AI for nothing. */
+  sessionNotes: boolean
+  /** Keep a copy of the notes folder in the backup folder too. Default OFF: it
+   *  may be large, and it is the person's own. */
+  copyNotes: boolean
+  /** "Keep runs going when the page closes": the server runs a chronicle
+   *  itself (server/features/server-runs/), so it goes on with every page closed. */
+  serverRuns: boolean
   /** Default ON. Whether the server may fetch OpenRouter's public model list
    *  (and its provider data policies) on its own, at most once a day. When
    *  OFF no request is made to openrouter.ai unless the user presses the
@@ -144,12 +232,33 @@ export type Settings = {
   }
 }
 
-const DEFAULTS: Settings = {
+export const DEFAULT_SETTINGS: Settings = {
   updaterRemote: 'origin',
   disableThinkingOnGrounding: false,
   phase1AliasHints: false,
+  runSpendCapUsd: 0,
   reassembleQuotes: false,
   retrieveVaultKb: false,
+  reuseChunkReplies: false,
+  claudeCodeCacheLore: false,
+  loreCards: false,
+  sessionLedger: false,
+  carryLedger: false,
+  wholeSessionQuestions: false,
+  parallelPrep: true,
+  sessionRolls: false,
+  campaignWrapped: false,
+  wrappedReads: null,
+  wrappedReadsPaidBy: [],
+  wrappedReadsUsd: 0,
+  wrappedOffer: null,
+  vaultLink: null,
+  humour: NO_HUMOUR_TASTE,
+  contentChoices: null,
+  sharePlayerNames: false,
+  sessionNotes: true,
+  copyNotes: false,
+  serverRuns: true,
   autoUpdateModelList: true,
   claudeCodePlan: 'unknown',
   codexPlan: 'unknown',
@@ -166,9 +275,30 @@ function coerce(raw: unknown): Settings {
   // falls back to the safe-default OFF.
   const disableThinkingOnGrounding = obj.disableThinkingOnGrounding === true
   const phase1AliasHints = obj.phase1AliasHints === true
+  // A limit must be a finite number of at least one cent; anything else (a
+  // hand-edited string, a negative, NaN) means no limit rather than a wrong one.
+  const runSpendCapUsd =
+    typeof obj.runSpendCapUsd === 'number' && Number.isFinite(obj.runSpendCapUsd) && obj.runSpendCapUsd >= 0.01
+      ? Math.round(Math.min(obj.runSpendCapUsd, 100000) * 100) / 100
+      : 0
   const reassembleQuotes = obj.reassembleQuotes === true
   const retrieveVaultKb = obj.retrieveVaultKb === true
-  // Default ON: only an explicit false turns the automatic model-list update off.
+  const reuseChunkReplies = obj.reuseChunkReplies === true
+  const claudeCodeCacheLore = obj.claudeCodeCacheLore === true
+  const loreCards = obj.loreCards === true
+  const sessionLedger = obj.sessionLedger === true
+  const carryLedger = obj.carryLedger === true
+  const wholeSessionQuestions = obj.wholeSessionQuestions === true
+  const sessionRolls = obj.sessionRolls === true
+  const campaignWrapped = obj.campaignWrapped === true
+  // A yes ends with the add-on, whoever switched that off; a no stays.
+  const wrappedReads = obj.wrappedReads === false || (obj.wrappedReads === true && campaignWrapped) ? obj.wrappedReads : null
+  const { paidBy: wrappedReadsPaidBy, usd: wrappedReadsUsd } = yesIn(wrappedReads ? obj : null)
+  const wrappedOffer = typeof obj.wrappedOffer === 'string' && obj.wrappedOffer.length <= 100 ? obj.wrappedOffer : null
+  const vaultLink = typeof obj.vaultLink === 'boolean' ? obj.vaultLink : null
+  // Default ON, these: only an explicit false turns one off.
+  const parallelPrep = obj.parallelPrep !== false
+  const serverRuns = obj.serverRuns !== false
   const autoUpdateModelList = coerceAutoUpdateModelList(obj)
   // Closed unions — an unrecognised value snaps back to 'unknown'.
   const claudeCodePlan =
@@ -195,14 +325,35 @@ function coerce(raw: unknown): Settings {
     ? (obj.devTestMode as Record<string, unknown>)
     : {})
   const dtmEnabled = rawDtm.enabled === true
-  const rawMax = typeof rawDtm.maxChars === 'number' ? rawDtm.maxChars : DEFAULTS.devTestMode.maxChars
+  const rawMax = typeof rawDtm.maxChars === 'number' ? rawDtm.maxChars : DEFAULT_SETTINGS.devTestMode.maxChars
   const dtmMaxChars = Math.max(1000, Math.min(200000, Math.floor(rawMax)))
   return {
     updaterRemote,
     disableThinkingOnGrounding,
     phase1AliasHints,
+    runSpendCapUsd,
     reassembleQuotes,
     retrieveVaultKb,
+    reuseChunkReplies,
+    claudeCodeCacheLore,
+    loreCards,
+    sessionLedger,
+    carryLedger,
+    wholeSessionQuestions,
+    parallelPrep,
+    sessionRolls,
+    campaignWrapped,
+    wrappedReads,
+    wrappedReadsPaidBy,
+    wrappedReadsUsd,
+    wrappedOffer,
+    vaultLink,
+    humour: coerceHumourTaste(obj.humour),
+    contentChoices: coerceContentChoices(obj.contentChoices),
+    sharePlayerNames: obj.sharePlayerNames === true,
+    sessionNotes: obj.sessionNotes !== false,
+    copyNotes: obj.copyNotes === true,
+    serverRuns,
     autoUpdateModelList,
     claudeCodePlan,
     codexPlan,
@@ -211,24 +362,59 @@ function coerce(raw: unknown): Settings {
   }
 }
 
-export async function readSettings(): Promise<Settings> {
-  // appData.readJson rethrows on JSON-parse failures (only ENOENT is
-  // swallowed). A hand-edited settings.json with a stray comma must NOT
-  // bring the updater down — it would block all in-app updates. Swallow
-  // any read/parse error and fall back to defaults; the caller can
-  // re-write a clean copy via POST /api/settings whenever ready.
-  let raw: unknown = {}
-  try {
-    raw = await readJson<unknown>(settingsFile(), {})
-  } catch (err) {
-    console.warn('[api/settings] settings.json unreadable, using defaults:', (err as Error).message)
-  }
-  return coerce(raw)
+/** The settings in force, and why they are the defaults when the file on disk
+ *  could not be used. */
+async function loadSettings(): Promise<{ settings: Settings; problem?: SavedFileProblem }> {
+  const saved = await readSavedFile(settingsFile(), parseJsonObject)
+  if (saved.state === 'ok') return { settings: coerce(saved.value) }
+  if (saved.state === 'missing') return { settings: coerce({}) }
+  console.warn(`[api/settings] ${settingsFile()} is ${saved.state} (${saved.reason}), using defaults`)
+  return { settings: coerce({}), problem: saved.state }
 }
 
+watchSavedFile('settings', { file: settingsFile, check: async () => (await loadSettings()).problem })
+
+/** Never throws for a bad file: a hand-edited settings.json with a stray comma
+ *  must not bring the updater down, which would block every in-app update. */
+export async function readSettings(): Promise<Settings> {
+  return (await loadSettings()).settings
+}
+
+/** Saves happen one at a time, and a read waits for them: two quick changes
+ *  must not undo each other, and a run started right after one must see it. */
+let saving: Promise<unknown> = Promise.resolve()
+
 export async function writeSettings(patch: Partial<Settings>): Promise<Settings> {
-  const current = await readSettings()
+  return (await queueSave(patch)).next
+}
+
+/** `problem` is what was wrong with the file this save replaced. It takes its
+ *  place in the queue at once, so a read that arrives next waits for it. */
+function queueSave(patch: Partial<Settings>): Promise<{ next: Settings; problem?: SavedFileProblem }> {
+  const saved = saving.then(() => saveSettingsPatch(patch))
+  saving = saved.catch(() => {})
+  return saved
+}
+
+async function saveSettingsPatch(patch: Partial<Settings>): Promise<{ next: Settings; problem?: SavedFileProblem }> {
+  const { settings: current, problem } = await loadSettings()
+  if (problem === 'unreadable') {
+    throw new Error(
+      "Nothing was changed: Tomes can't open its settings file (settings.json) right now, and saving would " +
+        'replace the settings in it. Close any program using the file, check Tomes may read it, then try again.',
+    )
+  }
+  // A cost guard must not be switched off by a malformed value: an invalid
+  // limit keeps the one already saved (0 is the explicit "no limit").
+  const cap = patch.runSpendCapUsd
+  if (cap !== undefined && !(typeof cap === 'number' && Number.isFinite(cap) && (cap === 0 || cap >= 0.01))) {
+    patch = { ...patch, runSpendCapUsd: current.runSpendCapUsd }
+  }
   const next = coerce({ ...current, ...patch })
+  if (problem === 'damaged') {
+    const kept = await keepDamagedCopy(settingsFile())
+    console.warn(`[api/settings] kept the damaged settings file as ${kept} and started a new one`)
+  }
   await writeJson(settingsFile(), next)
   // Switching back to public invalidates any active dev-mode session.
   // The user has to re-authenticate to come back to dev. Switching TO
@@ -237,7 +423,7 @@ export async function writeSettings(patch: Partial<Settings>): Promise<Settings>
   if (next.updaterRemote === 'origin') {
     clearDevAuthSession()
   }
-  return next
+  return { next, problem }
 }
 
 // ----- Dev-mode session auth -----
@@ -292,7 +478,9 @@ export function settingsRouter(): Router {
   const router = express.Router()
 
   router.get('/', asyncRoute('api/settings GET', async (_req, res) => {
-    res.json(await readSettings())
+    await saving
+    const { settings, problem } = await loadSettings()
+    res.json(problem ? { ...settings, settingsProblem: problem } : settings)
   }))
 
   // Loopback-only: writes the `updaterRemote` field which feeds into
@@ -302,8 +490,10 @@ export function settingsRouter(): Router {
   // flip the persisted updater remote.
   router.post('/', loopbackOnly(), asyncRoute('api/settings POST', async (req, res) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Partial<Settings>
-    const next = await writeSettings(body)
-    res.json(next)
+    const { next, problem } = await queueSave(body)
+    // Cards already on screen still show the old file's values: say so, and
+    // they read again.
+    res.json(problem === 'damaged' ? { ...next, replacedDamagedFile: true } : next)
   }))
 
   // Dev-mode session auth. The body is { email: string }; we only
@@ -354,4 +544,4 @@ export function settingsRouter(): Router {
   return router
 }
 
-export { DEFAULTS as SETTINGS_DEFAULTS }
+export { DEFAULT_SETTINGS as SETTINGS_DEFAULTS }

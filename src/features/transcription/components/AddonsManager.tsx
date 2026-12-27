@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { BookOpen, CheckCircle2, Download, FlaskConical, Trash2 } from 'lucide-react'
 import { Button } from '@/platform/ui/button'
@@ -7,11 +7,30 @@ import { useAddons, type AddonEntry } from '@/platform/contexts/AddonContext'
 import { WhisperInstallPrecheck } from '@/features/transcription/components/WhisperPrereqs'
 import { openHelpDoc } from '@/features/help'
 import { readInstallEvents } from '@/features/transcription/lib/addonInstallStream'
+import { DESK } from '@/platform/lib/look'
+import { WHISPER_BUILT_IN_NOTE } from '@/features/transcription/lib/builtInWhisper'
+
+/** Restarting means different things on a desktop install and in a container;
+ *  the words are true in both. */
+const RESTART = "Restart Tusk's Tomes (in Docker, restart the container)"
+
+/** What an add-on is for, as the Desk look says it: what it does for the
+ *  user. What it needs is said when it is installed. */
+const wording = ({ name, displayName, description }: AddonEntry) =>
+  DESK && name === 'audio-addon'
+    ? {
+        name: 'Turn recordings into text',
+        about: 'Add a recording of your game, and Tomes writes down who said what. It runs on this computer, or through OpenRouter if you choose that.',
+      }
+    : { name: displayName, about: description }
 
 type LogEntry = { stream: 'stdout' | 'stderr'; line: string }
 type AddonOp = 'installing' | 'uninstalling' | null
 
-export function AddonsManager() {
+export function AddonsManager({ children }: {
+  /** What there is to choose about them, under the list. */
+  children?: ReactNode
+}) {
   const { addons, loading, refresh, setEnabled } = useAddons()
   const [ops, setOps] = useState<Record<string, AddonOp>>({})
   const [logs, setLogs] = useState<Record<string, LogEntry[]>>({})
@@ -53,7 +72,7 @@ export function AddonsManager() {
         } else if (event === 'done') {
           const exitCode = (data as { exitCode: number }).exitCode
           if (exitCode === 0) {
-            toast.success(`${addon.displayName} installed. Restart Tusk's Tomes to activate it.`)
+            toast.success(`${addon.displayName} installed. ${RESTART} to activate it.`)
             setPendingRestart(true)
           } else {
             toast.error(`${addon.displayName} installation failed — see the log above.`)
@@ -75,7 +94,7 @@ export function AddonsManager() {
     try {
       await setEnabled(addon.name, next)
       toast.success(
-        `${addon.displayName} ${next ? 'enabled' : 'disabled'}. Restart Tusk's Tomes for it to take effect.`,
+        `${addon.displayName} ${next ? 'enabled' : 'disabled'}. ${RESTART} for it to take effect.`,
       )
       setPendingRestart(true)
     } catch (err) {
@@ -93,7 +112,7 @@ export function AddonsManager() {
         const body = (await res.json()) as { error?: string }
         throw new Error(body.error ?? `HTTP ${res.status}`)
       }
-      toast.success(`${addon.displayName} uninstalled. Restart Tusk's Tomes to finish.`)
+      toast.success(`${addon.displayName} uninstalled. ${RESTART} to finish.`)
       setPendingRestart(true)
       clearLog(addon.name)
     } catch (err) {
@@ -106,7 +125,7 @@ export function AddonsManager() {
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="desk:hidden">
         <CardTitle>Add-ons</CardTitle>
         <CardDescription>
           Features that put real bytes on disk live here. Everything else —
@@ -114,10 +133,10 @@ export function AddonsManager() {
           is part of the app and configured from its own panel.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 desk:pt-6">
         {pendingRestart && (
           <div className="flex items-center justify-between rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm">
-            <span>Restart Tusk's Tomes for changes to take effect.</span>
+            <span>{RESTART} for changes to take effect.</span>
             <Button variant="ghost" size="sm" onClick={() => setPendingRestart(false)}>
               Dismiss
             </Button>
@@ -155,9 +174,9 @@ export function AddonsManager() {
             return (
               <div
                 key={addon.name}
-                className="space-y-2 rounded-md border border-border p-4"
+                className="space-y-2 rounded-md border border-border p-4 desk:border-0 desk:p-0"
               >
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start justify-between gap-4 max-sm:flex-wrap">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2 font-medium text-sm">
                       {intendedLive ? (
@@ -165,7 +184,7 @@ export function AddonsManager() {
                       ) : (
                         <Download className="h-4 w-4 text-muted-foreground" />
                       )}
-                      {addon.displayName}
+                      {wording(addon).name}
                       <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${statusClass}`}>
                         {statusLabel}
                       </span>
@@ -181,7 +200,7 @@ export function AddonsManager() {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground">{addon.description}</p>
+                    <p className="text-xs text-muted-foreground">{wording(addon).about}</p>
                     {addon.docSlug && (
                       <button
                         type="button"
@@ -193,13 +212,13 @@ export function AddonsManager() {
                       </button>
                     )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2 max-sm:shrink">
                     {addon.enabled && (
                       // Native checkbox styled as a switch. The role="switch"
                       // hint plus keyboard-toggleable input gives accessible
                       // semantics without pulling in a new component lib.
                       <label
-                        className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+                        className={DESK ? 'desk-check' : 'flex cursor-pointer items-center gap-2 text-xs text-muted-foreground'}
                         title="Enable or disable this add-on without uninstalling"
                       >
                         <input
@@ -208,12 +227,14 @@ export function AddonsManager() {
                           checked={addon.configEnabled}
                           disabled={isToggling || op !== null}
                           onChange={(e) => void toggle(addon, e.target.checked)}
-                          className="h-4 w-7 cursor-pointer appearance-none rounded-full bg-muted transition-colors checked:bg-green-500/70 disabled:opacity-50"
+                          className={DESK ? undefined : "h-4 w-7 cursor-pointer appearance-none rounded-full bg-muted transition-colors checked:bg-green-500/70 disabled:opacity-50"}
                         />
                         {addon.configEnabled ? 'On' : 'Off'}
                       </label>
                     )}
-                    {addon.enabled ? (
+                    {addon.enabled && addon.removable === false ? (
+                      <span className="max-w-xs text-xs text-muted-foreground">{WHISPER_BUILT_IN_NOTE}</span>
+                    ) : addon.enabled ? (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -282,6 +303,7 @@ export function AddonsManager() {
             )
           })
         )}
+        {children}
       </CardContent>
     </Card>
   )

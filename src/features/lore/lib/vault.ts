@@ -1,7 +1,7 @@
 // React-side client for /api/vault — pairing detection + chronicle
 // export to the sister project Tusk's Vault.
 
-import { apiJson } from '@/platform/apiClient'
+import { apiJson } from '@shared/engine/platform/apiClient'
 
 export type VaultPairStatus = {
   paired: boolean
@@ -10,6 +10,9 @@ export type VaultPairStatus = {
   loreDirWritable?: boolean
   source: 'env' | 'sibling' | 'none'
   notes?: string[]
+  /** `off`: the user switched it off, so nothing was looked for.
+   *  `not-found`: they chose nothing, and there is no Vault here. */
+  link: 'on' | 'off' | 'not-found' | 'by-folder'
 }
 
 export async function getVaultPairStatus(): Promise<VaultPairStatus> {

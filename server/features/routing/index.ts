@@ -3,4 +3,4 @@
 // (rule d in engineering/tests/boundaries.test.ts). It re-exports only what
 // they use; an import that would loop back through here stays deep and is
 // listed, with its reason, in engineering/tests/boundaries.allowlist.json.
-export { routingRouter } from './routes/routing.js'
+export { DEFAULT_ROUTING, routingRouter } from './routes/routing.js'

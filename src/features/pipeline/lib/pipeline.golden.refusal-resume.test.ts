@@ -24,6 +24,7 @@ import {
 
 vi.mock('@google/genai', async () => (await import('./__golden__/harness')).genaiMockFactory())
 vi.mock('openai', async () => (await import('./__golden__/harness')).openaiMockFactory())
+vi.mock('@shared/engine/pipeline/exampleNames', async () => (await import('./__golden__/harness')).exampleNamesMockFactory())
 
 const TRANSCRIPT = buildGoldenTranscript()
 
@@ -110,7 +111,7 @@ async function checkpointRoundTrip(
   args: { state: any; phaseNumeric: 1 | 3; inputSnapshot?: any; runId: string },
 ) {
   const { mods } = world
-  const doc = await (await import('../../routing/lib/routing')).getRouting()
+  const doc = await (await import('@shared/engine/routing/routing')).getRouting()
   const cp = mods.buildCheckpoint.buildCheckpoint({
     snapshot: { state: args.state, campaign: 'Golden Campaign', sessionNumber: 7 },
     runId: args.runId,
@@ -253,7 +254,7 @@ async function pausePhase3(world: World): Promise<Paused> {
   return { checkpoint, action, preEvents: cap.events }
 }
 
-/** Mirrors RefinementTool.runFromResumeAction for phases 1 and 3. */
+/** Mirrors resumeRun for phases 1 and 3. */
 async function resume(world: World, paused: Paused) {
   const { mods } = world
   const { checkpoint, action } = paused
@@ -263,7 +264,7 @@ async function resume(world: World, paused: Paused) {
   world.rec.segment = 'resume'
 
   const flow = async () => {
-    const currentRouting = await (await import('../../routing/lib/routing')).getRouting()
+    const currentRouting = await (await import('@shared/engine/routing/routing')).getRouting()
     const dispatchProvider = currentRouting.lastSelectedProvider!
     const session = await sessions.buildSession(dispatchProvider, { geminiTier: currentRouting.geminiTier })
     const originalSession = await sessions.buildSession(checkpoint.routing.lastSelectedProvider, {

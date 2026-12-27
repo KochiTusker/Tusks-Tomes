@@ -1,4 +1,4 @@
-// Detection and choice of the shared lore folder.
+// Detection and choice of the Output folder (the shared lore folder).
 //
 // The folder is the single source of truth that both Tusk's Tomes and
 // Tusk's Vault read from, and the place Tomes saves everything it makes.
@@ -10,6 +10,8 @@
 import path from 'node:path'
 import { promises as fs } from 'node:fs'
 import { ensureWritable } from '../../../platform/fsProbe.js'
+import { dataDir } from '../../../platform/appData.js'
+import { caseInsensitiveFolders, realFolderPath, sameOrInside } from './source/outputOverlap.js'
 import {
   initialiseLoreFolder,
   isLoreFolder,
@@ -18,6 +20,8 @@ import {
   writeChosenLorePath,
   type LoreRootSource,
 } from '../../../platform/loreRoot.js'
+import { folderByLine, keptInside } from '../../../platform/keptInside.js'
+import type { StartedWith } from '../../../../shared/contracts/keptInside.js'
 
 export { LORE_MARKER_FILENAME, LORE_MARKER_VERSION } from '../../../platform/loreRoot.js'
 
@@ -36,11 +40,15 @@ export type LoreStatus = {
   writable?: boolean
   /** How we found the folder. */
   source: LoreRootSource | 'none'
+  /** The folder is storage of Tomes' own, not one on the owner's computer. */
+  inside?: StartedWith
+  /** A folder on this computer, given in the pasted line that started Tomes. */
+  byLine?: StartedWith
   /** Diagnostics for the UI: why a configured location was passed over. */
   notes?: string[]
 }
 
-async function countDocxFiles(dir: string): Promise<number> {
+export async function countDocxFiles(dir: string): Promise<number> {
   let count = 0
   let entries: import('node:fs').Dirent[]
   try {
@@ -67,6 +75,8 @@ async function statusFor(
   const sessionsDir = path.join(loreRoot, 'Sessions')
   const writable = await ensureWritable(sessionsDir)
   const sessionsCount = await countDocxFiles(sessionsDir)
+  const inside = source === 'env' ? keptInside() : null
+  const byLine = source === 'env' ? folderByLine() : null
   return {
     found: true,
     loreRoot,
@@ -75,6 +85,8 @@ async function statusFor(
     sessionsCount,
     writable,
     source,
+    ...(inside ? { inside } : {}),
+    ...(byLine ? { byLine } : {}),
     ...(notes.length > 0 ? { notes } : {}),
   }
 }
@@ -123,6 +135,14 @@ export async function previewLoreChoice(picked: unknown): Promise<LoreChoicePrev
   } catch {
     return { ok: false, error: `"${dir}" doesn't exist or can't be opened.` }
   }
+  // The Output folder is for the owner's own files. Tomes' data directory
+  // (settings, keys, the copies of a folder read in the browser) is storage
+  // the app owns, and in a container it is storage that may never reach the
+  // owner's disk, so a chronicle saved there would be saved nowhere they can
+  // open it.
+  if (sameOrInside(await realFolderPath(dir), await realFolderPath(dataDir()), caseInsensitiveFolders())) {
+    return { ok: false, error: "That folder is inside Tusk's Tomes' own storage. Choose a folder on your computer's disk." }
+  }
   return { ok: true, action: (await isLoreFolder(dir)) ? 'use' : 'create', target: dir }
 }
 
@@ -140,11 +160,4 @@ export async function chooseLoreFolder(
   }
   await writeChosenLorePath(preview.target)
   return { ok: true, action: preview.action, status }
-}
-
-/** Forget the chosen folder. Nothing on disk changes; Tomes then has no lore
- *  folder until one is chosen (or TUSKS_LORE_DIR names one). */
-export async function clearChosenLoreFolder(): Promise<LoreStatus> {
-  await writeChosenLorePath(null)
-  return detectLore()
 }

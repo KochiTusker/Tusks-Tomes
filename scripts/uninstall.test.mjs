@@ -157,6 +157,7 @@ test('honours standard env-paths layout (brand segment present)', () => {
   try {
     mkdirSync(goodRoot, { recursive: true })
     writeFileSync(join(goodRoot, 'settings.json'), '{}')
+    writeFileSync(join(goodRoot, 'settings.json.damaged-2026-01-01T00-00-00-000Z'), '{')
     const result = runUninstall({ TUSKS_CONFIG_DIR: goodRoot })
     if (result.status !== 0) {
       const err = new Error(`expected success, got exit ${result.status}`)
@@ -167,6 +168,11 @@ test('honours standard env-paths layout (brand segment present)', () => {
     const combined = result.stdout + '\n' + result.stderr
     if (combined.includes('SAFETY ABORT')) {
       const err = new Error('safety check fired on a legitimate tusks-tomes path')
+      err.stdout = result.stdout
+      throw err
+    }
+    if (!combined.includes('Settings (damaged copy)')) {
+      const err = new Error('the kept copy of a damaged settings file was not listed for removal')
       err.stdout = result.stdout
       throw err
     }

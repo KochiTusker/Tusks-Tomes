@@ -4,12 +4,11 @@
 // they use; an import that would loop back through here stays deep and is
 // listed, with its reason, in engineering/tests/boundaries.allowlist.json.
 export { GuardrailsCard } from './components/GuardrailsCard'
+export { saveContentChoices, takeUpContentChoices } from './lib/keepContentChoices'
 export {
   getClaudeFailsafeEnabled,
   getFailsafeTarget,
   setClaudeFailsafeEnabled,
   setFailsafeTarget,
-} from './lib/claudeFailsafe'
-export { FAILSAFE_TARGETS } from './lib/failsafeTargets'
-export type { FailsafeTarget } from './lib/failsafeTargets'
-export { getGuardrails } from './lib/guardrails'
+} from '@shared/engine/guardrails/claudeFailsafe'
+export { FAILSAFE_TARGETS } from '@shared/engine/guardrails/failsafeTargets'

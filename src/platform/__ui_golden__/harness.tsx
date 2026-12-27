@@ -12,6 +12,14 @@ import { buildRoutes, type Route, type ScenarioOptions } from './fixtures'
 import { toastLog } from './sonnerMock'
 import { serialize } from './serialize'
 
+// Every mount resets the module registry and evaluates the whole app afresh
+// (mountApp below), so one test here costs several seconds even on an idle
+// machine. While the full suite runs on every core, the first mount in a file
+// can pass the suite-wide 20s timeout, and its leftover state then fails every
+// later test in that file. The files that use this harness get a timeout sized
+// for that cost; a genuinely hung test still fails, only later.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
+
 // The snapshots were recorded with en-GB formatting (09/03/2026). Under another
 // default locale, en-US for one (3/9/2026), an unpadded month runs straight into
 // the text before it ("Session 3" + "3/9/2026"), and the date mask in
@@ -119,6 +127,9 @@ export function installScenario(opts: ScenarioOptions): Scenario {
   installBrowserGaps()
   freezeNondeterminism()
   localStorage.clear()
+  // The goldens hold the old tabs, which anyone can still go back to. A test of
+  // Desk, the look Tomes opens in, says so (App.desk.test.tsx).
+  localStorage.setItem('look', 'today')
   toastLog.length = 0
   const routes = buildRoutes(opts)
   const calls: FetchCall[] = []
@@ -225,7 +236,7 @@ export async function mountApp(scenario: Scenario) {
   const { default: App } = await import('@/App')
   const { AppErrorBoundary } = await import('@/platform/components/AppErrorBoundary')
   const { AddonProvider } = await import('@/platform/contexts/AddonContext')
-  const { ensureProvidersInitialized } = await import('@/features/providers/lib/providers')
+  const { ensureProvidersInitialized } = await import('@shared/engine/providers/providers/index')
   void ensureProvidersInitialized()
   const user = userEvent.setup()
   const utils = rtl.render(

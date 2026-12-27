@@ -1,7 +1,7 @@
 // React-side client for local-LLM detection + probes. Wraps the server
 // endpoints at /api/local-llm/*.
 
-import { apiJson } from '@/platform/apiClient'
+import { apiJson } from '@shared/engine/platform/apiClient'
 import type { Backend, ProbeResult } from '@shared/contracts/localLLM'
 
 export type { Backend, ProbeResult }

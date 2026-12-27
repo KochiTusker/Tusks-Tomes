@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express'
+import type { SavedFileId, SavedFileProblem } from '../../shared/contracts/savedFileProblem.js'
 import { readJson, writeJson } from './appData.js'
+import { beforeReplacing, parseJsonObject, readSavedFile, SavedFileUnavailableError, watchSavedFile } from './savedFile.js'
 import { slog } from './slog.js'
 
 /**
@@ -9,6 +11,9 @@ import { slog } from './slog.js'
  * - `persistSeedOnRead`: whether reading an absent file writes the seed to disk
  *   (default true). A document the user could lose to a missing file keeps the
  *   seed in memory only, so a plain GET never writes over anything.
+ * - `savedAs`: the user would hate to lose this document. One that is damaged or
+ *   will not open is named in the screen's notice and refused in plain words;
+ *   a save keeps a copy of a damaged one first (server/platform/savedFile.ts).
  * - `write`: how the document is saved (default `writeJson`); a document that
  *   would hurt to lose passes the backed-up writer.
  * - `migrate`: an old on-disk shape rewritten before sanitizing. When it reports
@@ -19,6 +24,7 @@ export interface DocumentStoreOptions<T> {
   seed: () => T
   sanitize: (input: unknown) => T
   persistSeedOnRead?: boolean
+  savedAs?: SavedFileId
   write?: (file: string, doc: unknown) => Promise<void>
   migrate?: (existing: T) => { doc: T; changed: boolean; onChanged?: () => void }
 }
@@ -32,9 +38,17 @@ export interface DocumentStore<T> {
 export function createDocumentStore<T>(opts: DocumentStoreOptions<T>): DocumentStore<T> {
   const write = opts.write ?? writeJson
   const persistSeedOnRead = opts.persistSeedOnRead ?? true
+  const { savedAs } = opts
+  async function problem(): Promise<SavedFileProblem | undefined> {
+    const saved = await readSavedFile(opts.file(), parseJsonObject)
+    return saved.state === 'ok' || saved.state === 'missing' ? undefined : saved.state
+  }
+  if (savedAs) watchSavedFile(savedAs, { file: opts.file, check: problem })
   return {
     async load() {
       const file = opts.file()
+      const found = savedAs ? await problem() : undefined
+      if (savedAs && found) throw new SavedFileUnavailableError(savedAs, found)
       // readJson returns null ONLY when the file is absent (it rethrows on
       // parse and permission errors), so an absent file is the sole path to the seed.
       const existing = await readJson<T | null>(file, null)
@@ -52,6 +66,7 @@ export function createDocumentStore<T>(opts: DocumentStoreOptions<T>): DocumentS
       return opts.sanitize(doc)
     },
     async save(doc) {
+      if (savedAs) await beforeReplacing(savedAs, opts.file(), await problem())
       await write(opts.file(), doc)
     },
   }

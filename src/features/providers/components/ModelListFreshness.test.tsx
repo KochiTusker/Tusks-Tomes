@@ -13,13 +13,14 @@ const toastMock = vi.hoisted(() => ({
 vi.mock('sonner', () => ({ toast: toastMock }))
 
 const getCatalogue = vi.hoisted(() => vi.fn())
-vi.mock('@/features/providers/lib/openrouterModelsClient', () => ({ getOpenRouterCatalogue: getCatalogue }))
+vi.mock('@shared/engine/providers/openrouterModelsClient', () => ({ getOpenRouterCatalogue: getCatalogue }))
 
 const probe = vi.hoisted(() => vi.fn())
-vi.mock('@/features/providers/lib/providerSettings', () => ({ probeProviderKey: probe }))
+const codexRecheck = vi.hoisted(() => vi.fn())
+vi.mock('@shared/engine/providers/providerSettings', () => ({ probeProviderKey: probe, recheckCodexModels: codexRecheck }))
 
 import { ModelListFreshness } from './ModelListFreshness'
-import type { CloudKeyOption } from '@/features/providers/lib/cloudKeys'
+import type { CloudKeyOption } from '@shared/engine/providers/cloudKeys'
 
 function opt(id: CloudKeyOption['id']): CloudKeyOption {
   return { id, provider: 'openrouter', label: id, short: id, slot: 'openrouter' }
@@ -130,10 +131,14 @@ describe('ModelListFreshness', () => {
     expect(probe).toHaveBeenCalledWith('gemini')
   })
 
-  it('shows Codex as a built-in list with no button', () => {
-    render(<ModelListFreshness cloudKeyOptions={[opt('codex')]} availability={{}} />)
-    expect(screen.getByText('built-in list, updated with the app')).toBeTruthy()
-    expect(screen.queryByRole('button')).toBeNull()
+  it('asks Codex again on Re-check, and says when it does not answer', async () => {
+    const list = { fetchedAt: OLD, advertised: ['default', 'gpt-a'], probed: [] }
+    codexRecheck.mockResolvedValueOnce({ codex: { ...list, fetchedAt: NEWER } }).mockResolvedValueOnce({ codex: list })
+    render(<ModelListFreshness cloudKeyOptions={[opt('codex')]} availability={{ codex: list }} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Re-check Codex' }))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Codex: 2 models.'))
+    await userEvent.click(screen.getByRole('button', { name: 'Re-check Codex' }))
+    await waitFor(() => expect(toastMock.warning).toHaveBeenCalledWith(expect.stringContaining('did not answer')))
   })
 })
 

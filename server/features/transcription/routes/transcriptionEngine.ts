@@ -8,79 +8,40 @@
 // The status answer gathers the two things that choice depends on:
 //   - the key: present, accepted by OpenRouter, and backed by credit (a free
 //     tier key cannot buy Whisper)
-//   - the models: every speech model OpenRouter lists, and what each
-//     provider charges per audio hour today (providers/openrouterSpeech.ts)
+//   - the models: every speech model Tomes can use, with what each costs per
+//     audio hour today (providers/openrouterSpeech.ts)
 
 import express, { type RequestHandler, type Router } from 'express'
-import path from 'node:path'
-import { configDir } from '../../../platform/appData.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
-import { createDocumentStore, rejectNonObjectBody } from '../../../platform/documentStore.js'
+import { rejectNonObjectBody } from '../../../platform/documentStore.js'
 import { isLoopbackSource, loopbackOnly } from '../../../platform/loopbackGate.js'
-import { loadKeys, speechModels } from '../../providers/index.js'
+import { speechModels } from '../../providers/index.js'
+import { stopAllListening, whyNoLaughter } from '../services/reactions/laughter.js'
+import { ensureLaughterModel } from '../services/reactions/laughterModel.js'
 import { cloudGpuBucket } from '../services/whisper/invokeCloudGpu.js'
 import {
-  CLOUD_CONCURRENCY_MAX,
-  CLOUD_CONCURRENCY_MIN,
+  engineConfigStore,
+  OPENROUTER_API,
+  openRouterKey,
+  readEngineConfig,
+  sanitizeEngineConfig,
+} from '../services/whisper/engineConfig.js'
+import {
   DEFAULT_TRANSCRIPTION_ENGINE,
   type CloudKeyState,
   type TranscriptionEngineConfig,
   type TranscriptionEngineStatus,
 } from '../../../../shared/contracts/transcriptionEngine.js'
 
-export const OPENROUTER_API = 'https://openrouter.ai/api/v1'
-
-export function transcriptionEngineFile(): string {
-  return path.join(configDir(), 'transcription-engine.json')
-}
-
-export function sanitizeEngineConfig(input: unknown): TranscriptionEngineConfig {
-  const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
-  const concurrency = Math.round(Number(raw.cloudConcurrency))
-  return {
-    version: 1,
-    engine: raw.engine === 'openrouter' ? 'openrouter' : 'local',
-    cutSilence: raw.cutSilence === true,
-    cloudConcurrency: Number.isFinite(concurrency)
-      ? Math.min(CLOUD_CONCURRENCY_MAX, Math.max(CLOUD_CONCURRENCY_MIN, concurrency))
-      : DEFAULT_TRANSCRIPTION_ENGINE.cloudConcurrency,
-    // A model id is `vendor/name`, optionally with a `:variant`. Anything
-    // else falls back to the tested default rather than reaching the URL.
-    cloudModel:
-      typeof raw.cloudModel === 'string' && /^[a-z0-9-]+\/[a-z0-9._-]+(:[a-z0-9-]+)?$/i.test(raw.cloudModel)
-        ? raw.cloudModel
-        : DEFAULT_TRANSCRIPTION_ENGINE.cloudModel,
-  }
-}
-
-const store = createDocumentStore<TranscriptionEngineConfig>({
-  file: transcriptionEngineFile,
-  seed: () => ({ ...DEFAULT_TRANSCRIPTION_ENGINE }),
-  sanitize: sanitizeEngineConfig,
-  // A plain read must not create a file: absent means "never chosen", which
-  // is the local default.
-  persistSeedOnRead: false,
-})
-
-export function readEngineConfig(): Promise<TranscriptionEngineConfig> {
-  return store.load()
-}
-
 // ----- the key -----
 
 const KEY_TTL_MS = 5 * 60_000
 let keyCache: { at: number; key: string; result: { state: CloudKeyState; message: string } } | undefined
 
-/** The saved OpenRouter key, or null. Never logged. */
-export async function openRouterKey(): Promise<string | null> {
-  const keys = await loadKeys()
-  return keys.openrouter?.trim() || null
-}
-
 /** What OpenRouter's /key answer says about paying for Whisper. Pure. */
 export function judgeKey(status: number, body: unknown): { state: CloudKeyState; message: string } {
   if (status === 401 || status === 403) {
-    return { state: 'invalid', message: 'OpenRouter did not accept the saved key. Paste a current key in Settings → Providers.' }
+    return { state: 'invalid', message: 'OpenRouter did not accept the saved key. Paste a current key in Settings.' }
   }
   if (status < 200 || status >= 300) {
     return { state: 'unknown', message: `OpenRouter answered ${status} when the key was checked. Try again in a minute.` }
@@ -109,7 +70,7 @@ export function judgeKey(status: number, body: unknown): { state: CloudKeyState;
 export async function checkKey(force = false): Promise<{ state: CloudKeyState; message: string }> {
   const key = await openRouterKey()
   if (!key) {
-    return { state: 'missing', message: 'Add an OpenRouter key in Settings → Providers to use cloud transcription.' }
+    return { state: 'missing', message: 'Add an OpenRouter key in Settings to use cloud transcription.' }
   }
   if (!force && keyCache && keyCache.key === key && Date.now() - keyCache.at < KEY_TTL_MS) return keyCache.result
   try {
@@ -164,7 +125,7 @@ async function status(opts: { details?: boolean; forceKey?: boolean } = {}): Pro
       modelsFallback: false,
     }
   }
-  const [key, { models, fallback }] = await Promise.all([checkKey(opts.forceKey), speechModels()])
+  const [key, { models, fallback }] = await Promise.all([checkKey(opts.forceKey), speechModels(opts.forceKey)])
   return { config, cloudGpu, key, models, modelsFallback: fallback }
 }
 
@@ -189,9 +150,21 @@ export function transcriptionEngineRouter(): Router {
 
   router.put('/', loopbackOnly(), asyncRoute('transcription-engine PUT', async (req, res) => {
     if (rejectNonObjectBody(req, res, 'transcriptionEngine')) return
+    // The model arrives before the switch reads as on, so "on" always works.
+    if (sanitizeEngineConfig(req.body).laughter && !(await readEngineConfigOrDefaults()).laughter) {
+      const missing = await whyNoLaughter()
+      if (missing) return void res.status(409).json({ error: missing })
+      try {
+        await ensureLaughterModel()
+      } catch (err) {
+        return void res.status(502).json({ error: (err as Error).message })
+      }
+    }
+    // Read after the download, which another setting may have been saved during.
     const current = await readEngineConfigOrDefaults()
     const next = sanitizeEngineConfig({ ...current, ...(req.body as object) })
-    await store.save(next)
+    await engineConfigStore.save(next)
+    if (!next.laughter) await stopAllListening()
     // Saving a local-only setting asks nothing of OpenRouter either, unless
     // the panel is already showing the key and prices (?details=1).
     res.json(await status({ details: req.query.details === '1' }))

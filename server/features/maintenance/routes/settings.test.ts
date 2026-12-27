@@ -1,3 +1,4 @@
+import type { Payer } from '../../../../shared/wrapped/readingYes.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
@@ -66,7 +67,7 @@ async function withSettingsServer<T>(
 describe('readSettings', () => {
   it('returns the default updaterRemote="origin" when no file exists', async () => {
     const { readSettings } = await import('./settings.js')
-    expect(await readSettings()).toEqual({ updaterRemote: 'origin', disableThinkingOnGrounding: false, phase1AliasHints: false, reassembleQuotes: false, retrieveVaultKb: false, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
+    expect(await readSettings()).toEqual({ updaterRemote: 'origin', disableThinkingOnGrounding: false, phase1AliasHints: false, runSpendCapUsd: 0, reassembleQuotes: false, retrieveVaultKb: false, reuseChunkReplies: false, claudeCodeCacheLore: false, loreCards: false, sessionLedger: false, carryLedger: false, wholeSessionQuestions: false, parallelPrep: true, sessionRolls: false, campaignWrapped: false, wrappedReads: null, wrappedReadsPaidBy: [], wrappedReadsUsd: 0, wrappedOffer: null, vaultLink: null, humour: { level: '', ideas: [], notes: '' }, contentChoices: null, sharePlayerNames: false, sessionNotes: true, copyNotes: false, serverRuns: true, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
   })
 
   it('reads a persisted "dev" setting back', async () => {
@@ -76,7 +77,7 @@ describe('readSettings', () => {
       'utf8',
     )
     const { readSettings } = await import('./settings.js')
-    expect(await readSettings()).toEqual({ updaterRemote: 'dev', disableThinkingOnGrounding: false, phase1AliasHints: false, reassembleQuotes: false, retrieveVaultKb: false, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
+    expect(await readSettings()).toEqual({ updaterRemote: 'dev', disableThinkingOnGrounding: false, phase1AliasHints: false, runSpendCapUsd: 0, reassembleQuotes: false, retrieveVaultKb: false, reuseChunkReplies: false, claudeCodeCacheLore: false, loreCards: false, sessionLedger: false, carryLedger: false, wholeSessionQuestions: false, parallelPrep: true, sessionRolls: false, campaignWrapped: false, wrappedReads: null, wrappedReadsPaidBy: [], wrappedReadsUsd: 0, wrappedOffer: null, vaultLink: null, humour: { level: '', ideas: [], notes: '' }, contentChoices: null, sharePlayerNames: false, sessionNotes: true, copyNotes: false, serverRuns: true, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
   })
 
   // Security guard: the persisted value flows into `git fetch <remote>`,
@@ -90,7 +91,7 @@ describe('readSettings', () => {
       'utf8',
     )
     const { readSettings } = await import('./settings.js')
-    expect(await readSettings()).toEqual({ updaterRemote: 'origin', disableThinkingOnGrounding: false, phase1AliasHints: false, reassembleQuotes: false, retrieveVaultKb: false, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
+    expect(await readSettings()).toEqual({ updaterRemote: 'origin', disableThinkingOnGrounding: false, phase1AliasHints: false, runSpendCapUsd: 0, reassembleQuotes: false, retrieveVaultKb: false, reuseChunkReplies: false, claudeCodeCacheLore: false, loreCards: false, sessionLedger: false, carryLedger: false, wholeSessionQuestions: false, parallelPrep: true, sessionRolls: false, campaignWrapped: false, wrappedReads: null, wrappedReadsPaidBy: [], wrappedReadsUsd: 0, wrappedOffer: null, vaultLink: null, humour: { level: '', ideas: [], notes: '' }, contentChoices: null, sharePlayerNames: false, sessionNotes: true, copyNotes: false, serverRuns: true, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
   })
 
   it('survives a malformed settings.json (treats as missing)', async () => {
@@ -99,16 +100,24 @@ describe('readSettings', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { readSettings } = await import('./settings.js')
     // A hand-edited / corrupted settings.json must NOT block the
-    // updater. readSettings catches the parse failure and falls back
-    // to defaults; the user can fix the file via POST /api/settings
-    // (or by deleting it) whenever they like.
-    await expect(readSettings()).resolves.toEqual({ updaterRemote: 'origin', disableThinkingOnGrounding: false, phase1AliasHints: false, reassembleQuotes: false, retrieveVaultKb: false, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
+    // updater: readSettings falls back to defaults.
+    await expect(readSettings()).resolves.toEqual({ updaterRemote: 'origin', disableThinkingOnGrounding: false, phase1AliasHints: false, runSpendCapUsd: 0, reassembleQuotes: false, retrieveVaultKb: false, reuseChunkReplies: false, claudeCodeCacheLore: false, loreCards: false, sessionLedger: false, carryLedger: false, wholeSessionQuestions: false, parallelPrep: true, sessionRolls: false, campaignWrapped: false, wrappedReads: null, wrappedReadsPaidBy: [], wrappedReadsUsd: 0, wrappedOffer: null, vaultLink: null, humour: { level: '', ideas: [], notes: '' }, contentChoices: null, sharePlayerNames: false, sessionNotes: true, copyNotes: false, serverRuns: true, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
+  })
+
+  it('turns server runs on for settings saved before they existed, and leaves a choice alone', async () => {
+    const { readSettings } = await import('./settings.js')
+    const file = path.join(WORK, 'settings.json')
+    const older = { phase1AliasHints: true, runSpendCapUsd: 2, claudeCodePlan: 'max5x' }
+    await fs.writeFile(file, JSON.stringify(older), 'utf8')
+    expect(await readSettings()).toMatchObject({ ...older, serverRuns: true })
+    await fs.writeFile(file, JSON.stringify({ ...older, serverRuns: false }), 'utf8')
+    expect(await readSettings()).toMatchObject({ ...older, serverRuns: false })
   })
 
   it('treats null or non-object roots as empty', async () => {
     await fs.writeFile(path.join(WORK, 'settings.json'), 'null', 'utf8')
     const { readSettings } = await import('./settings.js')
-    expect(await readSettings()).toEqual({ updaterRemote: 'origin', disableThinkingOnGrounding: false, phase1AliasHints: false, reassembleQuotes: false, retrieveVaultKb: false, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
+    expect(await readSettings()).toEqual({ updaterRemote: 'origin', disableThinkingOnGrounding: false, phase1AliasHints: false, runSpendCapUsd: 0, reassembleQuotes: false, retrieveVaultKb: false, reuseChunkReplies: false, claudeCodeCacheLore: false, loreCards: false, sessionLedger: false, carryLedger: false, wholeSessionQuestions: false, parallelPrep: true, sessionRolls: false, campaignWrapped: false, wrappedReads: null, wrappedReadsPaidBy: [], wrappedReadsUsd: 0, wrappedOffer: null, vaultLink: null, humour: { level: '', ideas: [], notes: '' }, contentChoices: null, sharePlayerNames: false, sessionNotes: true, copyNotes: false, serverRuns: true, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
   })
 })
 
@@ -126,8 +135,23 @@ describe('writeSettings', () => {
   it('persists updaterRemote="dev" to disk', async () => {
     const { writeSettings, readSettings } = await import('./settings.js')
     const result = await writeSettings({ updaterRemote: 'dev' })
-    expect(result).toEqual({ updaterRemote: 'dev', disableThinkingOnGrounding: false, phase1AliasHints: false, reassembleQuotes: false, retrieveVaultKb: false, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
-    expect(await readSettings()).toEqual({ updaterRemote: 'dev', disableThinkingOnGrounding: false, phase1AliasHints: false, reassembleQuotes: false, retrieveVaultKb: false, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
+    expect(result).toEqual({ updaterRemote: 'dev', disableThinkingOnGrounding: false, phase1AliasHints: false, runSpendCapUsd: 0, reassembleQuotes: false, retrieveVaultKb: false, reuseChunkReplies: false, claudeCodeCacheLore: false, loreCards: false, sessionLedger: false, carryLedger: false, wholeSessionQuestions: false, parallelPrep: true, sessionRolls: false, campaignWrapped: false, wrappedReads: null, wrappedReadsPaidBy: [], wrappedReadsUsd: 0, wrappedOffer: null, vaultLink: null, humour: { level: '', ideas: [], notes: '' }, contentChoices: null, sharePlayerNames: false, sessionNotes: true, copyNotes: false, serverRuns: true, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
+    expect(await readSettings()).toEqual({ updaterRemote: 'dev', disableThinkingOnGrounding: false, phase1AliasHints: false, runSpendCapUsd: 0, reassembleQuotes: false, retrieveVaultKb: false, reuseChunkReplies: false, claudeCodeCacheLore: false, loreCards: false, sessionLedger: false, carryLedger: false, wholeSessionQuestions: false, parallelPrep: true, sessionRolls: false, campaignWrapped: false, wrappedReads: null, wrappedReadsPaidBy: [], wrappedReadsUsd: 0, wrappedOffer: null, vaultLink: null, humour: { level: '', ideas: [], notes: '' }, contentChoices: null, sharePlayerNames: false, sessionNotes: true, copyNotes: false, serverRuns: true, autoUpdateModelList: true, claudeCodePlan: 'unknown', codexPlan: 'unknown', perPhaseThinking: {}, devTestMode: { enabled: false, maxChars: 24000 } })
+  })
+
+  it('keeps what a yes to reading each new session covers, and ends it with the add-on', async () => {
+    const { writeSettings, readSettings } = await import('./settings.js')
+    const yes = { wrappedReads: true, wrappedReadsPaidBy: ['openrouter', 'somebody'] as Payer[], wrappedReadsUsd: 0.2 }
+    const kept = { ...yes, wrappedReadsPaidBy: ['openrouter'] }
+    await writeSettings({ campaignWrapped: true, ...yes })
+    expect(await readSettings()).toMatchObject(kept)
+    await writeSettings({ campaignWrapped: false })
+    expect(await readSettings()).toMatchObject({ wrappedReads: null, wrappedReadsPaidBy: [], wrappedReadsUsd: 0 })
+    await writeSettings({ campaignWrapped: true })
+    expect((await readSettings()).wrappedReads).toBeNull()
+    await writeSettings({ wrappedReads: false })
+    await writeSettings({ campaignWrapped: false })
+    expect((await readSettings()).wrappedReads).toBe(false)
   })
 
   it('drops an invalid value silently and writes the safe default', async () => {
@@ -442,6 +466,114 @@ describe('POST /api/settings — switch-to-public auto-clears the grant', () => 
       // git operations would use origin, not dev, until the grant is
       // explicitly issued via /dev-auth.
       expect(await mod.effectiveUpdaterRemote()).toBe('origin')
+    })
+  })
+})
+
+describe('runSpendCapUsd', () => {
+  it('defaults to no limit and keeps a sensible limit', async () => {
+    await withSettingsServer(async (_url, mod) => {
+      expect((await mod.readSettings()).runSpendCapUsd).toBe(0)
+      expect((await mod.writeSettings({ runSpendCapUsd: 2.5 })).runSpendCapUsd).toBe(2.5)
+    })
+  })
+
+  it('keeps the saved limit when a later write carries a nonsense one', async () => {
+    await withSettingsServer(async (_url, mod) => {
+      await mod.writeSettings({ runSpendCapUsd: 4 })
+      for (const bad of [-3, 0.001, '5', null, NaN]) {
+        expect((await mod.writeSettings({ runSpendCapUsd: bad as never })).runSpendCapUsd).toBe(4)
+      }
+      expect((await mod.writeSettings({ runSpendCapUsd: 0 })).runSpendCapUsd).toBe(0)
+    })
+  })
+
+  it('turns a nonsense limit into no limit rather than a wrong one', async () => {
+    await withSettingsServer(async (_url, mod) => {
+      for (const bad of [-3, 0.001, '5', null, NaN]) {
+        expect((await mod.writeSettings({ runSpendCapUsd: bad as never })).runSpendCapUsd).toBe(0)
+      }
+    })
+  })
+})
+
+describe('a settings file that cannot be used', () => {
+  const DAMAGED = '{ "runSpendCapUsd": 5, "loreCards": true, }'
+  const file = () => path.join(WORK, 'settings.json')
+  const kept = async () => (await fs.readdir(WORK)).filter((f) => f.startsWith('settings.json.damaged-'))
+  const post = (url: string, body: unknown) =>
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('missing is a first start: no problem reported, and the first save creates it', async () => {
+    await withSettingsServer(async (url) => {
+      expect(await (await fetch(url)).json()).not.toHaveProperty('settingsProblem')
+      expect((await post(url, { runSpendCapUsd: 3 })).status).toBe(200)
+      expect(JSON.parse(await fs.readFile(file(), 'utf8')).runSpendCapUsd).toBe(3)
+      expect(await kept()).toEqual([])
+    })
+  })
+
+  it.each([
+    ['broken JSON', DAMAGED],
+    ['an empty file', ''],
+    ['JSON that is not settings', '[1, 2]'],
+  ])('damaged (%s): reading reports it and leaves the file alone', async (_name, contents) => {
+    await fs.writeFile(file(), contents, 'utf8')
+    await withSettingsServer(async (url) => {
+      const body = await (await fetch(url)).json()
+      expect(body).toMatchObject({ settingsProblem: 'damaged', runSpendCapUsd: 0 })
+      expect(await fs.readFile(file(), 'utf8')).toBe(contents)
+      expect(await kept()).toEqual([])
+    })
+  })
+
+  it('damaged: the next save keeps the old file beside the new one, once', async () => {
+    await fs.writeFile(file(), DAMAGED, 'utf8')
+    await withSettingsServer(async (url) => {
+      expect((await post(url, { loreCards: true })).status).toBe(200)
+      expect((await post(url, { runSpendCapUsd: 2 })).status).toBe(200)
+      const copies = await kept()
+      expect(copies).toHaveLength(1)
+      expect(await fs.readFile(path.join(WORK, copies[0]!), 'utf8')).toBe(DAMAGED)
+      const after = await (await fetch(url)).json()
+      expect(after).toMatchObject({ loreCards: true, runSpendCapUsd: 2 })
+      expect(after).not.toHaveProperty('settingsProblem')
+    })
+  })
+
+  it('damaged, and no copy can be kept: the save is refused and the file is untouched', async () => {
+    await fs.writeFile(file(), DAMAGED, 'utf8')
+    await withSettingsServer(async (url) => {
+      vi.spyOn(fs, 'copyFile').mockRejectedValue(new Error('disk full'))
+      expect((await post(url, { loreCards: true })).status).toBe(500)
+      expect(await fs.readFile(file(), 'utf8')).toBe(DAMAGED)
+    })
+  })
+
+  it('unreadable: saves are refused in plain words until the file opens, then nothing is lost', async () => {
+    const good = JSON.stringify({ runSpendCapUsd: 5 })
+    await fs.writeFile(file(), good, 'utf8')
+    await withSettingsServer(async (url) => {
+      const real = fs.readFile
+      const locked = vi.spyOn(fs, 'readFile').mockImplementation((async (p: never, ...rest: never[]) => {
+        if (p === file()) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' })
+        return (real as (...a: unknown[]) => unknown)(p, ...rest)
+      }) as never)
+      expect(await (await fetch(url)).json()).toMatchObject({ settingsProblem: 'unreadable' })
+      const refused = await post(url, { loreCards: true })
+      expect(refused.status).toBe(500)
+      expect((await refused.json()).error).toMatch(/Nothing was changed.*settings\.json/)
+      locked.mockRestore()
+
+      expect(await fs.readFile(file(), 'utf8')).toBe(good)
+      expect(await kept()).toEqual([])
+      expect(await (await post(url, { loreCards: true })).json()).toMatchObject({ runSpendCapUsd: 5, loreCards: true })
     })
   })
 })

@@ -8,8 +8,8 @@
 // that card gone, every plan rung MUST write it — so the write lives in
 // one pure, tested function instead of inside a component.
 
-import type { RoutingDocument } from './routing'
-import type { GeminiTier } from './routing'
+import type { RoutingDocument } from '@shared/engine/routing/routing'
+import type { GeminiTier } from '@shared/engine/routing/routing'
 import type { CloudProvider } from '@/features/providers'
 
 /** Where a preset's "centre of gravity" is: the provider a run should
@@ -36,5 +36,12 @@ export function stageRoutingFromPreset(
         ? (primary.geminiTier ?? current?.geminiTier ?? 'paid')
         : current?.geminiTier,
     perPhase,
+    // A plan is about the steps of a chronicle.
+    ...(current?.wrapped && { wrapped: current.wrapped }),
   }
 }
+
+/** Campaign Wrapped's AI can be changed on its own page as well, in another tab
+ *  since this draft was begun (`base`): only a choice made here goes over that. */
+export const withWrappedNow = (draft: RoutingDocument, base: RoutingDocument, now: RoutingDocument): RoutingDocument =>
+  JSON.stringify(draft.wrapped) === JSON.stringify(base.wrapped) ? { ...draft, wrapped: now.wrapped } : draft

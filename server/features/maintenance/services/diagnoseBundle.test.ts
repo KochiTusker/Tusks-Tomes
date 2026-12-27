@@ -73,9 +73,9 @@ vi.mock('../../../platform/appData.js', async () => {
   }
 })
 
-// Probe cache via modelProbe.readAvailabilityCache.
+// Probe cache via availabilityCache.readAvailabilityCache.
 const probeState = vi.hoisted(() => ({ cache: {} as Record<string, unknown> }))
-vi.mock('../../providers/routes/modelProbe.js', () => ({
+vi.mock('../../providers/services/availabilityCache.js', () => ({
   readAvailabilityCache: vi.fn(async () => probeState.cache),
 }))
 

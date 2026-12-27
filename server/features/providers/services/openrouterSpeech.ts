@@ -1,10 +1,11 @@
-// OpenRouter's speech-to-text models and what each provider charges.
+// OpenRouter's speech-to-text models that Tomes can use, and what they cost.
 //
-// The sibling of openrouterCatalogue.ts for audio. OpenRouter leaves its
-// transcription models out of the plain /models list; they are served with
-// `?output_modalities=transcription`, and the price per provider comes from
-// each model's /endpoints list. Both are public: no key is needed to read
-// them, so Tomes can price a session before the user has paid for anything.
+// The sibling of openrouterCatalogue.ts for audio. A model is usable only if a
+// provider of it both times each word (Tomes orders the players' lines by
+// those times) and keeps no data (every request demands that, so any other
+// provider would refuse it). Two public lists answer this, no key needed:
+// `/audio/transcriptions/models` says what each provider accepts, and
+// `/endpoints/zdr` names the zero-retention endpoints with their prices.
 //
 // UNITS. For speech models the endpoint's `prompt` price is per second of
 // audio on the duration-priced ones (Whisper on DeepInfra reads 0.0000075,
@@ -14,7 +15,10 @@
 // per-hour figure; anything else is listed with `usdPerHour: null`, so the
 // app never shows a cost it had to guess.
 
-import type { SpeechModel, SpeechRate } from '../../../../shared/contracts/transcriptionEngine.js'
+import {
+  type SpeechModel,
+  type SpeechRate,
+} from '../../../../shared/contracts/transcriptionEngine.js'
 
 const API = 'https://openrouter.ai/api/v1'
 const TTL_MS = 6 * 60 * 60_000
@@ -48,13 +52,47 @@ export function normaliseSpeechRates(body: unknown): SpeechRate[] {
   return out.sort((a, b) => (a.usdPerHour ?? Infinity) - (b.usdPerHour ?? Infinity))
 }
 
-/** The transcription model list → ids and names. Pure. */
-export function normaliseSpeechModels(body: unknown): Array<{ id: string; name: string }> {
-  const rows = ((body as { data?: unknown })?.data ?? []) as Array<{ id?: unknown; name?: unknown; architecture?: { output_modalities?: unknown } }>
-  return rows
-    .filter((r) => typeof r.id === 'string' && r.id && !r.id.endsWith(':free'))
-    .filter((r) => !Array.isArray(r.architecture?.output_modalities) || r.architecture!.output_modalities.includes('transcription'))
-    .map((r) => ({ id: r.id as string, name: typeof r.name === 'string' ? r.name : (r.id as string) }))
+type ListedModel = {
+  id?: unknown
+  name?: unknown
+  endpoints?: Array<{
+    provider_name?: unknown
+    output_modalities?: Array<{ type?: unknown; supported_parameters?: { timestamp_granularities?: { items?: { values?: unknown } } } }>
+  }>
+}
+type ZdrEndpoint = { model_id?: unknown; provider_name?: unknown; pricing?: { prompt?: unknown; completion?: unknown } }
+
+/** The two lists spell some providers differently ("Prime Intellect",
+ *  "PrimeIntellect"). */
+const providerKey = (name: unknown): string => String(name).replace(/\s+/g, '').toLowerCase()
+
+function timesWords(endpoint: NonNullable<ListedModel['endpoints']>[number]): boolean {
+  return (endpoint.output_modalities ?? []).some((o) => {
+    const values = o.supported_parameters?.timestamp_granularities?.items?.values
+    return o.type === 'transcription' && Array.isArray(values) && values.includes('word')
+  })
+}
+
+/** The models Tomes can use, priced by their zero-retention providers. A model
+ *  whose cheapest such provider doesn't time words is left out: pieces are
+ *  routed by price, so each would be sent there first and paid for twice. Pure. */
+export function usableSpeechModels(listed: unknown, zeroRetention: unknown): SpeechModel[] {
+  const models = ((listed as { data?: unknown })?.data ?? []) as ListedModel[]
+  const zdr = ((zeroRetention as { data?: unknown })?.data ?? []) as ZdrEndpoint[]
+  const out: SpeechModel[] = []
+  for (const m of models) {
+    if (typeof m.id !== 'string' || !m.id) continue
+    const wordTimed = new Set((m.endpoints ?? []).filter(timesWords).map((e) => providerKey(e.provider_name)))
+    const private_ = zdr.filter((e) => e.model_id === m.id)
+    const rates = normaliseSpeechRates({ data: { endpoints: private_ } })
+    if (!rates.length || !wordTimed.has(providerKey(rates[0].provider))) continue
+    out.push({
+      id: m.id,
+      name: typeof m.name === 'string' ? m.name : m.id,
+      rates: rates.filter((r) => wordTimed.has(providerKey(r.provider))),
+    })
+  }
+  return out
 }
 
 /** Whisper large-v3's rates as checked on 2026-12-17, for when OpenRouter
@@ -84,34 +122,31 @@ async function fetchJson(url: string): Promise<unknown> {
   return res.json()
 }
 
-/** Every speech model with its providers' live rates. */
-export function speechModels(): Promise<{ models: SpeechModel[]; fallback: boolean }> {
-  if (cache && Date.now() - cache.at < TTL_MS) return Promise.resolve({ models: cache.models, fallback: false })
+/** Every usable speech model with its providers' live rates. `fresh` asks
+ *  OpenRouter again, for Check again. */
+export function speechModels(fresh = false): Promise<{ models: SpeechModel[]; fallback: boolean }> {
+  if (fresh) fallbackSince = undefined
+  if (!fresh && cache && Date.now() - cache.at < TTL_MS) return Promise.resolve({ models: cache.models, fallback: false })
   if (fallbackSince !== undefined && Date.now() - fallbackSince < FALLBACK_TTL_MS) {
     return Promise.resolve({ models: FALLBACK_SPEECH_MODELS, fallback: true })
   }
   inFlight ??= (async () => {
     try {
-      const list = normaliseSpeechModels(await fetchJson(`${API}/models?output_modalities=transcription`))
-      const models: SpeechModel[] = []
-      // A handful at a time: forty lookups at once is rude to a public API.
-      for (let i = 0; i < list.length; i += 8) {
-        const batch = await Promise.all(
-          list.slice(i, i + 8).map(async (m) => {
-            try {
-              return { ...m, rates: normaliseSpeechRates(await fetchJson(`${API}/models/${m.id}/endpoints`)) }
-            } catch {
-              return { ...m, rates: [] }
-            }
-          }),
-        )
-        models.push(...batch)
-      }
-      if (models.length === 0) throw new Error('no speech models listed')
+      const [listed, zeroRetention] = await Promise.all([
+        fetchJson(`${API}/audio/transcriptions/models`),
+        fetchJson(`${API}/endpoints/zdr`),
+      ])
+      const models = usableSpeechModels(listed, zeroRetention)
+      if (models.length === 0) throw new Error('no usable speech models listed')
       cache = { at: Date.now(), models }
       fallbackSince = undefined
       return { models, fallback: false }
     } catch {
+      // The last good list beats the built-in one. Ask again in a few minutes.
+      if (cache) {
+        cache.at = Date.now() - TTL_MS + FALLBACK_TTL_MS
+        return { models: cache.models, fallback: false }
+      }
       fallbackSince = Date.now()
       return { models: FALLBACK_SPEECH_MODELS, fallback: true }
     } finally {

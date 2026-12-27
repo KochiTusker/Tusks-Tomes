@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { validateRouting } from './routingValidation'
-import type { RoutingDocument } from './routing'
+import type { RoutingDocument } from '@shared/engine/routing/routing'
 
 describe('validateRouting', () => {
   it('returns clean result for a Smart Budget routing', () => {
@@ -73,6 +73,20 @@ describe('validateRouting', () => {
     }
     const r = validateRouting(doc)
     expect(r.hasErrors).toBe(false)
+  })
+
+  it('warns about a Codex model that Codex has retired, only when its list is known', () => {
+    const doc: RoutingDocument = {
+      version: 3,
+      lastSelectedProvider: 'codex',
+      perPhase: { phase3: { target: 'cloud', cloudProvider: 'codex', modelId: 'old-name' } },
+    }
+    const offers = (...advertised: string[]) => ({ fetchedAt: '', advertised, probed: [] })
+    expect(validateRouting(doc).findings).toEqual([])
+    expect(validateRouting(doc, offers('default', 'old-name')).findings).toEqual([])
+    const [finding] = validateRouting(doc, offers('default')).findings
+    expect(finding).toMatchObject({ severity: 'warning', phase: 'phase3' })
+    expect(finding.detail).toContain('Codex no longer offers old-name')
   })
 
   it('errors on a local override with no modelId', () => {

@@ -20,6 +20,8 @@ export type LiveCurrent = {
 }
 
 export type LiveState = {
+  /** What a paid engine has charged so far. */
+  costUsd?: number
   active: boolean
   pending: number
   processedUtterances: number
@@ -60,6 +62,18 @@ export function throughputOf(completed: ReadonlyArray<{ audioMs: number; elapsed
   }
   if (completed.length === 0 || elapsedMs <= 0) return null
   return audioMs / elapsedMs
+}
+
+/**
+ * Thrown by a refresh when the session has no transcribed utterance to
+ * re-label: the run has not produced one yet, or every utterance failed.
+ * The route answers 409 for it, so the panel says so instead of "done".
+ */
+export class NothingToRelabelError extends Error {
+  constructor(sessionId: string) {
+    super(`nothing transcribed to re-label yet in session ${sessionId}`)
+    this.name = 'NothingToRelabelError'
+  }
 }
 
 type GetLiveStateFn = (sessionId: string) => LiveState | undefined

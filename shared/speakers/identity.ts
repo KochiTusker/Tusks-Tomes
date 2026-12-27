@@ -13,7 +13,7 @@
 // Keying a participant on that number therefore merges two different
 // people when a second batch is appended, and files Part 2's audio under
 // Part 1's character. It also makes the persistent speakers.json mapping
-// wrong for every subsequent session, because "3 → Brody" only held for
+// wrong for every subsequent session, because "3 → PC-Alpha" only held for
 // the one recording it was saved from.
 //
 // So the numeric prefix is used as identity ONLY when it is long enough

@@ -1,8 +1,10 @@
 # Extras & integrations
 
+<sub>Last edited 27 December 2026. Last checked for Tomes 3.0.0</sub>
+
 The core app does one thing: you give it a transcript, it gives you a chronicle.
 Everything heavier — transcribing audio, running local models, changing the
-narrator's voice, reading your Obsidian vault — is optional, and you only deal
+narrator's voice, reading your lore folder or Obsidian vault — is optional, and you only deal
 with it if you actually want it.
 
 This wasn't an architectural preference so much as a reaction to being on the
@@ -24,15 +26,19 @@ there before?**
 
 | Module | What it needs from you | Installs anything? |
 |---|---|---|
-| Audio Transcription | **Settings → Transcription → Install**, then one server restart | Yes: a Python environment of 1.5–2.5 GB, with a live log |
+| Audio Transcription | **Settings → Add-ons**, **Turn recordings into text** → **Install**, then one restart | Yes: a Python environment of 1.5–2.5 GB, with a live log |
 | whisper.cpp bridge | A whisper.cpp build you point it at | No |
 | Local LLMs | Ollama, LM Studio or Unsloth running | No |
 | Chronicle Personas | Nothing: six presets ship in the app | No |
 | Claude Code | The `claude` command, installed | No |
 | Codex | The `codex` command, installed | No |
-| Obsidian vault lore | A vault folder you choose | No |
+| [Dice from Foundry](../chronicling/dice-from-foundry.md) | Its switch in **Settings → Add-ons**, and the dice recorder in Foundry (planned for Tomes 3.1) | No |
+| [Listen for laughter](audio-transcription.md#listen-for-laughter-experimental-off-by-default) | Audio Transcription, then its switch in **Settings → Add-ons** | A 7 MB sound model |
+| [Campaign Wrapped](../chronicling/campaign-wrapped.md) | Its switch in **Settings → Add-ons** | No |
+| [Link with Tusk's Vault](tusks-vault.md) | Vault installed beside Tomes | No |
+| Obsidian vault lore | An Input folder you choose (a vault or any folder) | No |
 
-**Installs** means a real installation with real prerequisites. Today that is Audio Transcription alone: **Settings → Transcription**, then Install, and you restart the server once when it finishes. **Built in** means the module ships with the app and is always mounted, so there is nothing to turn on and nothing to restart.
+**Installs** means a real installation with real prerequisites. Today that is Audio Transcription alone (Listen for laughter only downloads its small model): **Settings → Add-ons**, then Install, and you restart the server once when it finishes. **Built in** means the module ships with the app and is always mounted, so there is nothing to turn on and nothing to restart.
 
 > [!NOTE]
 > A built-in module has no uninstall path, so turning one off cannot remove
@@ -53,9 +59,11 @@ mounting) live in [architecture.md](../about/how-its-built.md).
 **Why it beats the YouTube `.sbv` workflow:** YouTube's auto-captions are single-track. They give you all the words, but they have no idea which player or character said what. Craig records every speaker as a separate FLAC stream, so when the chronicle finishes, every line in the prose is attributed to the right character. No more "wait, did the rogue or the bard say that?" arguments.
 
 **What it unlocks:**
-- **Sessions** tab — appears once the module is installed. Uploading is the first thing on it: Craig multitrack zip ingest, loose-file audio drop, staged-batch uploads. Your transcribed sessions list below, with replay / export / delete.
+- **Uploading a recording** — appears at the top of the **Add a session** page once the module is installed: Craig multitrack zip ingest, loose-file audio drop, staged-batch uploads. Your transcribed sessions are listed in the **Library**, with download / delete.
 - **Whisper sidecar** — offline transcription via `faster-whisper` large-v3 (runs on an NVIDIA GPU when it can, and falls back to the CPU)
 - **Speaker mapping editor** — pre-populated from filenames, editable before transcription kicks off
+
+**Without an NVIDIA card** there is also an optional paid [cloud engine](audio-transcription.md#cloud-transcription-optional-off-by-default), off unless you switch it on.
 
 **Cost:** a Python virtual environment of about 1.5–2.5 GB, plus model weights. Python 3.10–3.12 required on your PATH. An **NVIDIA** GPU cuts a 3-hour session from hours on CPU to minutes.
 
@@ -76,7 +84,7 @@ mounting) live in [architecture.md](../about/how-its-built.md).
 
 **What it does:**
 - **Detects and checks your build** — including reading its capability line, so it can tell you "this is a CPU-only build and won't use your graphics card" instead of leaving you to wonder why it's slow
-- **Transcribes through it**, producing exactly the same output as the built-in engine — the Sessions tab and speaker mapping all work unchanged
+- **Transcribes through it**, producing exactly the same output as the built-in engine — uploading and speaker mapping all work unchanged
 - **Falls back automatically** to the built-in engine if anything stops checking out, rather than failing your run
 
 **Cost:** nothing on disk from us — nothing is downloaded and nothing is written. Your whisper.cpp build and model are yours and are never touched. You supply a build (a compile) and a GGML model (~3 GB for large-v3).
@@ -92,7 +100,7 @@ mounting) live in [architecture.md](../about/how-its-built.md).
 **Why you might want this:** privacy (sensitive transcripts stay on the host), cost (zero for the phases a local model takes), or just preference (you already run Ollama and want to use it). Per-phase routing lets you mix and match — e.g. your local model for grounding, a cloud model or subscription for the long-form chronicle phase.
 
 **What it unlocks:**
-- **Local runner detection** in **Settings → Providers & models** — detect and probe Ollama / LM Studio / Unsloth on their default ports. Start a runner and its models appear in the routing rows.
+- **Local runner detection** in **Settings → AI and models** — detect and probe Ollama / LM Studio / Unsloth on their default ports. Start a runner and its models appear in the routing rows.
 - **Per-phase routing** — assign Ground, Audit or Extras to a specific local model independently
 - **Capability probe** — a 2-test mini-probe (structured JSON adherence + grounding fidelity) flags which phases each local model is qualified for, so the routing rows show which ones it can carry
 - **Hardware advisories** — VRAM / RAM checks for the model you've picked, so a 32B model on 8 GB doesn't silently OOM
@@ -123,7 +131,7 @@ mounting) live in [architecture.md](../about/how-its-built.md).
 
 **Cost:** none. Nothing is downloaded and there are no dependencies. The six presets are seeded the first time the personas list is read, so `personas.json` never has to exist — and nothing deletes it.
 
-Found under **Settings → Voice & content**.
+Found under **Settings → Style and content**.
 
 **Deep dive:** [docs/extras/personas.md](personas.md)
 
@@ -144,7 +152,7 @@ Found under **Settings → Voice & content**.
 > extras and condensed recap on a cheaper model to spare your allowance.
 
 **What it unlocks:**
-- A **Claude Code** connection row in **Settings → Providers & models** — detects whether the CLI is installed and logged in
+- A **Claude Code** connection row in **Settings → AI and models** — detects whether the CLI is installed and logged in
 - **Claude Code (your subscription)** as a routing target, per-phase like any other
 
 **Cost:** nothing to download from us. Requires Claude Code installed and signed in with a Pro/Max plan (from Settings, or `claude login`). Generation counts against that subscription's usage limits, not a per-token meter.
@@ -162,14 +170,16 @@ The two subscription modules are completely independent — use either, both, or
 > [!WARNING]
 > **Watch your usage window.** As with Claude Code, ChatGPT plans meter
 > headless use in rolling windows. If a run exhausts the window mid-session it
-> **pauses itself and saves a checkpoint** — resume from the banner once the
+> **pauses itself and saves a checkpoint** — press **Resume** once the
 > window resets and it continues at the exact chunk it stopped on.
 
 **What it unlocks:**
 - **Codex** as a routing target, per-phase like any other
 - The **"everywhere" subscription rung** in guided routing — every phase on a subscription CLI, no API keys at all
 
-**Cost:** nothing to download from us. Requires Codex installed (`npm i -g @openai/codex`) and `codex login`.
+**Experimental:** it hasn't yet been proven on a full session with a real ChatGPT plan, so try a short one first.
+
+**Cost:** nothing to download from us. Requires Codex, which the Docker version downloads for you (without Docker: `npm i -g @openai/codex`), and one press of **Sign in to Codex** in Settings.
 
 > [!NOTE]
 > There is nothing to unset. Tomes removes any OpenAI key or base URL left in
@@ -182,15 +192,15 @@ The two subscription modules are completely independent — use either, both, or
 
 ### Obsidian Vault lore
 
-**Ground chronicles against an Obsidian vault** instead of your lore folder. Point it at a vault and the app reads your notes' frontmatter aliases and bodies to build the grounding index — so the names, places and factions in your chronicle match the canon you already maintain.
+**Ground chronicles against an Obsidian vault** (or any folder of notes), chosen as the Input folder. Point it at a vault and the app reads your notes' frontmatter aliases and bodies to build the grounding index — so the names, places and factions in your chronicle match the canon you already maintain.
 
-**Read-only while it grounds.** Chronicling never writes into your vault. The only writes are three actions you start yourself: **Build graphify map**, **Generate CLAUDE.md for your vault** (on the vault summary in the Tome of Lore tab) and the Recommended Setup step that makes `.md` copies of Word and PDF notes beside the originals. The derived entity index is cached outside the vault.
+**Read-only.** Tomes never writes into your Input folder (a vault or any folder). The derived entity index is cached outside it.
 
 **What it unlocks:**
-- An **Obsidian Vault Lore** panel under **Tome of Lore → Lore source** — vault path, readiness checks, entity-index status
+- An **Input folder** row under **Campaign** — the folder, what kind it is, how many notes it holds, when it was read
 - Alias-aware grounding from your existing frontmatter, with no duplication of lore into a second folder
 
-**Cost:** free. Requires an Obsidian vault on the same machine. Stays inert until you choose it as your lore source under **Tome of Lore → Lore source**.
+**Cost:** free. Requires an Obsidian vault on the same machine. Stays inert until you choose an Input folder under **Campaign**.
 
 **Deep dive:** [docs/extras/obsidian-vault.md](obsidian-vault.md)
 

@@ -28,7 +28,7 @@ import {
   subscribeProviders,
   type ProvidersSummary,
   listConfiguredCloudKeyOptions,
-  optionFromRouting,
+  connectionInUse,
   type CloudKeyOption,
   availableModelsFor,
   groupModels,
@@ -39,11 +39,12 @@ import {
 } from '@/features/providers'
 import { PhaseModelPicker } from './PhaseModelPicker'
 import { PhaseRoutingRow } from './PhaseRoutingRow'
-import { buildPhaseOptions, type PhaseOption } from '@/features/routing/lib/phaseOptions'
+import { WrappedRoutingRow } from './WrappedRoutingRow'
+import { buildPhaseOptions, cannotWrite, connectionOf, entryFor, optionFor, type PhaseOption } from '@/features/routing/lib/phaseOptions'
 import { MEASURED_GRADES } from '@/features/routing/lib/phaseGrades'
 import { CATALOGUE_REFRESHED_EVENT } from '@/platform/lib/appEvents'
 import type { OpenRouterModelInfo } from '@/features/providers'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { toast } from 'sonner'
 import { AlertTriangle, RotateCcw, Save, Workflow } from 'lucide-react'
 import { Button } from '@/platform/ui/button'
@@ -52,14 +53,14 @@ import {
   putRouting,
   type PhaseRouteEntry,
   type RoutingDocument,
-} from '@/features/routing/lib/routing'
+} from '@shared/engine/routing/routing'
 import { validateRouting } from '@/features/routing/lib/routingValidation'
 import { safeGet, safeRemove, safeSet } from '@/platform/lib/storage'
-import { stageRoutingFromPreset, type PresetPrimary } from '@/features/routing/lib/routingStage'
+import { stageRoutingFromPreset, withWrappedNow, type PresetPrimary } from '@/features/routing/lib/routingStage'
 import { type Phase } from '@/features/routing/lib/recommendations'
 import { RoutingPresetLadder } from './RoutingPresetLadder'
 import { PhaseThinking } from '@/features/pipeline'
-import { ACTIVE_PROVIDER_CHANGED_EVENT, emitActiveProviderChanged } from '@/platform/lib/appEvents'
+import { ACTIVE_PROVIDER_CHANGED_EVENT, CONNECTION_STATUS_CHANGED_EVENT, emitActiveProviderChanged } from '@/platform/lib/appEvents'
 import { decideDraftRestore, type RoutingDraft } from '@/features/routing/lib/routingDraft'
 
 /**
@@ -218,11 +219,19 @@ type DropdownGroup = {
   options: Array<{ value: string; label: string; paid?: boolean; verified?: boolean }>
 }
 
+/** A fold that opens by itself but only its reader closes: resetting the last
+ *  override would otherwise fold Save away before it is pressed. */
+function OpensItself({ open, ...rest }: ComponentProps<'details'>) {
+  const [opened, setOpened] = useState(open)
+  if (open && !opened) setOpened(true)
+  return <details {...rest} open={opened} />
+}
+
 export function HybridRoutingEditor() {
   // Which phase, if any, currently has the full OpenRouter browser open. Only
   // one at a time: the panel is tall, and two open at once buries the phase
   // rows between them.
-  const [pickerPhase, setPickerPhase] = useState<RoutablePhase | null>(null)
+  const [pickerPhase, setPickerPhase] = useState<RoutablePhase | 'wrapped' | null>(null)
   // Local models appear when a probe has actually found some — detection,
   // not an add-on gate. `probes` is loaded (and re-subscribed) below.
 
@@ -305,9 +314,7 @@ export function HybridRoutingEditor() {
       setProviders(prov)
       setProfiles(profs)
       setBackends(b)
-      const opts = listConfiguredCloudKeyOptions(prov)
-      const match = optionFromRouting(opts, r.lastSelectedProvider, r.geminiTier)
-      setActiveOption(match ?? opts[0] ?? null)
+      setActiveOption(connectionInUse(prov, r)?.option ?? null)
     } catch (err) {
       toast.error(`Failed to load routing: ${(err as Error).message}`)
     }
@@ -339,9 +346,11 @@ export function HybridRoutingEditor() {
     const unsub = subscribeProviders(() => void loadAll())
     const onActive = () => void loadAll()
     window.addEventListener(ACTIVE_PROVIDER_CHANGED_EVENT, onActive)
+    window.addEventListener(CONNECTION_STATUS_CHANGED_EVENT, onActive)
     return () => {
       unsub()
       window.removeEventListener(ACTIVE_PROVIDER_CHANGED_EVENT, onActive)
+      window.removeEventListener(CONNECTION_STATUS_CHANGED_EVENT, onActive)
     }
   }, [loadAll])
 
@@ -358,7 +367,8 @@ export function HybridRoutingEditor() {
   // The OpenRouter catalogue is public and key-less, so it loads regardless of
   // whether a key is configured — but its models are only OFFERED when one is,
   // since picking a model you cannot call is not a choice.
-  const [orModels, setOrModels] = useState<OpenRouterModelInfo[]>([])
+  const [orAll, setOrAll] = useState<OpenRouterModelInfo[]>([])
+  const orModels = useMemo(() => orAll.filter(isTextPipelineModel), [orAll])
   // Tracked separately from the models: with only Claude Code configured the
   // catalogue is still re-checked and timestamped, but must not start offering
   // OpenRouter models.
@@ -367,20 +377,20 @@ export function HybridRoutingEditor() {
     (r: { fetchedAt: string | null; models: OpenRouterModelInfo[]; error?: string }) => {
       if (r.error) return
       setCatalogueFetchedAt(r.fetchedAt)
-      if (openrouterConfigured) setOrModels(r.models.filter(isTextPipelineModel))
+      if (openrouterConfigured) setOrAll(r.models)
     },
     [openrouterConfigured],
   )
   useEffect(() => {
     if (!openrouterConfigured) {
-      setOrModels([])
+      setOrAll([])
       return
     }
     let alive = true
     getOpenRouterCatalogue().then((r) => {
       if (!alive) return
       setCatalogueFetchedAt(r.fetchedAt)
-      setOrModels(r.models.filter(isTextPipelineModel))
+      setOrAll(r.models)
     })
     return () => {
       alive = false
@@ -410,7 +420,7 @@ export function HybridRoutingEditor() {
    *  the row, which reads as the setting having been lost rather than hidden. */
   const pinnedModelIds = useMemo(() => {
     const ids = new Set<string>()
-    for (const entry of Object.values(routing?.perPhase ?? {})) {
+    for (const entry of [...Object.values(routing?.perPhase ?? {}), routing?.wrapped]) {
       if (entry?.target === 'cloud' && entry.cloudProvider === 'openrouter' && entry.modelId) {
         ids.add(entry.modelId)
       }
@@ -499,7 +509,7 @@ export function HybridRoutingEditor() {
   }, [cloudKeyOptions, availabilityCache, probes])
 
   /** True iff any cloud option in the current dropdown is unverified.
-   *  Drives the inline "Run Probe in Settings → API Keys" hint. */
+   *  Drives the inline "Run Probe in Settings → AI and models" hint. */
   const dropdownHasUnverified = useMemo(() => {
     return cloudKeyOptions.some((option) =>
       listHasUnverified(availableModelsFor(option, availabilityCache)),
@@ -569,6 +579,7 @@ export function HybridRoutingEditor() {
       lastSelectedProvider: routing.lastSelectedProvider,
       geminiTier: routing.geminiTier,
       perPhase: {},
+      wrapped: routing.wrapped,
     })
     setDirty(true)
     toast.message('Per-phase overrides cleared. Save to commit.')
@@ -590,7 +601,7 @@ export function HybridRoutingEditor() {
     if (!routing) return
     setSaving(true)
     try {
-      const saved = await putRouting(routing)
+      const saved = await putRouting(withWrappedNow(routing, JSON.parse(committedRef.current) as RoutingDocument, await getRouting()))
       // Strip the warnings field before storing — RoutingDocument's
       // shape doesn't include it and downstream consumers shouldn't see it.
       const { warnings, ...doc } = saved
@@ -624,7 +635,10 @@ export function HybridRoutingEditor() {
 
   // Stage 2 — live validation of the current routing draft. Recomputes
   // whenever the user edits anything. hasErrors gates the Save button.
-  const validation = useMemo(() => validateRouting(routing), [routing])
+  const validation = useMemo(
+    () => validateRouting(routing, availabilityCache.codex),
+    [routing, availabilityCache],
+  )
 
   // Auto-expand for two cases where the user will probably want to see
   // the editor:
@@ -640,9 +654,14 @@ export function HybridRoutingEditor() {
   const hasFreeGemini = providers?.configured?.includes('geminiFallback') ?? false
   const hasPerPhaseOverrides =
     !!routing?.perPhase && Object.keys(routing.perPhase).length > 0
-  const autoExpand = hasPerPhaseOverrides || (hasPaidGemini && hasFreeGemini)
+  const quotes = routing?.perPhase?.phase4
+  const quotesFrom =
+    quotes?.target === 'local'
+      ? 'Local'
+      : ((quotes?.cloudProvider && connectionOf(quotes, cloudKeyOptions)?.short) || activeOption?.short) ?? 'no key'
+  const autoExpand = hasPerPhaseOverrides || !!routing?.wrapped || (hasPaidGemini && hasFreeGemini)
   return (
-    <details
+    <OpensItself
       id="hybrid-routing"
       open={autoExpand}
       className="rounded-md border border-border bg-card/40 p-4"
@@ -682,7 +701,7 @@ export function HybridRoutingEditor() {
           <Button
             variant="outline"
             size="sm"
-            disabled={!routing?.perPhase || Object.keys(routing.perPhase).length === 0}
+            disabled={!hasPerPhaseOverrides}
             onClick={clearOverrides}
             title="Reset every phase back to its default routing"
           >
@@ -743,12 +762,29 @@ export function HybridRoutingEditor() {
           </p>
         )}
 
+        {routing && (cloudKeyOptions.length > 0 || probes.length > 0) && (
+          <WrappedRoutingRow
+            entry={routing.wrapped}
+            quotes={quotesFrom}
+            options={optionsFor('phase4')}
+            cloudKeyOptions={cloudKeyOptions}
+            cannotWrite={(provider, modelId) => cannotWrite(provider, modelId, orAll)}
+            open={pickerPhase === 'wrapped'}
+            onToggle={() => setPickerPhase((cur) => (cur === 'wrapped' ? null : 'wrapped'))}
+            onChange={(wrapped) => {
+              setRouting({ ...routing, version: 3, wrapped })
+              setDirty(true)
+              setPickerPhase(null)
+            }}
+          />
+        )}
+
         {/* Depth two: the per-phase rows, one disclosure away — never a
             separate mode. The expert control sits directly beneath the
             plans that summarise it, so expanding adds to the page instead
             of replacing it. */}
         {routing && profile && cloudKeyOptions.length > 0 && (
-        <details className="rounded-md border border-border/70 bg-card/30 p-3" open={hasPerPhaseOverrides}>
+        <OpensItself className="rounded-md border border-border/70 bg-card/30 p-3" open={hasPerPhaseOverrides}>
           <summary className="cursor-pointer text-sm font-medium">
             Customise phases
             <span className="ml-2 text-xs font-normal text-muted-foreground">
@@ -797,10 +833,12 @@ export function HybridRoutingEditor() {
                 entry?.target === 'local'
                   ? 'Local'
                   : entry?.cloudProvider
-                    ? (cloudKeyOptions.find((o) => o.provider === entry.cloudProvider)?.short ??
+                    ? (connectionOf(entry, cloudKeyOptions)?.short ??
                        entry.cloudProvider)
                     : (activeOption?.short ?? 'no key')
-              const effective = opts.find((o) => o.modelId === effectiveModelId)
+              const effective = (entry && optionFor(entry, opts, cloudKeyOptions)) ?? opts.find((o) => o.modelId === effectiveModelId)
+              const effectiveProvider = entry?.target === 'local' ? 'local' : (entry?.cloudProvider ?? activeOption?.provider)
+              const unusable = cannotWrite(effectiveProvider, effectiveModelId, orAll)
 
               return (
                 <PhaseRoutingRow
@@ -809,6 +847,7 @@ export function HybridRoutingEditor() {
                   effectiveModelId={effectiveModelId}
                   effectiveProviderLabel={effectiveProviderLabel}
                   effective={effective}
+                  unusable={unusable}
                   overridden={isOverride}
                   open={pickerPhase === row.key}
                   onToggle={() =>
@@ -821,21 +860,7 @@ export function HybridRoutingEditor() {
                     options={opts}
                     value={effective?.key ?? null}
                     onSelect={(o) => {
-                      setEntry(
-                        row.key,
-                        o.provider === 'local'
-                          ? { target: 'local', modelId: o.modelId, baseUrl: o.baseUrl }
-                          : {
-                              target: 'cloud',
-                              cloudProvider: o.provider,
-                              geminiTier:
-                                o.provider === 'gemini'
-                                  ? (cloudKeyOptions.find((c) => c.id.startsWith('gemini') && c.provider === 'gemini')
-                                      ?.geminiTier ?? 'auto')
-                                  : undefined,
-                              modelId: o.modelId,
-                            },
-                      )
+                      setEntry(row.key, entryFor(o, cloudKeyOptions))
                       setPickerPhase(null)
                     }}
                     onCancel={() => setPickerPhase(null)}
@@ -878,9 +903,9 @@ export function HybridRoutingEditor() {
             </Button>
           </div>
           </div>
-        </details>
+        </OpensItself>
         )}
       </div>
-    </details>
+    </OpensItself>
   )
 }

@@ -39,6 +39,8 @@ type Status = {
   backends: Backends | null
   summary: string
   error?: string
+  /** This install cannot run a whisper.cpp build at all; `summary` says why. */
+  unavailable?: boolean
 }
 
 /** Green only when it will genuinely use the GPU — a working CPU-only build is
@@ -100,6 +102,19 @@ export function WhisperCppPanel() {
     } finally {
       setBusy(false)
     }
+  }
+
+  if (status?.unavailable) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>whisper.cpp bridge</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">{status.summary}</p>
+        </CardContent>
+      </Card>
+    )
   }
 
   const t = tone(status)

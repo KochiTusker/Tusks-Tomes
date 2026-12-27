@@ -9,11 +9,8 @@ import {
   JSON_FIXTURES,
   type GroundingFixture,
 } from './fixtures.js'
-import {
-  backendForBaseUrl,
-  type Backend,
-  type ProbeResult,
-} from '../../routes/localLLM.js'
+import { backendForBaseUrl } from './backendForBaseUrl.js'
+import type { Backend, ProbeResult } from '../../../../../shared/contracts/localLLM.js'
 import { authHeaders as unslothAuthHeaders, readUnslothConfig } from './unslothAuth.js'
 import { validateLocalBaseUrl } from '../../../../platform/validators.js'
 

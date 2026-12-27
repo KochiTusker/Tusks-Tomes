@@ -1,69 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { BUDGET_FAST_MODELS, buildBudgetModePerPhase } from './budgetMode'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-describe('buildBudgetModePerPhase', () => {
-  it('routes every routable phase to the fast model for the chosen provider', () => {
-    const perPhase = buildBudgetModePerPhase('claudeCode', undefined)
-    expect(perPhase.phase1?.target).toBe('cloud')
-    expect(perPhase.phase2?.target).toBe('cloud')
-    expect(perPhase.phase3?.target).toBe('cloud')
-    expect(perPhase.phase4?.target).toBe('cloud')
-    expect(perPhase.phase6?.target).toBe('cloud')
-    for (const phase of ['phase1', 'phase2', 'phase3', 'phase4', 'phase6'] as const) {
-      const entry = perPhase[phase]
-      if (entry?.target === 'cloud') {
-        expect(entry.cloudProvider).toBe('claudeCode')
-        expect(entry.modelId).toBe(BUDGET_FAST_MODELS.claudeCode)
-      }
-    }
-  })
-
-  it('uses gemini-2.5-flash for the gemini provider', () => {
-    const perPhase = buildBudgetModePerPhase('gemini', 'paid')
-    const e = perPhase.phase3
-    expect(e?.target).toBe('cloud')
-    if (e?.target === 'cloud') {
-      expect(e.modelId).toBe('gemini-2.5-flash')
-      expect(e.geminiTier).toBe('paid')
-    }
-  })
-
-  it('propagates the active gemini tier so free-tier users stay on the free key', () => {
-    const perPhase = buildBudgetModePerPhase('gemini', 'free')
-    for (const phase of ['phase1', 'phase2', 'phase3', 'phase4', 'phase6'] as const) {
-      const entry = perPhase[phase]
-      if (entry?.target === 'cloud') {
-        expect(entry.geminiTier).toBe('free')
-      }
-    }
-  })
-
-  it('defaults gemini tier to "auto" when none provided', () => {
-    const perPhase = buildBudgetModePerPhase('gemini', undefined)
-    const e = perPhase.phase1
-    if (e?.target === 'cloud') {
-      expect(e.geminiTier).toBe('auto')
-    }
-  })
-
-  it('does not set geminiTier on non-gemini providers', () => {
-    for (const provider of ['claudeCode', 'codex'] as const) {
-      const perPhase = buildBudgetModePerPhase(provider, 'paid')
-      const e = perPhase.phase1
-      if (e?.target === 'cloud') {
-        expect(e.geminiTier).toBeUndefined()
-      }
-    }
-  })
-
-  it('uses gpt-5-mini for openai', () => {
-    const perPhase = buildBudgetModePerPhase('codex', undefined)
-    const e = perPhase.phase4
-    if (e?.target === 'cloud') {
-      expect(e.modelId).toBe('gpt-5-mini')
-    }
-  })
-})
+afterEach(() => vi.useRealTimers())
 
 // ────────────────────────────────────────────────────────────────────
 // Gemini Smart Budget (Phase 8 — empirically validated hybrid).
@@ -97,18 +34,18 @@ describe('buildGeminiSmartBudgetPerPhase', () => {
     if (entry?.target === 'cloud') {
       expect(entry.cloudProvider).toBe('gemini')
       expect(entry.geminiTier).toBe('paid')
-      expect(entry.modelId).toBe('gemini-2.5-flash')
+      expect(entry.modelId).toBe('gemini-3.8-flash')
     }
   })
 
-  it('routes Phase 2 (audit) to Paid Flash — bigger chunks dilute the PROHIBITED_CONTENT meta-filter (see brody-bisect probe)', () => {
+  it('routes Phase 2 (audit) to Paid Flash', () => {
     const perPhase = buildGeminiSmartBudgetPerPhase('gemini')!
     const entry = perPhase.phase2
     expect(entry?.target).toBe('cloud')
     if (entry?.target === 'cloud') {
       expect(entry.cloudProvider).toBe('gemini')
       expect(entry.geminiTier).toBe('paid')
-      expect(entry.modelId).toBe('gemini-2.5-flash')
+      expect(entry.modelId).toBe('gemini-3.8-flash')
     }
   })
 
@@ -119,7 +56,7 @@ describe('buildGeminiSmartBudgetPerPhase', () => {
     if (e?.target === 'cloud') {
       expect(e.cloudProvider).toBe('gemini')
       expect(e.geminiTier).toBe('paid')
-      expect(e.modelId).toBe('gemini-2.5-pro')
+      expect(e.modelId).toBe('gemini-3.1-pro-preview')
     }
   })
 
@@ -130,7 +67,7 @@ describe('buildGeminiSmartBudgetPerPhase', () => {
     if (entry?.target === 'cloud') {
       expect(entry.cloudProvider).toBe('gemini')
       expect(entry.geminiTier).toBe('free')
-      expect(entry.modelId).toBe('gemini-2.5-flash')
+      expect(entry.modelId).toBe('gemini-3.8-flash')
     }
   })
 
@@ -140,7 +77,7 @@ describe('buildGeminiSmartBudgetPerPhase', () => {
     expect(entry?.target).toBe('cloud')
     if (entry?.target === 'cloud') {
       expect(entry.geminiTier).toBe('paid')
-      expect(entry.modelId).toBe('gemini-2.5-flash-lite')
+      expect(entry.modelId).toBe('gemini-3.5-flash-lite')
     }
   })
 
@@ -151,13 +88,13 @@ describe('buildGeminiSmartBudgetPerPhase', () => {
 
   it('exposes the recommendation map for documentation + UI tooltips', () => {
     expect(GEMINI_HYBRID_RECOMMENDED.phase1.tier).toBe('paid')
-    expect(GEMINI_HYBRID_RECOMMENDED.phase1.model).toBe('gemini-2.5-flash')
+    expect(GEMINI_HYBRID_RECOMMENDED.phase1.model).toBe('gemini-3.8-flash')
     expect(GEMINI_HYBRID_RECOMMENDED.phase2.tier).toBe('paid')
-    expect(GEMINI_HYBRID_RECOMMENDED.phase2.model).toBe('gemini-2.5-flash')
-    expect(GEMINI_HYBRID_RECOMMENDED.phase3.model).toBe('gemini-2.5-pro')
+    expect(GEMINI_HYBRID_RECOMMENDED.phase2.model).toBe('gemini-3.8-flash')
+    expect(GEMINI_HYBRID_RECOMMENDED.phase3.model).toBe('gemini-3.1-pro-preview')
     expect(GEMINI_HYBRID_RECOMMENDED.phase4.tier).toBe('free')
-    expect(GEMINI_HYBRID_RECOMMENDED.phase4.model).toBe('gemini-2.5-flash')
-    expect(GEMINI_HYBRID_RECOMMENDED.phase6.model).toBe('gemini-2.5-flash-lite')
+    expect(GEMINI_HYBRID_RECOMMENDED.phase4.model).toBe('gemini-3.8-flash')
+    expect(GEMINI_HYBRID_RECOMMENDED.phase6.model).toBe('gemini-3.5-flash-lite')
   })
 })
 
@@ -175,7 +112,7 @@ describe('preset ladder builders', () => {
     expect(perPhase).toBeTruthy()
     for (const ph of PHASES) {
       const e = perPhase![ph]
-      expect(e).toMatchObject({ target: 'cloud', cloudProvider: 'gemini', modelId: 'gemini-pro-latest', geminiTier: 'paid' })
+      expect(e).toMatchObject({ target: 'cloud', cloudProvider: 'gemini', modelId: 'gemini-3.1-pro-preview', geminiTier: 'paid' })
     }
     // Subscription providers have no pro-tier API model — rung unavailable.
     expect(buildMaxQualityPerPhase('claudeCode')).toBeNull()
@@ -188,19 +125,19 @@ describe('preset ladder builders', () => {
     expect(cc.phase1).toMatchObject({ cloudProvider: 'claudeCode', modelId: 'sonnet' })
     expect(cc.phase2).toMatchObject({ cloudProvider: 'claudeCode', modelId: 'haiku' })
     for (const ph of ['phase3', 'phase4', 'phase6'] as const) {
-      expect(cc[ph]).toMatchObject({ cloudProvider: 'gemini', geminiTier: 'paid', modelId: 'gemini-flash-latest' })
+      expect(cc[ph]).toMatchObject({ cloudProvider: 'gemini', geminiTier: 'paid', modelId: 'gemini-3.8-flash' })
     }
     const cx = buildMeasuredHybridSubPerPhase('codex')
     expect(cx.phase1).toMatchObject({ cloudProvider: 'codex', modelId: 'default' })
-    expect(cx.phase2).toMatchObject({ cloudProvider: 'codex', modelId: 'gpt-5-mini' })
+    expect(cx.phase2).toMatchObject({ cloudProvider: 'codex', modelId: 'default' })
   })
 
   it('buildBalancedPerPhase keeps Pro on the prose phases', async () => {
     const { buildBalancedPerPhase } = await import('./budgetMode')
     const b = buildBalancedPerPhase('claudeCode')
-    expect(b.phase3).toMatchObject({ modelId: 'gemini-pro-latest' })
-    expect(b.phase6).toMatchObject({ modelId: 'gemini-pro-latest' })
-    expect(b.phase4).toMatchObject({ modelId: 'gemini-flash-latest' })
+    expect(b.phase3).toMatchObject({ modelId: 'gemini-3.1-pro-preview' })
+    expect(b.phase6).toMatchObject({ modelId: 'gemini-3.1-pro-preview' })
+    expect(b.phase4).toMatchObject({ modelId: 'gemini-3.8-flash' })
   })
 
   it('Balanced and Measured Hybrid are DISTINCT recipes', async () => {
@@ -224,11 +161,31 @@ describe('preset ladder builders', () => {
     }
   })
 
-  it('savings constants keep their measured/estimated ordering', async () => {
+  it('works out what each Gemini recipe saves from the prices of the day', async () => {
     const m = await import('./budgetMode')
-    expect(m.MAX_QUALITY_SAVING_PCT).toBe(0)
-    expect(m.BALANCED_THINKING_SAVING_PCT).toBeLessThan(m.MEASURED_HYBRID_SUB_SAVING_PCT)
-    expect(m.MEASURED_HYBRID_SUB_SAVING_PCT).toBeLessThan(m.FREE_SUBSCRIPTION_SAVING_PCT)
-    expect(m.FREE_SUBSCRIPTION_SAVING_PCT).toBe(100)
+    const saving = () => ({
+      balanced: m.geminiSavingPct(m.buildBalancedPerPhase('claudeCode')),
+      flash: m.geminiSavingPct(m.buildGeminiMeasuredHybridPerPhase('gemini')!),
+      flashAndPlan: m.geminiSavingPct(m.buildMeasuredHybridSubPerPhase('claudeCode')),
+      free: m.geminiSavingPct(m.buildFreeSubscriptionPerPhase('claudeCode')),
+    })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-24T12:00:00Z'))
+    expect(saving()).toEqual({ balanced: 47, flash: 66, flashAndPlan: 80, free: 100 })
+    // Google doubles the price of 3.8 Flash on this day.
+    vi.setSystemTime(new Date('2027-01-01T00:00:00Z'))
+    expect(saving()).toEqual({ balanced: 43, flash: 33, flashAndPlan: 60, free: 100 })
+  })
+
+  it('names fixed Gemini models, never one Google can move', async () => {
+    const m = await import('./budgetMode')
+    const recipes = [
+      m.buildMaxQualityPerPhase('gemini'),
+      m.buildBalancedPerPhase('claudeCode'),
+      m.buildGeminiMeasuredHybridPerPhase('gemini'),
+      m.buildGeminiCaptionRoutePerPhase(),
+      m.buildGeminiSmartBudgetPerPhase('gemini'),
+    ]
+    expect(JSON.stringify(recipes)).not.toContain('latest')
   })
 })

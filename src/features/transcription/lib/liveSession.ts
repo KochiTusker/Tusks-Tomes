@@ -2,7 +2,7 @@
 // Whisper drains a freshly-uploaded multitrack session to render the
 // running transcript + speaker list.
 
-import { apiJson } from '@/platform/apiClient'
+import { apiJson } from '@shared/engine/platform/apiClient'
 
 export type LiveParticipant = {
   discordUserId: string
@@ -60,6 +60,8 @@ export type LiveSessionResponse = {
   enqueued: number
   /** SBV cue count (one Whisper segment per cue). */
   cueCount: number
+  /** What a paid engine charged for it, in US dollars. */
+  costUsd?: number
   errors: string[]
   participants: LiveParticipant[]
   sbv: string

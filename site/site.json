@@ -417,7 +417,7 @@
             },
             {
               "name": "Get the transcript out",
-              "text": "Either copy the caption text straight into the Raw transcript box, or download the .sbv file and run it through Caption Repair on the Chronicle tab, which keeps the timestamps.",
+              "text": "Either copy the caption text straight into the Raw transcript box, or download the .sbv file and run it through <strong>Tidy a caption file</strong> in the Library, which keeps the timestamps.",
               "anchor": "step-4-get-the-transcript-out"
             },
             {
@@ -437,7 +437,7 @@
     },
     {
       "q": "I’m new to this. Where do I start?",
-      "a": "Install Node and Git, clone the repository, and run the setup script — that is the whole of it, and the <a href=\"/Tusks-Tomes/docs/getting-started/installation/\">installation guide</a> walks through each step. If you have never used a terminal, there is <a href=\"/Tusks-Tomes/docs/getting-started/without-a-terminal/\">a version of the same setup written for you</a> that assumes nothing. Start by pasting in a transcript you already have; audio can wait until you have seen what it produces."
+      "a": "The recommended way is <a href=\"/Tusks-Tomes/docs/getting-started/docker/\">Docker</a>: install Docker Desktop and paste one line into its Terminal. There is nothing to download or unzip. Without Docker, install Node and Git, clone the repository, and run the setup script; the <a href=\"/Tusks-Tomes/docs/getting-started/installation/\">installation guide</a> walks through each step. If you have never used a terminal, there is <a href=\"/Tusks-Tomes/docs/getting-started/without-a-terminal/\">a version of the same setup written for you</a> that assumes nothing. Start by pasting in a transcript you already have; audio can wait until you have seen what it produces."
     },
     {
       "q": "How much better is the Craig and Whisper route?",
@@ -445,7 +445,7 @@
     },
     {
       "q": "I don’t have an NVIDIA GPU. Can I still transcribe audio?",
-      "a": "Today, in three ways: let the processor do it, which Whisper falls back to but which takes hours for a three-hour session; let YouTube transcribe the recording on Google’s hardware and bring the text back, or compile a <a href=\"/Tusks-Tomes/docs/extras/whisper-cpp/\">whisper.cpp build</a>, which can use an AMD, Intel or Apple GPU. Cloud transcription is also in progress and will remove the requirement entirely — it is measured at roughly $0.20 for a three-hour, five-speaker session, and will need only an OpenRouter key. See the <a href=\"/Tusks-Tomes/docs/about/roadmap/\">roadmap</a> for where that has got to."
+      "a": "Yes, in several ways: let the processor do it, which Whisper falls back to but which takes hours for a three-hour session; let YouTube transcribe the recording on Google’s hardware and bring the text back, or compile a <a href=\"/Tusks-Tomes/docs/extras/whisper-cpp/\">whisper.cpp build</a>, which can use an AMD, Intel or Apple GPU. There is also optional <a href=\"/Tusks-Tomes/docs/extras/audio-transcription/\">cloud transcription</a>, off by default: the speech goes to OpenRouter on your own paid key, usually for well under a dollar a session, and Tomes shows the estimate before you start."
     },
     {
       "q": "What is OpenRouter, and why does Tusk’s Tomes use it?",
@@ -457,11 +457,11 @@
     },
     {
       "q": "Is it actually better than a paid app, or just cheaper?",
-      "a": "Cheaper is not the argument, and against the tabletop-native services it is not reliably true either — several sell credit by the session much as this spends your own API credit. Against a meeting transcriber it is doing a different job: those produce a transcript and bullet points about what was discussed, with no mechanism for knowing your characters’ names. Against the tools built for tabletop, the differences are narrower and worth stating plainly — your audio never leaves your machine, per-speaker Craig tracks mean attribution is known rather than inferred, and you pick which model writes each phase. On chronicle quality specifically, the honest answer is that it depends on which model you route to: the strongest routings tested — a subscription CLI on the mechanical passes with Gemini Pro writing the prose — produce the best output measured so far, while the OpenRouter catalogue ranges from noticeably worse to better than Gemini on individual phases. The project deliberately does not publish a single quality score, because chronicle quality is not one number and any tool that claims otherwise is flattering itself."
+      "a": "Cheaper is not the argument, and against the tabletop-native services it is not reliably true either — several sell credit by the session much as this spends your own API credit. Against a meeting transcriber it is doing a different job: those produce a transcript and bullet points about what was discussed, with no mechanism for knowing your characters’ names. Against the tools built for tabletop, the differences are narrower and worth stating plainly — your audio stays on your machine unless you turn on cloud transcription, per-speaker Craig tracks mean attribution is known rather than inferred, and you pick which model writes each phase. On chronicle quality specifically, the honest answer is that it depends on which model you route to: the strongest routings tested — a subscription CLI on the mechanical passes with Gemini Pro writing the prose — produce the best output measured so far, while the OpenRouter catalogue ranges from noticeably worse to better than Gemini on individual phases. The project deliberately does not publish a single quality score, because chronicle quality is not one number and any tool that claims otherwise is flattering itself."
     },
     {
       "q": "What actually gets put on my PC?",
-      "a": "The repository itself, plus <code>node_modules</code> inside it. Outside that folder it writes one configuration directory in the standard place for your operating system, holding your glossary, routing choices and encrypted keys, a data directory for your saved chronicles and, if you transcribe audio, your sessions, and a small cache. That is all, unless you install the transcription module — which adds a Python environment of roughly 1.5 to 2.5 GB inside the repository folder, and fetches about 3 GB of Whisper model weights into the Hugging Face cache in your user profile the first time you transcribe. No PATH changes, no registry entries, no system-wide packages, and nothing installed as administrator. <a href=\"/Tusks-Tomes/docs/security/what-it-installs/\">The full list, file by file</a>."
+      "a": "With Docker, the app and everything it needs stay inside Docker. Without Docker: the repository itself, plus <code>node_modules</code> inside it. Outside that folder it writes one configuration directory in the standard place for your operating system, holding your glossary, routing choices and encrypted keys, a data directory for your saved chronicles and, if you transcribe audio, your sessions, and a small cache. That is all, unless you install the transcription module — which adds a Python environment of roughly 1.5 to 2.5 GB inside the repository folder, and fetches about 3 GB of Whisper model weights into the Hugging Face cache in your user profile the first time you transcribe. No PATH changes, no registry entries, no system-wide packages, and nothing installed as administrator. <a href=\"/Tusks-Tomes/docs/security/what-it-installs/\">The full list, file by file</a>."
     },
     {
       "q": "How can I keep track of what it changes on my machine?",

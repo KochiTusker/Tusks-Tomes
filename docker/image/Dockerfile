@@ -104,8 +104,8 @@ COPY scripts/whisper/ scripts/whisper/
 # It carries only `tomes-fetch` (docker/fetch/tomes-fetch.sh), which downloads
 # these versions from their publishers into the user's own storage when they
 # sign in.
-ARG CODEX_VERSION=0.171.0
-ARG CLAUDE_CODE_VERSION=2.1.330
+ARG CODEX_VERSION=0.179.0
+ARG CLAUDE_CODE_VERSION=2.1.356
 
 # The app: production dependencies, the built output, and the files the server
 # reads from its own folder at run time.
@@ -132,8 +132,8 @@ RUN python3 -I /tmp/generate-licenses.py --out /tomes/licenses && rm /tmp/genera
 COPY --from=build /tomes/Tusks-Tomes/dist ./dist
 COPY --from=build /tomes/Tusks-Tomes/dist-server ./dist-server
 COPY docs/ docs/
-# The Docker guide is also a page in the app's Help, which lists whatever is
-# under docs/ (server/features/help/routes/docs.ts). One text, two places.
+# In the app's Help, this guide is the "Install with Docker" page
+# (docs/guides.json). One text, two places.
 COPY docker/README.md docs/getting-started/docker.md
 # The Help tab also serves these three from the repository root, as a normal
 # install does (server/features/help/routes/docs.ts).
@@ -141,14 +141,13 @@ COPY CONTRIBUTING.md ./
 COPY .github/SECURITY.md .github/CODE_OF_CONDUCT.md .github/
 COPY scripts/lore/ scripts/lore/
 COPY scripts/setup/ scripts/setup/
-COPY server/features/lore/services/loreTemplate.md server/features/lore/services/loreTemplate.md
 
 # Mount points, owned by the unprivileged user so volumes and bind mounts
 # start out writable. Everything else in the image is read-only at run time.
 RUN mkdir -p /tomes/Tusks-Tomes/Sessions /tomes/Tusks-Tomes/.diagnose \
-             /tomes/Tusks-Lore /tomes/tusks-vault /tomes/obsidian-vault /models /tomes/home \
+             /tomes/Tusks-Lore /tomes/copy /tomes/tusks-vault /tomes/obsidian-vault /models /tomes/home \
  && chown -R node:node /tomes/Tusks-Tomes/Sessions /tomes/Tusks-Tomes/.diagnose \
-             /tomes/Tusks-Lore /tomes/tusks-vault /tomes/obsidian-vault /models /tomes/home
+             /tomes/Tusks-Lore /tomes/copy /tomes/tusks-vault /tomes/obsidian-vault /models /tomes/home
 
 # What this image is: the app's version, which build of it, and the commit it
 # was made from. The Updates card and the support file read it, so a user's
@@ -170,12 +169,14 @@ COPY docker/gate/gate.mjs /tomes/gate/gate.mjs
 # folder comes first on PATH, where Tomes looks for `claude` and `codex`.
 # DISABLE_AUTOUPDATER keeps Claude Code at the tested version until an image
 # update moves it. FFMPEG_PATH is left unset on purpose: the app then uses the
-# ffmpeg-static binary above. TUSKS_CLI_FETCH makes Settings' "Sign in to
-# Claude Code" run the fetcher, which downloads Claude Code on first sign-in.
+# ffmpeg-static binary above. TUSKS_CLI_FETCH makes Settings' Sign in
+# buttons for Claude Code and Codex run the fetcher, which downloads the tool on
+# first sign-in.
 ENV NODE_ENV=production \
     TUSKS_CLI_FETCH=tomes-fetch \
     HOME=/tomes/home \
     HF_HOME=/models/huggingface \
+    ORT_DISABLE_TELEMETRY=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     DISABLE_AUTOUPDATER=1 \
     TOMES_CLAUDE_CODE_VERSION=${CLAUDE_CODE_VERSION} \
@@ -186,10 +187,15 @@ ENV PATH=${HOME}/.tomes-cli/bin:${PATH}
 # .env). Naming it is the choice: Tomes sets it up the first time it sees it,
 # with no button to press, and never looks for a folder by name beside itself.
 ENV TUSKS_LORE_DIR=/tomes/Tusks-Lore
+# The Input folder is the one the launchers mount read-only here (compose
+# TOMES_OBSIDIAN_VAULT). Naming it lets a saved Input folder that was a browser
+# copy, now gone, move to the mount by itself.
+ENV TUSKS_INPUT_DIR=/tomes/obsidian-vault
 USER node
 EXPOSE 5180
-# Reads GATE_PORT, which moves to the published port when the container shares
+# While starting it is asked every second (Docker Engine 25 or newer), so the
+# start launchers hear that Tomes is ready as soon as it is. Reads GATE_PORT, which moves to the published port when the container shares
 # a Linux host's network (compose.linux-engine.yaml).
-HEALTHCHECK --interval=10s --timeout=3s --start-period=90s --retries=3 \
+HEALTHCHECK --interval=10s --timeout=3s --start-period=90s --start-interval=1s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.GATE_PORT||5180)+'/__gate/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "/tomes/gate/gate.mjs"]

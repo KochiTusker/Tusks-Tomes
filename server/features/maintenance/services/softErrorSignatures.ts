@@ -247,7 +247,7 @@ const sigEmptyPhaseOutput: Signature = {
     if (chronicle.length >= 100) return null
     return {
       hint: `phase3_chronicle complete but state.chronicle is ${chronicle.length} chars. Phase ran but produced ~nothing.`,
-      evidence: { chronicleLength: chronicle.length, sample: chronicle.slice(0, 200) },
+      evidence: { chronicleLength: chronicle.length },
       nextStep: 'Check the last chunk_finished.outputChars and any safety-filter blocks in the provider event stream.',
     }
   },
@@ -434,7 +434,7 @@ const sigSilentModelSubstitutionToLite: Signature = {
       hint: `${dubious.length} dubious model substitution${dubious.length === 1 ? '' : 's'} at session-build time — configured model swapped for a lite/experimental/latest variant.`,
       evidence: { substitutions: summary },
       nextStep:
-        'Re-probe the Gemini Free slot in Settings → API Keys (the original model may have been transiently inaccessible). ' +
+        'Re-probe the Gemini Free slot in Settings → AI and models (the original model may have been transiently inaccessible). ' +
         "If the configured model is genuinely unreachable on Free, pin the substitute in Hybrid Routing explicitly so the swap is intentional.",
     }
   },
@@ -469,7 +469,7 @@ const sigFreeTierDailyQuotaHit: Signature = {
     const hasPaidKey = !!probeCache?.gemini?.keyFingerprint
     const paidAdvice = hasPaidKey
       ? 'Switch to Gemini Paid in Settings → Active Provider, then click Resume.'
-      : 'Add a Paid Gemini key in Settings → API Keys → Gemini Paid slot, then switch to it.'
+      : 'Add a Paid Gemini key in Settings → AI and models → Gemini Paid slot, then switch to it.'
     return {
       hint: `Free-tier daily quota exhausted on ${lastEvent.model ?? 'this model'}. Bucket resets at midnight UTC.`,
       evidence: {
@@ -496,9 +496,9 @@ const sigFreeTierDailyQuotaHit: Signature = {
  *  remove the trigger content. Common cause on D&D transcripts: combat
  *  damage / gore descriptions tripping Flash's stricter calibration.
  *
- *  Matches chunk_soft_skipped events (Phase 2/4 recovered) OR raw
- *  chunk_error events where the error preview includes the block
- *  reason string (Phase 1/3/5/6 hard-failed). Surfaces the affected
+ *  Matches chunk_soft_skipped events (the part was marked and the run went
+ *  on) OR chunk_error events whose preview names the block reason, which
+ *  runs of an older version have. Surfaces the affected
  *  phase + model in the hint so the recommended fix is concrete. */
 const sigPromptBlockedProhibitedContent: Signature = {
   id: 'prompt_blocked_prohibited_content',
@@ -552,7 +552,7 @@ const sigPromptBlockedProhibitedContent: Signature = {
     )
     const flashAffected = affectedModels.some((m) => /flash/i.test(m))
     const swapAdvice = flashAffected
-      ? ' Flash models calibrate PROHIBITED_CONTENT more aggressively than Pro on D&D combat/violence content — switch the affected phase(s) to gemini-2.5-pro in Hybrid Routing for more permissive handling.'
+      ? ' Flash models calibrate PROHIBITED_CONTENT more aggressively than Pro on D&D combat/violence content — switch the affected phase(s) to Gemini Pro in Hybrid Routing for more permissive handling.'
       : ' Try swapping to a more permissive model in Hybrid Routing, or edit the source transcript to remove the trigger content (combat damage / explicit gore / harassment-like dialogue).'
     return {
       hint: `${softSkipped.length} chunk(s) soft-skipped + ${hardBlocks.length} chunk(s) hard-failed by Gemini's unconfigurable safety filter${affectedPhases.length ? ` (${affectedPhases.join(', ')})` : ''}.`,

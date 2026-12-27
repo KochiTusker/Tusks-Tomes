@@ -69,7 +69,12 @@ fi
 # Step 3 — tracked files clean? Untracked files can't be lost: the pull
 # refuses to overwrite one, so a stray file the update never touches
 # doesn't block it.
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+#
+# npm versions write package-lock.json in slightly different ways, so setup
+# alone can leave it changed. When it is the only changed file, that is npm's
+# doing and nobody's work: step 5 puts it back before pulling.
+CHANGED="$(git status --porcelain --untracked-files=no)"
+if [ -n "$CHANGED" ] && [ "$CHANGED" != " M package-lock.json" ]; then
   echo "${YELLOW}[update] Working tree has uncommitted changes:${RESET}" >&2
   git status --short --untracked-files=no >&2
   fail "Refusing to update — commit or stash these changes first so they're not lost."
@@ -89,6 +94,9 @@ fi
 # Step 5 — fast-forward pull
 info "Pulling new commits from ${REMOTE}/main…"
 PRE_HEAD="$LOCAL_HEAD"
+if [ -n "$CHANGED" ]; then
+  git checkout -q -- package-lock.json || fail "Could not put package-lock.json back to the version this install came with."
+fi
 if ! git pull --ff-only "${REMOTE}" main; then
   fail "git pull failed — your local main has diverged from ${REMOTE}/main. Resolve manually with: git status, git log --oneline main..${REMOTE}/main"
 fi

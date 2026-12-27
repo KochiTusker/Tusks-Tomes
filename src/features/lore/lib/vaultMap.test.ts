@@ -1,23 +1,22 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VaultMapStatus, VaultStructure } from '@shared/contracts/vaultMap'
-import type { KBDocument } from '@/features/pipeline'
+import type { KBDocument } from '@shared/engine/lore/kbDocument'
 
 const { generate, refreshLoreDocuments, forgetAliasIndex } = vi.hoisted(() => ({
   generate: vi.fn(),
   refreshLoreDocuments: vi.fn(async () => undefined),
   forgetAliasIndex: vi.fn(),
 }))
-vi.mock('./aliasIndexClient', () => ({ forgetAliasIndex }))
-vi.mock('@/features/providers', () => ({
-  ensureProvidersInitialized: vi.fn(async () => undefined),
-  getActiveProvider: () => ({ generate }),
-  getModelForTier: () => 'pro-model',
+vi.mock('@shared/engine/lore/aliasIndexClient', () => ({ forgetAliasIndex }))
+vi.mock('@shared/engine/pipeline/chosenAi', () => ({
+  chosenAi: async () => ({ provider: { generate }, model: 'pro-model', isLocal: false }),
 }))
 vi.mock('../hooks/useLoreDocuments', () => ({ refreshLoreDocuments }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn() } }))
 
-import { generateVaultMap, refreshVaultMap, splitVaultMap, vaultMapUserPrompt, withVaultMap } from './vaultMap'
+import { generateVaultMap, refreshVaultMap, vaultMapUserPrompt } from './vaultMap'
+import { splitVaultMap, withVaultMap } from '@shared/engine/lore/vaultMapDocs'
 
 const STRUCTURE: VaultStructure = {
   noteCount: 3,
@@ -26,6 +25,7 @@ const STRUCTURE: VaultStructure = {
     { path: '01 - Sessions', noteCount: 2, sampleTitles: ['Session 01', 'Session 02'], headings: ['Recap', 'Loot'] },
     { path: '02 - NPCs', noteCount: 1, sampleTitles: ['PC-Alpha'], headings: [] },
   ],
+  folderPaths: [],
   noteTypes: [{ type: 'session', count: 2 }, { type: 'npc', count: 1 }],
   frontmatterKeys: [{ key: 'type', count: 3 }, { key: 'aliases', count: 1 }],
 }
@@ -51,7 +51,7 @@ describe('vaultMapUserPrompt', () => {
 describe('generateVaultMap', () => {
   beforeEach(() => generate.mockReset())
 
-  it('asks the active provider for strict JSON and sanitises the answer', async () => {
+  it('asks the AI chosen for chronicles for strict JSON and sanitises the answer', async () => {
     generate.mockResolvedValue({ text: '```json\n' + JSON.stringify(MODEL_MAP) + '\n```' })
     const map = await generateVaultMap(STRUCTURE)
     expect(generate).toHaveBeenCalledTimes(1)
@@ -101,7 +101,7 @@ describe('refreshVaultMap', () => {
     // The new map's roles reach retrieval at once, not after the index cache expires.
     expect(forgetAliasIndex).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[1]
-    expect(url).toBe('/api/obsidian/vault-map')
+    expect(url).toBe('/api/input-folder/vault-map')
     expect(init.method).toBe('PUT')
     expect(JSON.parse(init.body).fingerprint).toBe('fp1')
     expect(refreshLoreDocuments).toHaveBeenCalledTimes(1)

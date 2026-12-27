@@ -22,8 +22,8 @@ import {
   PROBE_COMPLETED_EVENT,
   subscribeProviders,
   type AvailabilityCache,
-} from '@/features/providers/lib/providerSettings'
-import { ACTIVE_PROVIDER_CHANGED_EVENT, CATALOGUE_REFRESHED_EVENT } from '@/platform/lib/appEvents'
+} from '@shared/engine/providers/providerSettings'
+import { ACTIVE_PROVIDER_CHANGED_EVENT, CATALOGUE_REFRESHED_EVENT, CONNECTION_STATUS_CHANGED_EVENT } from '@/platform/lib/appEvents'
 
 export function useAvailabilityCache(): {
   cache: AvailabilityCache
@@ -70,6 +70,8 @@ export function useAvailabilityCache(): {
     window.addEventListener(ACTIVE_PROVIDER_CHANGED_EVENT, onActive)
     // The Claude Code slot is derived from the OpenRouter catalogue.
     window.addEventListener(CATALOGUE_REFRESHED_EVENT, onActive)
+    // Signing in to Codex, or out of it, changes the models it offers.
+    window.addEventListener(CONNECTION_STATUS_CHANGED_EVENT, onActive)
     // Storage event picks up changes made in other tabs (Settings open
     // in a second window etc.). Mirrors the pattern in useVerboseFlag.
     const onStorage = () => { if (!cancelled) void refresh() }
@@ -81,6 +83,7 @@ export function useAvailabilityCache(): {
       window.removeEventListener(PROBE_COMPLETED_EVENT, onProbe)
       window.removeEventListener(ACTIVE_PROVIDER_CHANGED_EVENT, onActive)
       window.removeEventListener(CATALOGUE_REFRESHED_EVENT, onActive)
+      window.removeEventListener(CONNECTION_STATUS_CHANGED_EVENT, onActive)
       window.removeEventListener('storage', onStorage)
     }
   }, [refresh])

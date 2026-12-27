@@ -1,9 +1,9 @@
 # Known issues
 
-Tusk's Tomes is open-source software in active development. This page tracks two things separately:
+<sub>Last edited 26 December 2026. Last checked for Tomes 3.0.0</sub>
 
-1. ** Fixed in v1.1.0** — bugs that the v1.1.0 bug-hunt surfaced and resolved, kept here so you can see what changed and why. (Fixes landed in later releases are in the [roadmap's "Recently shipped"](../about/roadmap.md) and the commit log rather than repeated here.)
-2. ** Still open / by-design limitations** — issues we either can't fix yet, won't fix (by design), or have planned for a future release.
+What is broken today, what is limited by design, and how much each part has
+been tried. What has been fixed is in the [changelog](../about/changelog.md).
 
 If you hit something that isn't listed here, please [open an issue](https://github.com/KochiTusker/Tusks-Tomes/issues/new/choose) or send a note via the [feedback form](https://docs.google.com/forms/d/e/1FAIpQLSdxdqOhb1SQvI3fs50gMJv_Cesh2MuxUm95QO2iZia5sFhyyQ/viewform?usp=header).
 
@@ -25,7 +25,7 @@ you know where you're likely to be the first person down a path.
 |---|---|
 | **Windows** | The tested platform. Day-to-day development and all release verification happen here. |
 | **Linux / macOS** | **Not tested.** The current build is expected to work — the codebase is cross-platform and CI runs the suite on Ubuntu — but no one has run the full app end-to-end on either without Docker. Docker on macOS and Linux is also unproven; see the Docker row below. Assume rough edges and please [report them](https://github.com/KochiTusker/Tusks-Tomes/issues/new/choose). |
-| **Docker** | Proven on Windows with Docker Desktop. The macOS and Linux launchers are written but not yet proven on real machines. The Apple Silicon and ARM Linux image has been built and run on a real ARM machine, where transcription works but runs on the processor and is slow. Transcription on a graphics card is NVIDIA-only. See [Install with Docker](../getting-started/docker.md). |
+| **Docker** | Proven on Windows with Docker Desktop. The macOS and Linux launchers are written but not yet proven on real machines. The Apple Silicon and ARM Linux image has been built and run on a real ARM machine, where transcription works but runs on the processor and is slow. Transcription on a graphics card is NVIDIA-only, and whisper.cpp GPU transcription is not included. The Docker version can be reached from this computer only; use a normal install to reach Tomes from another device. See [Install with Docker](../getting-started/docker.md). |
 | **Cloud providers (Gemini / OpenRouter)** | Well exercised. This is the main path. |
 | **Claude Code add-on** | Exercised. |
 | **Codex add-on** | **Partially tested.** The provider, routing and usage-limit handling are covered by tests, but it has had far less real-session mileage than the cloud path. |
@@ -53,11 +53,18 @@ it matters while cutting most of the token cost.
 
 ---
 
+# Fixed in v3.0.0
+
+The full list is in the [changelog](../about/changelog.md).
+
+---
+
 # Fixed in v2.9.2, v2.9.1 and v2.9.0
 
 - **No obvious place to choose the Obsidian vault (2.9.2).** Switching the
   lore source to Obsidian with no vault sent you to a Settings tab that no
-  longer holds it. The Lore Source card now chooses and changes the vault.
+  longer holds it. The Input folder, under **Campaign**, now chooses
+  and changes the vault.
 - **The Docker Update launcher rebuilt the old code in a cloned copy (2.9.2).**
   It now gets the newest code first.
 
@@ -137,7 +144,7 @@ Bugs the v1.1.0 bug-hunt closed. Listed for transparency so you can see what cha
 
 ## Active-provider banner flash on first paint
 
-**Was:** For roughly half a second after the Chronicle tab loaded, the banner showed the red "No cloud API key configured" warning even when keys were configured. It snapped to "Running with [provider]" once the providers fetch resolved.
+**Was:** For roughly half a second after the **Add a session** page loaded, the banner showed the red "No cloud API key configured" warning even when keys were configured. It snapped to "Running with [provider]" once the providers fetch resolved.
 
 **Fixed:** `ActiveProviderBanner` now tracks a `hasLoaded` state and renders nothing on the first paint, so users with configured keys never see the false-positive error banner. Catch path also flips the state so a `/api/providers` fetch failure surfaces the destructive banner intentionally.
 
@@ -189,25 +196,13 @@ Bugs the v1.1.0 bug-hunt closed. Listed for transparency so you can see what cha
 
 Bugs we know about and either haven't fixed yet, have a deliberate trade-off, or are upstream-blocked.
 
-## Glossary / Speakers / Personas editors silently hide on fetch failure
-
-**Affects:** Tome of Lore tab when the `/api/lore/*` endpoint fails on first load.
-
-**What you'll see:** The editor card flashes "Loading…" briefly, then disappears. No error toast, no retry button.
-
-**Workaround:** Reload the page. If the failure persists, the diagnostics surface (Settings → Maintenance → Diagnostics) will tell you whether the server endpoint or the client request is the culprit.
-
-**Status:** Slated for the next release — error state + retry button.
-
----
-
 ## Add-on install requires server restart
 
-**Affects:** First-time install of the Audio Transcription add-on via Settings → Transcription.
+**Affects:** First-time install of the Audio Transcription add-on via Settings → Add-ons.
 
-**What you'll see:** When the install finishes, the add-on's row shows a **Restart required to activate** pill. The Sessions tab doesn't appear until you restart `npm run dev`.
+**What you'll see:** When the install finishes, the add-on's row shows a **Restart required to activate** pill. Uploading doesn't appear until you restart Tomes.
 
-**Workaround:** Stop and restart the dev server after installing an add-on. The state persists; no re-install needed.
+**Workaround:** Stop Tomes and start it again after installing an add-on. The state persists; no re-install needed.
 
 **Status:** Architectural; loading add-ons at startup keeps the codebase simple. Hot-reload of add-ons is a future-release item.
 
@@ -247,9 +242,9 @@ Bugs we know about and either haven't fixed yet, have a deliberate trade-off, or
 
 **What you'll see:** Even though Phase 3 Chronicle treats DM out-of-character speech as scene-setting (not as quoted dialogue), the Extras phase is more literal — it might surface a "Quote" attributed to the Dungeon Master.
 
-**Workaround:** Edit the .docx / .md before publishing if the quote feels off-tone.
+**Workaround:** Press **Remove** beside the quote. Once you have chosen your quotes, use **Change**, then **Leave out**.
 
-**Status:** Phase 3 voice contract has been tuned across three iterations; Phase 4 is next in line. Expected to land in the next release.
+**Status:** Phase 3 voice contract has been tuned across three iterations; Phase 4 is next in line. Not done yet.
 
 ---
 
@@ -261,19 +256,7 @@ Bugs we know about and either haven't fixed yet, have a deliberate trade-off, or
 
 **Workaround:** Cosmetic — ignore the log noise.
 
-**Status:** Deferred to v1.2.0. Wrap the `res.write` calls in try/catch or listen to `res.on('close')` and break early.
-
----
-
-## Phase-1 speaker-detach toggle change during pause+resume produces stale brackets
-
-**Affects:** Dev-settings path only. The toggle isn't surfaced in the production UI for general users.
-
-**What you'll see:** If you pause a Phase 1 run with speaker-detach ON, change the dev setting to OFF, then resume, the cached `inputSnapshot` still has `detachAttached: true` but the resumed pipeline won't reattach speaker brackets. The grounded transcript ends up missing its bracket prefixes.
-
-**Workaround:** Don't toggle the dev setting between pause and resume. The toggle is a developer affordance, not a production knob.
-
-**Status:** Deferred to v1.2.0. Proper fix is to store the detach setting in the checkpoint rather than reading it from live settings at resume time.
+**Status:** Not fixed yet. Wrap the `res.write` calls in try/catch or listen to `res.on('close')` and break early.
 
 ---
 

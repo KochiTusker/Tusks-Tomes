@@ -8,6 +8,7 @@ import {
   readAddonsConfig,
   writeAddonsConfig,
 } from '../../addons/loader.js'
+import { faultReply } from '../diskFault.js'
 
 /**
  * The installable add-on a route names, or null after answering 404 (unknown)
@@ -35,6 +36,8 @@ export function addonsRouter(): Router {
   //   - `enabled`       : prerequisites installed (isReady()).
   //   - `configEnabled` : user hasn't toggled this add-on off.
   //   - `loaded`        : routes are mounted in the current process.
+  //   - `removable`     : uninstall can work here (false on a read-only
+  //                       install); the UI offers Uninstall only then.
   //   - `readyError`    : populated when isReady() threw — the message
   //                       includes the add-on name + raw exception text +
   //                       recovery hint, so the UI can surface "Add-on
@@ -77,6 +80,7 @@ export function addonsRouter(): Router {
             readyError,
             configEnabled: isAddonConfigEnabled(addon.name, config),
             loaded: isAddonLoaded(addon.name),
+            removable: await addon.removable().catch(() => true),
           }
         })
       )
@@ -109,7 +113,7 @@ export function addonsRouter(): Router {
       await writeAddonsConfig(config)
       res.json({ ok: true, name: addon.name, configEnabled: body.configEnabled })
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 
@@ -131,7 +135,7 @@ export function addonsRouter(): Router {
       await addon.uninstall()
       res.json({ ok: true })
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 

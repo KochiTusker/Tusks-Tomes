@@ -30,9 +30,9 @@
 
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { whisperCppStatus, type WhisperCppStatus } from '../../routes/whisperCpp.js'
+import { whisperCppStatus, type WhisperCppStatus } from './whisperCppBridge.js'
 import { cloudGpuBucket, gcsJobStore, metadataTokenSource, runPiecesOnCloudGpu, type JobState } from './invokeCloudGpu.js'
-import { openRouterKey, readEngineConfig } from '../../routes/transcriptionEngine.js'
+import { openRouterKey, readEngineConfig } from './engineConfig.js'
 import type { TranscriptionEngineConfig } from '../../../../../shared/contracts/transcriptionEngine.js'
 import { getCpuWorker, getGpuWorker, recordEngineInfo } from './worker.js'
 import { transcribeInPieces } from './pieces.js'
@@ -65,6 +65,8 @@ export type TranscribeResult = {
   device: string
   language: string
   segments: Segment[]
+  /** What the engine charged for it, when it is one that does. */
+  costUsd?: number
 }
 
 export type TranscribeProgress = { processedMs: number; durationMs: number }
@@ -79,6 +81,9 @@ export type TranscribeOptions = {
   speakerId?: string
   speakerDisplay?: string
   initialPrompt?: string
+  /** faster-whisper's batched decoding. Unset follows the fast-mode switch;
+   *  false forces the usual way. */
+  fast?: boolean
   model?: string
   device?: 'cuda' | 'cpu'
   computeType?: string
@@ -235,8 +240,9 @@ export async function transcribeFile(opts: TranscribeOptions): Promise<Transcrib
 
   if (engine === 'openrouter') {
     const key = await openRouterKey()
-    if (!key) throw new Error('Cloud transcription is chosen, but no OpenRouter key is saved. Add one in Settings → Providers, or switch Settings → Transcription back to local.')
+    if (!key) throw new Error('Cloud transcription is chosen, but no OpenRouter key is saved. Add one in Settings, or switch Settings → Transcription back to local.')
     const { transcribePieceWithOpenRouter } = await import('./invokeOpenRouter.js')
+    let spentUsd = 0
     const result = await transcribeInPieces(
       opts,
       { model: `${config?.cloudModel ?? 'openai/whisper-large-v3'} (OpenRouter)`, device: 'cloud', concurrency: config?.cloudConcurrency ?? 8 },
@@ -246,15 +252,22 @@ export async function transcribeFile(opts: TranscribeOptions): Promise<Transcrib
           pieceMs: piece.endMs - piece.startMs,
           key,
           model: config?.cloudModel ?? 'openai/whisper-large-v3',
-          language: opts.language,
+          // English, as the other engines are told, unless Settings says to work it
+          // out. Left to guess from a few seconds, the model takes some for
+          // another language and sends no word timings.
+          language: opts.language ?? config?.cloudLanguage ?? 'en',
           signal,
+          onCharge: (usd) => (spentUsd += usd),
         }),
-    )
+    ).catch((err: Error) => {
+      // What was charged before the track failed is still money spent.
+      throw Object.assign(err, { costUsd: spentUsd })
+    })
     console.log(
       `[invoke] OpenRouter: ${result.pieces.pieces} pieces, ${Math.round(result.pieces.sentMs / 1000)} s of ${Math.round(result.pieces.trackMs / 1000)} s sent, $${result.pieces.costUsd.toFixed(4)}`,
     )
     recordEngineInfo({ name: 'openrouter', model: result.model, device: 'cloud', computeType: 'provider', fallback: false })
-    return result
+    return { ...result, costUsd: result.pieces.costUsd }
   }
 
   if (engine === 'cloud-gpu') {
@@ -323,10 +336,13 @@ export async function transcribeFile(opts: TranscribeOptions): Promise<Transcrib
   const model = opts.model ?? 'large-v3'
   const computeType = opts.computeType ?? (device === 'cuda' ? 'int8_float16' : 'int8')
   const worker = device === 'cuda' ? getGpuWorker(model, computeType) : getCpuWorker(model, computeType)
-  if (!cut) return worker.transcribe({ ...opts, model, computeType, device })
+  // Fast mode is for the graphics card only, and a retry turns it off: what
+  // failed once batched is read the usual way.
+  const fast = device === 'cuda' && (opts.fast ?? config?.fastMode === true)
+  if (!cut) return worker.transcribe({ ...opts, model, computeType, device, fast })
   let ran: { model: string; device: string } = { model, device }
   const result = await transcribeInPieces(opts, { model, device, concurrency: 1 }, async (piece) => {
-    const r = await worker.transcribe({ ...opts, audio: piece.file, model, computeType, device, onProgress: undefined })
+    const r = await worker.transcribe({ ...opts, audio: piece.file, model, computeType, device, fast, onProgress: undefined })
     ran = { model: r.model, device: r.device }
     return { segments: r.segments, language: r.language }
   })
@@ -340,24 +356,27 @@ function cloudGpuToken(): () => Promise<string> {
   return gpuToken
 }
 
+const MAX_HINT_CHARS = 800
+
+/** As many distinct names as fit, comma-separated, in the order given. */
+function namesWithin(names: string[], start: number, maxChars: number): string {
+  const out: string[] = []
+  let chars = start
+  for (const name of new Set(names.map((n) => n.trim()).filter(Boolean))) {
+    const piece = out.length === 0 ? name : `, ${name}`
+    if (chars + piece.length > maxChars) break
+    out.push(piece)
+    chars += piece.length
+  }
+  return out.join('')
+}
+
 /**
  * Build the ~200-token initial prompt that biases Whisper toward the
  * campaign vocabulary. Caller passes pre-deduplicated canonical names.
  * The actual token-count cap is approximated at chars/4 = ~800 chars.
  */
 export function buildInitialPrompt(canonicalNames: string[]): string {
-  const MAX_CHARS = 800
-  const distinct = Array.from(new Set(canonicalNames.map((n) => n.trim()).filter(Boolean)))
-  const out: string[] = []
-  let chars = 0
-  out.push('A campaign log featuring characters and places: ')
-  chars += out[0].length
-  for (const name of distinct) {
-    const piece = chars === out[0].length ? name : `, ${name}`
-    if (chars + piece.length > MAX_CHARS) break
-    out.push(piece)
-    chars += piece.length
-  }
-  out.push('.')
-  return out.join('')
+  const lead = 'A campaign log featuring characters and places: '
+  return `${lead}${namesWithin(canonicalNames, lead.length, MAX_HINT_CHARS)}.`
 }

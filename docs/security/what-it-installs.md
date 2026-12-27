@@ -1,5 +1,7 @@
 # What it installs
 
+<sub>Last edited 27 December 2026. Last checked for Tomes 3.0.0</sub>
+
 Short version: I'm a GM who got fed up and wrote this for my own table. This
 page is me telling you exactly what it does to your computer, including the
 parts I'm not thrilled about, because you're about to run a stranger's code and
@@ -17,7 +19,7 @@ quiet.
 
 The existing options didn't fit. Meeting transcribers are built for standups:
 you get a transcript and a bulleted summary, for $15 a month, forever, in
-somebody else's cloud. And none of them have the faintest idea who Eamon is —
+somebody else's cloud. And none of them have the faintest idea who Meera is —
 they'd hear the name, invent a spelling, and confidently use the wrong one for
 three hours straight.
 
@@ -43,7 +45,7 @@ up in what I can honestly claim:
 | Claude Code add-on | Exercised. |
 | Codex add-on | Partially tested. |
 | Local LLMs add-on | **Partially tested** — I don't have the VRAM to run anything above 4B. |
-| Obsidian vault add-on | Exercised, including the writes described below. |
+| Input folder (Obsidian vault) | Exercised; it is read-only. |
 
 I don't expect anything serious to go wrong, but "I don't expect" isn't a
 guarantee and I'm not going to dress it up as one. What I have tried hard to
@@ -100,7 +102,7 @@ No MSI, no elevation prompt, nothing added to Windows itself.
 | `%APPDATA%\tusks-tomes` | Settings, glossary, speaker names, encrypted API key, paused-run checkpoints. | small |
 | `%LOCALAPPDATA%\tusks-tomes` | Session recordings, transcripts, the saved-chronicle library, cached probe results. | large, if you upload audio |
 
-![Three places Tusk's Tomes keeps files. The program folder holds the program code and is replaced by an update, but your Sessions folder and .env file inside it are left alone. Your profile, outside the program folder, holds settings, keys, recordings and saved chronicles, and survives an update. Next to the program folder, Tusks-Lore holds lore notes and .docx exports, and also survives an update.](../assets/diagrams/where-files-live.svg)
+![Three places Tusk's Tomes keeps files. The program folder holds the program code and is replaced by an update, but your Sessions folder and .env file inside it are left alone. Your profile, outside the program folder, holds settings, keys, recordings and saved chronicles, and survives an update. Your lore folder, any folder you pick, holds lore notes and .docx exports, and also survives an update.](../assets/diagrams/where-files-live.svg)
 
 Delete the cloned folder and the first five go with it; the last two stay.
 
@@ -136,27 +138,22 @@ isn't true. Every one of them happens because you asked for it.
 | Recordings, transcripts, saved chronicles | `%LOCALAPPDATA%\tusks-tomes` | When you upload audio or finish a run. |
 | Cached probe results | the platform cache folder | Throwaway; safe to delete any time. |
 | Whisper model weights (about 3 GB) | `%USERPROFILE%\.cache\huggingface\hub`, or wherever `HF_HOME` points | The first time you transcribe audio. The uninstaller leaves them. |
-| A `tusks-lore.json` marker and a `Sessions` folder **in the lore folder you pick** | the folder you chose | When you choose the folder (Tome of Lore → **Choose folder…**). Nothing already in it is changed. |
+| The laughter model (7 MB) | the platform cache folder | Only if you turn on **Listen for laughter**. |
+| A `tusks-lore.json` marker and a `Sessions` folder **in the Output folder you pick** | the folder you chose | When you choose the folder (Settings → Storage and backup → Output **Change…**). Nothing already in it is changed. |
+| Chronicles, transcripts and the saved-chronicle library | the Output folder | When a transcription or a run finishes, or you save to Tusk's Lore. With an Output folder, saved chronicles go there instead of `%LOCALAPPDATA%`. |
+| A second copy of your work, and of your notes if you tick it | the folder you choose for it | When you name one, or press **Back up now**. |
+| An `Obsidian notes` folder | the Output folder | When a chronicle is saved, unless you turn it off. |
 | Files into a paired **Tusk's Vault** install | wherever you put Vault | Only if you pair them and send a chronicle across. |
-| **Into your Obsidian vault** | the folder you picked | Only via three specific, opt-in buttons — see below. |
 
-### The Obsidian vault is the one that would worry me
+### Your Input folder is never written to
 
-That folder is *your notes*. It's the only place this app writes to something
-you made, and I don't take that lightly. Reading is the normal mode. There are
-exactly three writes, each one started by you:
+The Input folder (an Obsidian vault or any folder of notes) is *your notes*, and
+I don't take that lightly. Tomes only reads it. Nothing it derives (the entity
+index, the vault map, a browser copy) goes into it; those live in the app's own
+data and cache folders.
 
-![A drawing of what Tusk's Tomes does with an Obsidian vault. At the top right is Tusk's Tomes; at the top left is a disk labelled index cache, outside the vault, and an arrow from Tomes says it keeps its index there. A second arrow from Tomes, labelled reads, points into a dashed box for your Obsidian vault. Inside the box, under Read, always, are two boxes: names and aliases, which become the entity index for Phase 1, and note bodies, which become lore for the chronicle. Under Written, only when you ask, are three gold boxes: Word and PDF notes get a .md copy beside each, Build graphify map writes a graphify-out folder, and Generate CLAUDE.md writes a file at the vault root.](../assets/diagrams/what-tomes-does-in-your-vault.svg)
-
-The `.md` conversion is a step in Recommended Setup that copies each Word or PDF file you tick, beside the original. It never modifies or deletes your original and refuses to overwrite an existing `.md`. If a `CLAUDE.md` already exists, the generator stops and asks before replacing it.
-
-The code that reads your vault during a normal chronicle run cannot write at
-all. That's not me promising to be careful — there's a test that fails the
-build if a write call ever appears in those files.
-
-**If your vault matters to you and isn't already backed up or in git, back it
-up before you first use those features.** I'd tell you that about any tool that
-touches your notes, including mine.
+There's a test that fails the build if a write call ever appears in the code
+that reads your folder.
 
 ---
 
@@ -172,7 +169,7 @@ touches your notes, including mine.
 - No account, no login, no server of mine anywhere.
 - It listens on `127.0.0.1` — your machine only, not your network.
 
-The only part of your session that leaves your computer is transcript text, with the lore text each phase uses, going to whichever AI provider you set up so it can write the chronicle. The rest of the network traffic carries none of your session content: package installs, the Whisper model download, OpenRouter's public lists of models and provider data policies (at most once a day, and you can switch that off), and the update check when you press the button. [What goes over the network](overview.md#what-goes-over-the-network) lists each one. Local models can take the grounding, audit and extras phases, and the text for those stays on your machine; the chronicle and condensed recap always go to a cloud model or a subscription CLI.
+By default the only part of your session that leaves your computer is transcript text, with the lore text each phase uses, going to whichever AI provider you set up so it can write the chronicle. The one exception is [cloud transcription](../extras/audio-transcription.md), which is off unless you choose it: it sends the speech in your recordings to OpenRouter. The rest of the network traffic carries none of your session content: package installs, the Whisper model download, the small laughter model if you turn that on, OpenRouter's public lists of models and provider data policies (at most once a day, and you can switch that off), and the update check when you press the button. [What goes over the network](overview.md#what-goes-over-the-network) lists each one. Local models can take the grounding, audit and extras phases, and the text for those stays on your machine; the chronicle and condensed recap always go to a cloud model or a subscription CLI.
 
 ---
 
@@ -245,7 +242,7 @@ read your transcripts. Only do it on a network you control.
 ### It runs other programs
 
 Tusk's Tomes launches other software on your machine: Python for transcription,
-`ffmpeg` (the copy bundled with the app) for audio, `nvidia-smi` to ask about your graphics card, and — if you
+`ffmpeg` (the copy bundled with the app) for audio and the Campaign Wrapped video, `nvidia-smi` to ask about your graphics card, and — if you
 turn those add-ons on — the `claude`, `codex` or `ollama` commands. All with
 your normal user permissions, never elevated, and all programs that are already on your machine or come with the app.
 
@@ -257,8 +254,6 @@ Things that genuinely limit what a bug of mine could reach:
 
 - **Clone into a normal folder.** Documents or Desktop. Not Program Files, not
   a synced OneDrive folder.
-- **Back up your Obsidian vault** before first using the conversion or
-  generator buttons, if it isn't in version control already.
 - **Run the uninstaller with `--dry-run` first.**
 - **Skip add-ons you don't need.** Everything past "paste a transcript" is
   opt-in. Not installing Whisper skips a download of about 1.5–2.5 GB and the most fragile step there is.
@@ -298,4 +293,4 @@ safe before you delete the folder.
 `npm run uninstall -- --list-locations` prints the same paths and deletes
 nothing at all.
 
-Then delete the folder. What stays outside it is what you chose to keep, plus the items in the table of things it writes outside its own folder: the Whisper model weights, a `Tusks-Lore` folder, files in a paired Vault, and anything it wrote into your Obsidian vault.
+Then delete the folder. What stays outside it is what you chose to keep, plus the items in the table of things it writes outside its own folder: the Whisper model weights, an Output folder, and files in a paired Vault.

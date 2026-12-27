@@ -1,5 +1,7 @@
 # Graphify
 
+<sub>Last edited 22 December 2026</sub>
+
 [`safishamsi/graphify`](https://github.com/safishamsi/graphify) is a Claude
 Code skill that reads the project's source files and builds a queryable
 knowledge graph (functions, types, dependencies, cross-file calls). Once
@@ -7,7 +9,7 @@ installed, Claude Code uses it to answer "where does X get called?" /
 "what depends on Y?" without having to grep the repo from scratch each
 time.
 
-Dev-only tooling — not a project dependency, and graphify itself is not shipped. Two optional features in the app call the `graphify` CLI when it is on your PATH (see [Why this is dev-only](#why-this-is-dev-only)).
+Dev-only tooling — not a project dependency, and graphify itself is not shipped. One optional feature in the app calls the `graphify` CLI when it is on your PATH (see [Why this is dev-only](#why-this-is-dev-only)).
 
 ## Prerequisites
 
@@ -53,7 +55,7 @@ After install, the `/graphify` slash command is available:
 ```
 /graphify .                            # rebuild (same as `graphify update .`)
 /graphify path "runPhase4" "chunkedGenerate"   # call-chain navigation
-/graphify explain src/features/pipeline/lib/pipeline.ts          # high-level summary
+/graphify explain shared/engine/pipeline/pipeline.ts          # high-level summary
 /graphify query "what depends on RateLimitDialog?"
 /graphify affected "completePhase4"            # reverse-traversal — who calls X
 /graphify watch .                              # auto-rebuild on file changes
@@ -87,7 +89,7 @@ every save.
   them creates merge noise on every file change.
 - The skill writes to `~/.claude/skills/graphify/SKILL.md` (per-user
   Claude Code config), not into the repo.
-- Nothing in the app needs it. Two optional features call the `graphify` CLI when it is on your PATH: the Obsidian vault's **Build graphify map** button and the call-graph slice in the diagnostics bundle. Each checks for the CLI first and carries on without it. Removing it does not affect builds or the rest of the runtime.
+- Nothing in the app needs it. One optional feature calls the `graphify` CLI when it is on your PATH: the call-graph slice in the diagnostics bundle. It checks for the CLI first and carries on without it. Removing it does not affect builds or the rest of the runtime.
 
 ## Uninstall
 

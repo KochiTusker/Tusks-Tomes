@@ -11,6 +11,7 @@ import {
   safeResolveInside,
 } from './documents'
 import { LORE_MARKER_FILENAME, LORE_MARKER_VERSION } from './detection'
+import { NOT_LORE_MARKER_FILENAME } from '../../../../shared/contracts/browserFolder'
 
 // All filesystem-touching tests build a fresh temp lore root with a
 // valid marker, then call listLoreDocuments / loadDocument against it.
@@ -155,11 +156,27 @@ describe('loadDocument + listLoreDocuments', () => {
   })
 
   it('walks subdirectories recursively and joins paths with /', async () => {
-    await fs.mkdir(path.join(ROOT, 'Sessions', 'Krome'), { recursive: true })
-    await fs.writeFile(path.join(ROOT, 'Sessions', 'Krome', 'recap.md'), '# Recap')
+    await fs.mkdir(path.join(ROOT, 'Sessions', 'Osierbank'), { recursive: true })
+    await fs.writeFile(path.join(ROOT, 'Sessions', 'Osierbank', 'recap.md'), '# Recap')
     const docs = await listLoreDocuments(ROOT)
     expect(docs).toHaveLength(1)
-    expect(docs[0].relPath).toBe('Sessions/Krome/recap.md')
+    expect(docs[0].relPath).toBe('Sessions/Osierbank/recap.md')
+  })
+
+  it('skips a folder marked not-lore and everything below it, such as the saved transcripts', async () => {
+    const dir = path.join(ROOT, 'Transcripts', 'Campaign-Alpha')
+    await fs.mkdir(dir, { recursive: true })
+    await fs.writeFile(path.join(ROOT, 'Transcripts', NOT_LORE_MARKER_FILENAME), 'not lore')
+    await fs.writeFile(path.join(dir, 'Session-01-transcript.md'), '(DM) Hello.')
+    await fs.writeFile(path.join(ROOT, 'Lore.md'), '# Lore')
+    const docs = await listLoreDocuments(ROOT)
+    expect(docs.map((d) => d.relPath)).toEqual(['Lore.md'])
+  })
+
+  it('reads a folder the user chose even when it holds the marker itself', async () => {
+    await fs.writeFile(path.join(ROOT, NOT_LORE_MARKER_FILENAME), 'not lore')
+    await fs.writeFile(path.join(ROOT, 'Lore.md'), '# Lore')
+    expect((await listLoreDocuments(ROOT)).map((d) => d.relPath)).toEqual(['Lore.md'])
   })
 
   it('drops empty files (whitespace-only text)', async () => {

@@ -188,6 +188,45 @@ describe('GET + POST /api/diagnostics/config', () => {
       await close()
     }
   })
+
+  it('omits diagnoseHostLabel when no host-label env var is set, and returns it when set', async () => {
+    const saved = {
+      diag: process.env.TUSKS_DIAGNOSE_DIR_LABEL,
+      lore: process.env.TUSKS_LORE_DIR_LABEL,
+    }
+    delete process.env.TUSKS_DIAGNOSE_DIR_LABEL
+    delete process.env.TUSKS_LORE_DIR_LABEL
+    const app = await buildApp()
+    const { port, close } = await serve(app)
+    try {
+      const plain = await (await fetch(`http://127.0.0.1:${port}/api/diagnostics/config`)).json()
+      expect(plain.diagnoseHostLabel).toBeUndefined()
+
+      process.env.TUSKS_DIAGNOSE_DIR_LABEL = '  D:\\Tomes\\data\\diagnose  '
+      const withDiag = await (await fetch(`http://127.0.0.1:${port}/api/diagnostics/config`)).json()
+      expect(withDiag.diagnoseHostLabel).toBe('D:\\Tomes\\data\\diagnose')
+
+      const afterPost = await (
+        await fetch(`http://127.0.0.1:${port}/api/diagnostics/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ terminal: false }),
+        })
+      ).json()
+      expect(afterPost.diagnoseHostLabel).toBe('D:\\Tomes\\data\\diagnose')
+
+      delete process.env.TUSKS_DIAGNOSE_DIR_LABEL
+      process.env.TUSKS_LORE_DIR_LABEL = 'D:\\Campaign\\Tusks-Lore'
+      const fallback = await (await fetch(`http://127.0.0.1:${port}/api/diagnostics/config`)).json()
+      expect(fallback.diagnoseHostLabel).toBe('data/diagnose')
+    } finally {
+      await close()
+      if (saved.diag === undefined) delete process.env.TUSKS_DIAGNOSE_DIR_LABEL
+      else process.env.TUSKS_DIAGNOSE_DIR_LABEL = saved.diag
+      if (saved.lore === undefined) delete process.env.TUSKS_LORE_DIR_LABEL
+      else process.env.TUSKS_LORE_DIR_LABEL = saved.lore
+    }
+  })
 })
 
 describe('POST /api/diagnostics/clear-file', () => {

@@ -1,13 +1,13 @@
 # Tusk's Tomes in Docker.
 #
-# Start it with the launcher for your system, which also signs your browser in:
-#   Windows        Start-Tomes.bat
-#   macOS          Start Tomes.command
-#   Linux          ./tomes.sh start
+# Most people never open this file. They start Tomes by pasting one line, which
+# is in the guide: https://github.com/KochiTusker/Tusks-Tomes/blob/main/docs/getting-started/docker.md
 #
-# Every setting below can be changed in a `.env` file beside this file; see
-# README.md. The launchers add compose.gpu.yaml on a PC with a usable NVIDIA
-# card, compose.linux-engine.yaml on Linux without Docker Desktop, and
+# In a download of Tomes it is also what the launchers use: Start-Tomes.bat on
+# Windows, Start Tomes.command on macOS, ./tomes.sh start on Linux. Every setting
+# below can then be changed in a `.env` file beside this file; see README.md. The
+# launchers add compose.gpu.yaml on a PC with a usable NVIDIA card,
+# compose.linux-engine.yaml on Linux without Docker Desktop, and
 # compose.build.yaml when this folder sits inside the source tree.
 #
 # Never run `docker compose down -v`: the volumes below hold your keys, your
@@ -25,6 +25,9 @@ services:
     restart: unless-stopped
     # Room for Tomes to finish what it is writing before Docker ends it.
     stop_grace_period: 20s
+    # Per-container memory limit (5 GB fits multi-track transcription without
+    # crowding the rest of the PC). Override or lift (0) via TOMES_MEM_LIMIT in .env.
+    mem_limit: ${TOMES_MEM_LIMIT:-5g}
     # The program cannot change its own files; only the mounts below are writable.
     read_only: true
     ports:
@@ -39,12 +42,23 @@ services:
       # Docker Desktop can be opened without a launcher. Only on this computer:
       # the image itself never prints it.
       GATE_LOG_SIGNIN_LINK: "1"
+      # Where the Output folder is on your computer, for the Folders card to
+      # show (Tomes itself sees it at /tomes/Tusks-Lore). The launchers pass
+      # the full path; started without them, it shows what .env says.
+      TUSKS_LORE_DIR_LABEL: "${TOMES_LORE_DIR_LABEL:-${TOMES_LORE_DIR:-${TOMES_DATA:-./data}/Tusks-Lore}}"
+      # The same for the Input folder (Tomes sees it at /tomes/obsidian-vault).
+      TUSKS_INPUT_DIR_LABEL: "${TOMES_INPUT_DIR_LABEL:-${TOMES_OBSIDIAN_VAULT:-${TOMES_DATA:-./data}/obsidian-vault}}"
+      # The same for the diagnosis folder (Tomes sees it at /tomes/Tusks-Tomes/.diagnose).
+      TUSKS_DIAGNOSE_DIR_LABEL: "${TOMES_DIAGNOSE_DIR_LABEL:-${TOMES_DATA:-./data}/diagnose}"
+      # Where the launchers are on your computer, so the log and the folder
+      # messages can say where to find them. Empty when started without one.
+      TUSKS_KIT_DIR_LABEL: "${TOMES_KIT_DIR_LABEL:-}"
       # Local model runners on this computer, reached on their usual ports.
       # Add a port here if you moved a runner (comma-separated).
       FORWARD_PORTS: "${TOMES_FORWARD_PORTS:-11434,1234,8080,8888}"
       # Optional, as in a normal install's .env: API keys that fill Tomes'
       # saved keys on the first start (while it has none saved). After that,
-      # Settings → API Keys is where keys live and change.
+      # Settings → AI and models is where keys live and change.
       PAID_GEMINI_API_KEY: "${PAID_GEMINI_API_KEY:-}"
       VITE_GEMINI_API_KEY: "${VITE_GEMINI_API_KEY:-}"
       OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
@@ -57,8 +71,11 @@ services:
       # Each of these can point at a folder elsewhere on your computer.
       - ${TOMES_LORE_DIR:-${TOMES_DATA:-./data}/Tusks-Lore}:/tomes/Tusks-Lore
       - ${TOMES_TUSKS_VAULT_DIR:-${TOMES_DATA:-./data}/tusks-vault}:/tomes/tusks-vault
-      # In Settings, an Obsidian vault is at /tomes/obsidian-vault.
-      - ${TOMES_OBSIDIAN_VAULT:-${TOMES_DATA:-./data}/obsidian-vault}:/tomes/obsidian-vault
+      # An Input folder read in place (the optional launcher that chooses it
+      # sets TOMES_OBSIDIAN_VAULT) is at /tomes/obsidian-vault, mounted
+      # read-only: Tomes only ever reads it. Without it, the
+      # Input folder is a copy Tomes keeps in its own storage.
+      - ${TOMES_OBSIDIAN_VAULT:-${TOMES_DATA:-./data}/obsidian-vault}:/tomes/obsidian-vault:ro
 
 volumes:
   # Settings, keys, the Chronicle library, recordings and the CLI logins.

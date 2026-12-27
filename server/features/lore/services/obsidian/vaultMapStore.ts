@@ -11,14 +11,14 @@ import { createHash } from 'node:crypto'
 import { readJson, writeJson } from '../../../../platform/appData.js'
 import { derivedDirFor } from '../browserCopy.js'
 import { slog } from '../../../../platform/slog.js'
-import { readVaultLayout, writeVaultLayout } from './vaultLayoutStore.js'
+import { readUserVaultLayout, readVaultLayout, writeVaultLayout } from './vaultLayoutStore.js'
 import { VAULT_EXCLUDE_DIRS } from './vaultAdapter.js'
 import type { VaultLayout } from '../../../../../shared/contracts/vaultLayout.js'
 import {
   layoutFromMap,
   sanitizeVaultMap,
   type StoredVaultMap,
-  type VaultMap,
+  type VaultStructure,
 } from '../../../../../shared/contracts/vaultMap.js'
 
 function vaultMapPath(vaultPath: string): string {
@@ -32,14 +32,18 @@ export async function readStoredVaultMap(vaultPath: string): Promise<StoredVault
   const raw = await readJson<Partial<StoredVaultMap> | null>(vaultMapPath(vaultPath), null)
   if (!raw || typeof raw.fingerprint !== 'string' || typeof raw.builtAt !== 'string') return null
   const map = sanitizeVaultMap(raw.map)
-  return map ? { fingerprint: raw.fingerprint, builtAt: raw.builtAt, map } : null
+  const folders = (list: unknown) => (Array.isArray(list) ? list.filter((dir): dir is string => typeof dir === 'string') : [])
+  return map ? { fingerprint: raw.fingerprint, builtAt: raw.builtAt, map, leftOut: folders(raw.leftOut), excluded: folders(raw.excluded) } : null
 }
 
-/** The lore folder's layout file, if this vault's stored map wrote it. The
+/** The user's own layout at the top of the vault, else the lore folder's
+ *  layout file, if this vault's stored map wrote it. The
  *  file names no vault, so it is tied to the map by its `builtAt`, which the
  *  map write stamps on both: another vault's layout, or one left by an older
  *  map, is ignored and the built-in folder list is used instead. */
 export async function readVaultLayoutFor(vaultPath: string): Promise<VaultLayout | null> {
+  const own = await readUserVaultLayout(vaultPath)
+  if (own) return own
   const stored = await readStoredVaultMap(vaultPath)
   if (!stored) return null
   const layout = await readVaultLayout()
@@ -47,17 +51,16 @@ export async function readVaultLayoutFor(vaultPath: string): Promise<VaultLayout
 }
 
 /** Store a map, and write its folder roles to the lore folder's layout file.
- *  `scannedFolders` are the folder paths of the structure the map was written
- *  for; only those can become layout keys. */
+ *  Only the folders of the `structure` it was written for, and the ones it
+ *  `excluded`, can become layout keys. */
 export async function writeStoredVaultMap(
   vaultPath: string,
-  fingerprint: string,
-  map: VaultMap,
-  scannedFolders: readonly string[],
+  written: Omit<StoredVaultMap, 'builtAt'>,
+  structure: VaultStructure,
 ): Promise<StoredVaultMap> {
-  const stored: StoredVaultMap = { fingerprint, builtAt: new Date().toISOString(), map }
+  const stored: StoredVaultMap = { ...written, builtAt: new Date().toISOString() }
   await writeJson(vaultMapPath(vaultPath), stored)
-  await writeLayoutFromMap(vaultPath, stored, scannedFolders)
+  await writeLayoutFromMap(vaultPath, stored, structure)
   return stored
 }
 
@@ -68,9 +71,12 @@ export async function writeStoredVaultMap(
 async function writeLayoutFromMap(
   vaultPath: string,
   stored: StoredVaultMap,
-  scannedFolders: readonly string[],
+  structure: VaultStructure,
 ): Promise<void> {
-  const layout = layoutFromMap(stored.map, stored.builtAt, scannedFolders, VAULT_EXCLUDE_DIRS)
+  const excluded = stored.excluded ?? []
+  const rows = structure.folders.map((f) => f.path)
+  const joined = structure.folderPaths.filter((dir) => !rows.includes(dir))
+  const layout = layoutFromMap(stored.map, stored.builtAt, [...rows, ...joined, ...excluded], [...VAULT_EXCLUDE_DIRS, ...excluded], joined)
   if (!layout) return
   try {
     await writeVaultLayout(vaultPath, layout)
@@ -85,8 +91,8 @@ async function writeLayoutFromMap(
 export async function restoreVaultLayout(
   vaultPath: string,
   stored: StoredVaultMap,
-  scannedFolders: readonly string[],
+  structure: VaultStructure,
 ): Promise<void> {
   if (await readVaultLayoutFor(vaultPath)) return
-  await writeLayoutFromMap(vaultPath, stored, scannedFolders)
+  await writeLayoutFromMap(vaultPath, stored, structure)
 }

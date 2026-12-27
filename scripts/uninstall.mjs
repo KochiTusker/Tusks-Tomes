@@ -974,6 +974,7 @@ async function main() {
   console.log(bold('\n▸ Caches + machine-bound state:'))
   await removeIfPresent('Tusks cache dir', PATHS.cache)
   await removeIfPresent('Run checkpoints', join(PATHS.config, 'runs'))
+  await removeIfPresent('Runs on the server', join(PATHS.config, 'run-jobs'))
   await removeIfPresent('Capability probe cache', join(PATHS.config, 'capability.json'))
   await removeIfPresent('Routing prefs', join(PATHS.config, 'routing.json'))
   await removeIfPresent('Model profiles', join(PATHS.config, 'profiles.json'))
@@ -981,6 +982,17 @@ async function main() {
   await removeIfPresent('OpenRouter provider policies (cached)', join(PATHS.config, 'openrouter-providers.json'))
   await removeIfPresent('Add-on toggle state', join(PATHS.config, 'addons.json'))
   await removeIfPresent('Settings', join(PATHS.config, 'settings.json'))
+  // Copies Tomes kept of files it could not read (server/platform/savedFile.ts)
+  // go the way of the file itself: the user's own keys and lists are preserved.
+  for (const name of await readdir(PATHS.config).catch(() => [])) {
+    const copyOf = /^(.+)\.damaged-/.exec(name)?.[1]
+    if (copyOf === 'settings.json') await removeIfPresent('Settings (damaged copy)', join(PATHS.config, name))
+    else if (['routing.json', 'profiles.json', 'input-folder.json'].includes(copyOf)) {
+      await removeIfPresent(`Damaged copy of ${copyOf}`, join(PATHS.config, name))
+    } else if (['providers.enc', 'glossary.json', 'speakers.json'].includes(copyOf)) {
+      await removeIfPresent(`Damaged copy of ${copyOf}`, join(PATHS.config, name), { userContent: true })
+    }
+  }
   await removeIfPresent('Local-LLM add-on marker', join(PATHS.config, 'local-llm.enabled'))
   await removeIfPresent('Personas add-on marker', join(PATHS.config, 'personas-addon.enabled'))
 

@@ -5,6 +5,7 @@ import { getRouting, putRouting } from '@/features/routing'
 import { vlog } from '@/features/maintenance'
 import { emitActiveProviderChanged } from '@/platform/lib/appEvents'
 import { fallbackToPaid } from '@/features/pipeline/lib/fallbackFlow'
+import type { ActiveRun } from '@shared/engine/pipeline/runSequence'
 import type { RateLimitChoice } from '../components/RateLimitDialog'
 import type { RateLimitDialogState } from './usePipelineEventCallbacks'
 import type { WriteCheckpoint } from './useCheckpointWriter'
@@ -15,14 +16,14 @@ export function useRateLimitChoice({
   setRateLimitDialog,
   abortRef,
   exportPartial,
-  safetyMultiplierRef,
+  runRef,
   writeCheckpoint,
   settleInFlight,
 }: {
   setRateLimitDialog: Dispatch<SetStateAction<RateLimitDialogState | null>>
   abortRef: RefObject<AbortController | null>
   exportPartial: () => void
-  safetyMultiplierRef: RefObject<number>
+  runRef: RefObject<ActiveRun>
   writeCheckpoint: WriteCheckpoint
   settleInFlight: (timeoutMs: number) => Promise<boolean>
 }): (choice: RateLimitChoice) => void {
@@ -38,7 +39,7 @@ export function useRateLimitChoice({
         toast.message('Stopped. Downloaded the partial output as Markdown.')
         break
       case 'slowdown':
-        safetyMultiplierRef.current = choice.multiplier
+        runRef.current.safetyMultiplier = choice.multiplier
         toast.info(`Pacing now ${choice.multiplier}× slower for the rest of this run.`)
         break
       case 'pause':

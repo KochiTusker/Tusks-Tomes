@@ -9,17 +9,20 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 let WORK: string
+/** Stands in for the settings folder: saving a chronicle lists its campaign there. */
+let CONFIG: string
 /** The lore folder the store sees (a temp dir); null = none. Always a temp dir or null,
  *  so a test run never reads the developer's own chosen or sibling folder. */
 let tmpDir: string | null
 
 beforeEach(async () => {
   WORK = await fs.mkdtemp(path.join(tmpdir(), 'chronlib-test-'))
+  CONFIG = await fs.mkdtemp(path.join(tmpdir(), 'chronlib-config-'))
   tmpDir = null
   vi.resetModules()
   vi.doMock('../../../platform/appData.js', async () => {
     const actual = await vi.importActual<typeof import('../../../platform/appData')>('../../../platform/appData.js')
-    return { ...actual, chronicleLibraryDir: () => WORK }
+    return { ...actual, chronicleLibraryDir: () => WORK, configDir: () => CONFIG }
   })
   vi.doMock('../../../platform/loreRoot.js', async () => {
     const actual = await vi.importActual<typeof import('../../../platform/loreRoot')>('../../../platform/loreRoot.js')
@@ -36,6 +39,7 @@ afterEach(async () => {
   vi.doUnmock('../../../platform/loreRoot.js')
   vi.resetModules()
   await fs.rm(WORK, { recursive: true, force: true })
+  await fs.rm(CONFIG, { recursive: true, force: true })
   if (tmpDir) await fs.rm(tmpDir, { recursive: true, force: true })
 })
 
@@ -58,12 +62,15 @@ async function withServer<T>(fn: (baseUrl: string) => Promise<T>): Promise<T> {
 const post = (base: string, body: unknown) =>
   fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
+const put = (base: string, id: string, body: unknown) =>
+  fetch(`${base}/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
 describe('chronicle-library store', () => {
   it('saves, lists, fetches, updates, and deletes a chronicle', async () => {
     await withServer(async (base) => {
       // Save
       const saveRes = await post(base, {
-        campaign: 'Too Many Bruisers',
+        campaign: 'The Lantern Road',
         sessionNumber: 24,
         provider: 'claudeCode',
         chronicle: 'The party marched at dawn. ' .repeat(5),
@@ -78,7 +85,7 @@ describe('chronicle-library store', () => {
       expect(list.chronicles).toHaveLength(1)
       expect(list.chronicles[0]).toMatchObject({
         id: saved.id,
-        campaign: 'Too Many Bruisers',
+        campaign: 'The Lantern Road',
         sessionNumber: 24,
         provider: 'claudeCode',
         hasExtras: false,
@@ -106,6 +113,18 @@ describe('chronicle-library store', () => {
     })
   })
 
+  it('keeps which file the chronicle was saved to, through an update that does not name it', async () => {
+    await withServer(async (base) => {
+      const { id } = await (await post(base, { chronicle: 'The party marched.', savedFile: 'Session 1.md', savedFileMark: 'mark-1' })).json()
+      const put = (body: unknown) =>
+        fetch(`${base}/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      await put({ chronicle: 'The party rested.' })
+      expect(await (await fetch(`${base}/${id}`)).json()).toMatchObject({ savedFile: 'Session 1.md', savedFileMark: 'mark-1' })
+      await put({ savedFile: 'Session 1 (2).md', savedFileMark: 'mark-2' })
+      expect(await (await fetch(`${base}/${id}`)).json()).toMatchObject({ savedFile: 'Session 1 (2).md', savedFileMark: 'mark-2' })
+    })
+  })
+
   it('round-trips the refusal manifest + dmQuestions/dmAnswers on POST and PUT', async () => {
     await withServer(async (base) => {
       const refusals = [
@@ -125,18 +144,18 @@ describe('chronicle-library store', () => {
       // POST carries the manifest + context snapshots.
       const saved = await (
         await post(base, {
-          campaign: 'Too Many Bruisers',
+          campaign: 'The Lantern Road',
           sessionNumber: 24,
           chronicle: 'The party marched at dawn.',
           refusals,
           dmQuestions: [{ id: 'q1', question: 'Who opened the gate?' }],
-          dmAnswers: { q1: 'Ingrid did.' },
+          dmAnswers: { q1: 'Osagie did.' },
         })
       ).json()
       const afterPost = await (await fetch(`${base}/${saved.id}`)).json()
       expect(afterPost.refusals).toEqual(refusals)
       expect(afterPost.dmQuestions).toEqual([{ id: 'q1', question: 'Who opened the gate?' }])
-      expect(afterPost.dmAnswers).toEqual({ q1: 'Ingrid did.' })
+      expect(afterPost.dmAnswers).toEqual({ q1: 'Osagie did.' })
 
       // PUT flips the refusal to repaired; untouched fields persist.
       const repaired = [{ ...refusals[0], repaired: true }]
@@ -164,7 +183,7 @@ describe('chronicle-library store', () => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            campaign: 'Too Many Bruisers',
+            campaign: 'The Lantern Road',
             sessionNumber: 30,
             chronicle: 'They marched at dawn.',
             groundedTranscript: '(Zuri) We march at dawn.',
@@ -179,7 +198,7 @@ describe('chronicle-library store', () => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            campaign: 'Too Many Bruisers',
+            campaign: 'The Lantern Road',
             sessionNumber: 31,
             chronicle: 'They marched at dusk.',
             groundedTranscript: '   \n  ',
@@ -199,6 +218,34 @@ describe('chronicle-library store', () => {
         hasGroundedTranscript: false,
         hasChronicle: true,
       })
+    })
+  })
+
+  it('finds sessions by every word asked for, wherever in them it is', async () => {
+    await withServer(async (base) => {
+      const save = async (body: object) => ((await (await post(base, body)).json()) as { id: string }).id
+      const one = await save({
+        campaign: 'Campaign-Alpha',
+        sessionNumber: 7,
+        chronicle: `# The Quiet Bell\n\n${'They walked on. '.repeat(30)}Élan-Gate stood open.\nNobody spoke.`,
+        extras: { quotes: [{ kind: 'funny', speaker: 'PC-Beta', line: 'I counted the stones.' }], jests: [], gore: [] },
+      })
+      const two = await save({ campaign: 'Campaign-Beta', sessionNumber: 1, chronicle: 'A lantern, for 17 gold, 7 of it owed.', groundedTranscript: '(PC-Beta) Who has rope?' })
+      const find = async (words: string) =>
+        ((await (await fetch(`${base}?find=${encodeURIComponent(words)}`)).json()) as { chronicles: Array<{ id: string; title?: string; found?: string }> }).chronicles
+
+      const gate = await find('elan-gate')
+      expect(gate.map((c) => c.id)).toEqual([one])
+      expect(gate[0].title).toBe('The Quiet Bell')
+      expect(gate[0].found).toMatch(/^…(They |walked |on\. ).*Élan-Gate stood open\. Nobody spoke\.$/)
+      expect((await find('STONES campaign-alpha')).map((c) => c.id)).toEqual([one])
+      expect((await find('rope')).map((c) => c.id)).toEqual([two])
+      expect((await find('lantern stones'))).toEqual([])
+      // Only in its name: found, with no words to show. A quote's kind is not a word of it.
+      expect(await find('session 7')).toEqual([expect.not.objectContaining({ found: expect.anything() })])
+      expect((await find('Campaign-Alpha, session 7')).map((c) => c.id)).toEqual([one])
+      expect(await find('funny')).toEqual([])
+      expect(await find('   ')).toHaveLength(2)
     })
   })
 
@@ -286,6 +333,86 @@ describe('chronicle-library with a Tusk\'s Lore folder', () => {
     })
   })
 
+  it('keeps the first transcript when the same session is run again on the same day', async () => {
+    tmpDir = await makeLore()
+    await withServer(async (base) => {
+      const run = { campaign: 'Campaign-Alpha', sessionNumber: 7, chronicle: 'They marched at dawn.' }
+      await post(base, { ...run, groundedTranscript: '(Player 1) First reading.' })
+      const { id } = await (await post(base, { ...run, groundedTranscript: '(Player 1) Second reading.' })).json()
+      const written = async () => {
+        const dir = path.join(tmpDir!, 'Transcripts', 'Campaign-Alpha')
+        const names = (await fs.readdir(dir)).sort()
+        return Promise.all(names.map(async (n) => (await fs.readFile(path.join(dir, n), 'utf8')).split('\n')[2]))
+      }
+      expect((await written()).sort()).toEqual(['(Player 1) First reading.', '(Player 1) Second reading.'])
+
+      // A repair of the second goes on in the second's own file.
+      await put(base, id, { groundedTranscript: '(Player 1) Second, repaired.' })
+      expect((await written()).sort()).toEqual(['(Player 1) First reading.', '(Player 1) Second, repaired.'])
+    })
+  })
+
+  it('leaves a transcript file the user edited or deleted as it is', async () => {
+    tmpDir = await makeLore()
+    await withServer(async (base) => {
+      const groundedTranscript = '(Player 1) We march at dawn.'
+      const { id } = await (await post(base, { campaign: 'Campaign-Alpha', sessionNumber: 7, chronicle: 'They marched.', groundedTranscript })).json()
+      const dir = path.join(tmpDir!, 'Transcripts', 'Campaign-Alpha')
+      const [name] = await fs.readdir(dir)
+      const file = path.join(dir, name)
+      await fs.writeFile(file, 'my own corrections')
+      // The page sends the run's outputs again whenever it is opened.
+      await put(base, id, { groundedTranscript })
+      expect(await fs.readFile(file, 'utf8')).toBe('my own corrections')
+      await put(base, id, { groundedTranscript: '(Player 1) We march at noon.' })
+      expect(await fs.readFile(file, 'utf8')).toBe('my own corrections')
+      expect(await fs.readdir(dir)).toHaveLength(2)
+
+      await Promise.all((await fs.readdir(dir)).map((n) => fs.rm(path.join(dir, n))))
+      await put(base, id, { groundedTranscript: '(Player 1) We march at noon.' })
+      expect(await fs.readdir(dir)).toEqual([])
+    })
+  })
+
+  it('leaves a transcript file two runs share to the other when one is changed', async () => {
+    tmpDir = await makeLore()
+    await withServer(async (base) => {
+      const run = { campaign: 'Campaign-Alpha', sessionNumber: 7, chronicle: 'Text.', groundedTranscript: '(Player 1) As it was.' }
+      const first = await (await post(base, run)).json()
+      await post(base, run)
+      const dir = path.join(tmpDir!, 'Transcripts', 'Campaign-Alpha')
+      const files = async () => {
+        const names = (await fs.readdir(dir)).filter((n) => n.endsWith('.md')).sort()
+        return Promise.all(names.map((n) => fs.readFile(path.join(dir, n), 'utf8')))
+      }
+      expect(await files()).toHaveLength(1)
+      await put(base, first.id, { groundedTranscript: '(Player 1) Put right.' })
+      await put(base, first.id, { groundedTranscript: '(Player 1) Put right again.' })
+      const texts = (await files()).join()
+      expect(await files()).toHaveLength(2)
+      expect(texts).toContain('As it was.')
+      expect(texts).toContain('Put right again.')
+    })
+  })
+
+  it('writes a transcript file that could not be written at the next save', async () => {
+    tmpDir = await makeLore()
+    await withServer(async (base) => {
+      // Something in the way of the folder, as a locked or missing drive is.
+      await fs.writeFile(path.join(tmpDir!, 'Transcripts'), 'x')
+      const rec = await (await post(base, { campaign: 'Campaign-Alpha', sessionNumber: 7, chronicle: 'Text.', groundedTranscript: '(Player 1) Words.' })).json()
+      await fs.rm(path.join(tmpDir!, 'Transcripts'))
+      await put(base, rec.id, { extras: {} })
+      const dir = path.join(tmpDir!, 'Transcripts', 'Campaign-Alpha')
+      const [file] = await fs.readdir(dir)
+      expect(await fs.readFile(path.join(dir, file), 'utf8')).toContain('Words.')
+      // From then on it is the user's to delete.
+      await fs.rm(path.join(dir, file))
+      await put(base, rec.id, { extras: {} })
+      expect(await fs.readdir(dir)).toEqual([])
+    })
+  })
+
   it('writes no transcript file without a lore folder', async () => {
     await withServer(async (base) => {
       const res = await post(base, {
@@ -297,5 +424,47 @@ describe('chronicle-library with a Tusk\'s Lore folder', () => {
       expect(res.status).toBe(201)
     })
     expect((await fs.readdir(WORK)).every((n) => n.endsWith('.json'))).toBe(true)
+  })
+
+  it('keeps the transcript from before names were corrected, and out of the list', async () => {
+    await withServer(async (base) => {
+      const saved = await (await post(base, { chronicle: 'Text.', originalTranscript: '(Zuri) We marsh at dawn.' })).json()
+      await fetch(`${base}/${saved.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionNumber: 4 }) })
+      expect(await (await fetch(`${base}/${saved.id}`)).json()).toMatchObject({ sessionNumber: 4, originalTranscript: '(Zuri) We marsh at dawn.' })
+      expect(await (await fetch(base)).text()).not.toContain('marsh')
+    })
+  })
+
+  it('keeps when it was played, lists it, and lets it be corrected or emptied', async () => {
+    await withServer(async (base) => {
+      const put = async (id: string, body: unknown) =>
+        (await fetch(`${base}/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()
+      const saved = await (await post(base, { chronicle: 'They marched.', playedOn: '2026-11-13', playedFrom: '19:05', playedMinutes: 220 })).json()
+      expect((await (await fetch(base)).json()).chronicles[0]).toMatchObject({ playedOn: '2026-11-13', playedFrom: '19:05', playedMinutes: 220 })
+
+      // Saving other parts leaves it alone, and an unusable value changes nothing.
+      expect(await put(saved.id, { extras: {}, playedMinutes: 'long' })).toMatchObject({ playedOn: '2026-11-13', playedMinutes: 220 })
+      const emptied = await put(saved.id, { playedOn: '2026-11-14', playedFrom: null })
+      expect(emptied).toMatchObject({ playedOn: '2026-11-14', playedMinutes: 220, chronicle: 'They marched.' })
+      expect(emptied).not.toHaveProperty('playedFrom')
+    })
+  })
+
+  it('says how long the newest whole chronicles came out, in numbers only', async () => {
+    const said = (n: number) => `[PC-Alpha (Name)] ${'word '.repeat(n)}`
+    const story = (n: number) => 'story '.repeat(n)
+    await withServer(async (base) => {
+      const save = async (body: object) => { await post(base, body); await new Promise((r) => setTimeout(r, 5)) }
+      await save({ chronicle: story(900), groundedTranscript: said(1500) })
+      await save({ chronicle: story(1000), groundedTranscript: said(2000), refusals: [{ repaired: false }] })
+      await save({ chronicle: story(1000) })
+      await save({ chronicle: story(20), groundedTranscript: said(20) })
+      await save({ chronicle: story(1200), groundedTranscript: said(2000) })
+      // The same evening, written again.
+      await save({ chronicle: story(1600), groundedTranscript: said(2000) })
+      expect(await (await fetch(`${base}/lengths`)).json()).toEqual({
+        lengths: [{ spoken: 2000, chronicle: 1600 }, { spoken: 1500, chronicle: 900 }],
+      })
+    })
   })
 })

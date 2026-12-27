@@ -46,6 +46,26 @@ async function isWithin(inner: string, outer: string): Promise<boolean> {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
 }
 
+/** A layout file the user wrote at the top of their Input folder, or null.
+ *  It is their own description of their vault: it wins over the one a map
+ *  build writes, and carries no `builtAt` tie. A file Tomes wrote stamps a
+ *  `builtAt`; when the Input folder is the very folder Tomes keeps its layout
+ *  file in, such a file is not the user's, so it is left to the `builtAt`
+ *  check against the stored map (readVaultLayoutFor) instead of winning
+ *  unconditionally. */
+export async function readUserVaultLayout(inputFolder: string): Promise<VaultLayout | null> {
+  let layout: VaultLayout | null
+  try {
+    layout = await layoutStore(inputFolder).load()
+  } catch {
+    return null
+  }
+  if (!layout || layout.builtAt === '') return layout
+  const { root } = await resolveLoreRoot()
+  if (root && (await isWithin(root, inputFolder)) && (await isWithin(inputFolder, root))) return null
+  return layout
+}
+
 /** The layout file in the lore folder, or null when there is no lore folder,
  *  no file, or a file that is not a usable version 1 layout. Null means
  *  every reader behaves exactly as it did before the file existed. */

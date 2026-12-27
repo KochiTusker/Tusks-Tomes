@@ -42,9 +42,10 @@ export type SystemInfo = {
   python: PythonProbe
 }
 
-/** CUDA 12.4, which the Whisper install's torch build needs, wants an
- *  NVIDIA driver of 550 or later (the same number on Windows and Linux). */
-export const MIN_NVIDIA_DRIVER = 550
+/** CUDA 12, which the Whisper install is built on, runs on an NVIDIA driver
+ *  of 525 or later (NVIDIA's minimum for every 12.x release). Docker asks for
+ *  more: its image checks for CUDA 12.4 (docker/install/requirements.conf). */
+export const MIN_NVIDIA_DRIVER = 525
 
 type NvidiaCard = { name: string; vramGb: number; driver?: string; driverOk?: boolean }
 
@@ -102,6 +103,9 @@ export type CliProbe = {
   authenticated: boolean
   /** Is the add-on's route surface mounted in THIS process? */
   loaded: boolean
+  /** Set when the check itself could not run: `installed: false` then means
+   *  "could not look", not "absent". */
+  probeFailed?: string
 }
 
 export type CliDetect = {
@@ -188,12 +192,14 @@ export function systemRouter(): Router {
       version: cc.version,
       authenticated: cc.authenticated,
       loaded: isAddonLoaded('claude-code-addon'),
+      probeFailed: cc.probeFailed,
     }
     const codex: CliProbe = {
       installed: cx.installed,
       version: cx.version,
       authenticated: cx.authenticated,
       loaded: isAddonLoaded('codex-addon'),
+      probeFailed: cx.probeFailed,
     }
     const usableButUnmounted = (p: CliProbe) => p.installed && p.authenticated && !p.loaded
     res.json({

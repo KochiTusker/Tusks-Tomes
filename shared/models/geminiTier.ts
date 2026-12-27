@@ -36,6 +36,7 @@ export function classifyGeminiTier(modelId: string): GeminiModelTier {
  *  can still say "this is the Flash-class one":
  *    - Hydrogen: the fast, cheap everyday model, Google's upgrade path from
  *      3.8 Flash ($1.50 / $7.50 per million at launch).
+ *    - Helium: Hydrogen's successor at the same price, named with no number.
  *    - Neon: between Hydrogen and the frontier pair ($3 / $15), so Pro.
  *    - Carbon and Argon: the frontier reasoning models ($4 / $20). They get
  *      their own Pro+ heading so choosing the most expensive Gemini models is
@@ -48,11 +49,12 @@ export function classifyGeminiTier(modelId: string): GeminiModelTier {
  *  falls through to 'other' rather than being guessed. */
 const GEMINI_ELEMENT_TIERS: Record<string, GeminiModelTier> = {
   hydrogen: 'flash',
+  helium: 'flash',
   neon: 'pro',
   carbon: 'pro-plus',
   argon: 'pro-plus',
 }
-const GEMINI_ELEMENT_RE = /(?:^|[-/])gemini-\d+(?:\.\d+)?-(hydrogen|neon|carbon|argon)(?:-|$)/
+const GEMINI_ELEMENT_RE = /(?:^|[-/])gemini-(?:\d+(?:\.\d+)?-)?(hydrogen|helium|neon|carbon|argon)(?:-|$)/
 
 /** True for a Gemini catalogue entry that answers `generateContent` but
  *  cannot do the pipeline's job: text in, prose out. Image (`-image`,
@@ -73,14 +75,17 @@ export function isSpecialtyGeminiModel(modelId: string): boolean {
 const SPECIALTY_WORD_RE =
   /(?:^|-)(?:image|tts|live|native-audio|transcribe|translate|embedding|computer-use|robotics)(?:-|$)/
 const SPECIALTY_FAMILY_RE =
-  /(?:^|-)(?:nano-banana|lyria|imagen|veo|genie|aqa|deep-research|antigravity)(?:-|$)/
+  /(?:^|-)(?:nano-banana|lyria|imagen|veo|genie|aqa|deep-research|antigravity|omni)(?:-|$)/
 
 /** Version number in a Gemini id (`gemini-3.8-flash` → 3.8), or 0 for an
  *  unversioned alias. Used to put the newest model of a tier first, both in
  *  the probe's budget and in the picker. */
 export function geminiVersionOf(modelId: string): number {
-  const m = (modelId || '').toLowerCase().match(/gemini-(\d+(?:\.\d+)?)-/)
-  return m ? parseFloat(m[1]) : 0
+  const id = (modelId || '').toLowerCase()
+  const m = id.match(/gemini-(\d+(?:\.\d+)?)-/)
+  if (m) return parseFloat(m[1])
+  // Helium carries no number but came after Gemini 4 Hydrogen.
+  return /gemini-helium(?:-|$)/.test(id) ? 4.1 : 0
 }
 
 /** Probe-budget ordering. When the catalog is larger than the probe cap we

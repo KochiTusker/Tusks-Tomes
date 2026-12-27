@@ -126,6 +126,12 @@ describe('Path traversal — /api/sessions/:id', () => {
     })
   }
 
+  it('says a deleted recording is gone, so the page stops waiting for it', async () => {
+    await withSessionsServer(async (baseUrl) => {
+      expect((await fetch(`${baseUrl}/no-such-session/live`)).status).toBe(404)
+    })
+  })
+
   it('Content-Disposition uses RFC 6266 encoded form', async () => {
     // Seed a minimal session on disk so the SBV route reaches the
     // header-setting code path.
@@ -447,6 +453,53 @@ describe('GET /:id/live — progress contract', () => {
         totalAudioMs: 0,
         processedAudioMs: 0,
       })
+    })
+  })
+})
+
+describe('POST /:id/live/refresh — after the run is forgotten (F37)', () => {
+  it('re-labels the finished transcript the Chronicle hand-off reads', async () => {
+    await seedManifest()
+    const bridge = await import('../services/sessions/liveSessionBridge.js')
+    const queue = await import('../services/whisper/liveQueue.js')
+    bridge.registerLiveImpl(queue.getLiveSessionState, queue.refreshLiveSbv)
+    transcribeStub.mockImplementation(async (opts) => stubResult({ speakerId: opts.speakerId ?? 'a' }))
+
+    await withSessionsServer(async (baseUrl) => {
+      expect((await fetch(`${baseUrl}/${SID}/transcribe-multitrack`, { method: 'POST' })).status).toBe(200)
+      await waitFor(() => transcribeStub.mock.calls.length === 2)
+      // The route forgets the run once the manifest is final.
+      let live = await getLive(baseUrl)
+      for (let i = 0; i < 200 && !(live.finalized && queue.getLiveSessionState(SID) === undefined); i++) {
+        await new Promise((r) => setTimeout(r, 10))
+        live = await getLive(baseUrl)
+      }
+      expect(queue.getLiveSessionState(SID)).toBeUndefined()
+      expect(live.sbv).toContain('[Speaker 0] hello there')
+
+      await fs.writeFile(
+        path.join(WORK, 'speakers.json'),
+        JSON.stringify({ version: 1, speakers: [{ discordUserId: 'speaker-0', discordDisplayName: 'Speaker 0', playerName: 'Player 1', characterName: 'Narrator' }] }),
+      )
+      const refresh = await fetch(`${baseUrl}/${SID}/live/refresh`, { method: 'POST' })
+      expect(refresh.status).toBe(200)
+
+      const handOff = await (await fetch(`${baseUrl}/${SID}/sbv?tag=loud`)).text()
+      expect(handOff).toContain('[Narrator (Player 1)] hello there')
+      expect(handOff).not.toContain('[Speaker 0]')
+    }, { upload: true })
+  })
+
+  it('answers 409, not ok, when the session has nothing transcribed to re-label', async () => {
+    await seedManifest()
+    const bridge = await import('../services/sessions/liveSessionBridge.js')
+    const queue = await import('../services/whisper/liveQueue.js')
+    bridge.registerLiveImpl(queue.getLiveSessionState, queue.refreshLiveSbv)
+
+    await withSessionsServer(async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/${SID}/live/refresh`, { method: 'POST' })
+      expect(res.status).toBe(409)
+      expect((await res.json()).error).toMatch(/nothing/i)
     })
   })
 })

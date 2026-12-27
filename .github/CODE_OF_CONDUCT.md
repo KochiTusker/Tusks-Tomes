@@ -1,5 +1,7 @@
 # Tuskers' Code of Conduct
 
+<sub>Last edited 20 August 2026</sub>
+
 Tusk's Tomes is built for kitchen-table tabletop groups, and the community
 around it should feel like one: welcoming, generous with help, and happy
 to see new faces — whether you're a 20-year DM or a brand-new player

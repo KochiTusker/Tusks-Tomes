@@ -36,11 +36,11 @@ describe('looksLikeText — refuses what is not a transcript', () => {
 
 describe('looksLikeText — accepts real transcripts', () => {
   it('accepts plain dialogue with tabs and newlines', () => {
-    expect(looksLikeText('KAZIEL: We ride at dawn.\n\tDM: Roll for it.\r\n').ok).toBe(true)
+    expect(looksLikeText('PC-ALPHA: We ride at dawn.\n\tDM: Roll for it.\r\n').ok).toBe(true)
   })
 
   it('accepts an SBV with timestamps', () => {
-    expect(looksLikeText('0:00:01.000,0:00:03.500\nKAZIEL: We ride at dawn.\n').ok).toBe(true)
+    expect(looksLikeText('0:00:01.000,0:00:03.500\nPC-ALPHA: We ride at dawn.\n').ok).toBe(true)
   })
 
   it('accepts accented and non-Latin text', () => {
@@ -49,6 +49,6 @@ describe('looksLikeText — accepts real transcripts', () => {
 
   it('tolerates a stray mangled character in an otherwise real file', () => {
     // One bad character in a long real transcript must not block the load.
-    expect(looksLikeText('KAZIEL: We ride at dawn. '.repeat(80) + '\uFFFD').ok).toBe(true)
+    expect(looksLikeText('PC-ALPHA: We ride at dawn. '.repeat(80) + '\uFFFD').ok).toBe(true)
   })
 })

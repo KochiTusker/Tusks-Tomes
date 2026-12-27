@@ -32,15 +32,17 @@ export type SlotAvailability = {
    *  of whether we probed it). Includes embedding / specialty models the
    *  text pipeline never uses but the Settings UI may want to show. */
   advertised: string[]
+  /** The list may lack names this account can use. Codex only. */
+  partial?: true
   /** Per-model probe outcome for the subset we actually tested. The picker
    *  uses `accessible: true` entries as the dropdown source. */
   probed: ProbeEntry[]
 }
 
-/** What the availability cache is keyed on: the server keystore slots, plus
- *  `claudeCode`, a virtual slot the server fills from the OpenRouter catalogue
- *  (no key, never probed). */
-export type AvailabilitySlot = 'gemini' | 'geminiFallback' | 'openrouter' | 'claudeCode'
+/** What the availability cache is keyed on: the server keystore slots, plus two
+ *  virtual slots the server fills (no key, never probed): `claudeCode` from the
+ *  OpenRouter catalogue, and `codex` from Codex's own list, when it has one. */
+export type AvailabilitySlot = 'gemini' | 'geminiFallback' | 'openrouter' | 'claudeCode' | 'codex'
 
 /** The key set is a type parameter: the server's keystore still has slots for
  *  the retired providers, the client only sees the current ones. */

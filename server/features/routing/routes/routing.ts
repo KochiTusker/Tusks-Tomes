@@ -30,6 +30,7 @@ import type {
   RoutingValidationBody,
 } from '../../../../shared/contracts/routing.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
 const CURRENT_VERSION = 3 as const
 const ALLOWED_VERSIONS = [1, 2, 3] as const
@@ -56,7 +57,7 @@ type PhaseRouteEntry = SharedPhaseRouteEntry<LegacyCloudProvider>
 
 export type RoutingDocument = SharedRoutingDocument<LegacyCloudProvider>
 
-const SEED: RoutingDocument = {
+export const DEFAULT_ROUTING: RoutingDocument = {
   version: 3,
   lastSelectedProvider: null,
 }
@@ -107,11 +108,14 @@ function sanitize(input: unknown): RoutingDocument {
     const entry = sanitizeEntry(perPhaseRaw[k])
     if (entry) perPhase[k] = entry
   }
+  const wrapped = sanitizeEntry(raw.wrapped)
   return {
     version: raw.version === 3 ? 3 : raw.version === 2 ? 2 : 1,
     lastSelectedProvider: isCloudProvider(last) ? last : null,
     geminiTier: isGeminiTier(tier) ? tier : undefined,
     perPhase: Object.keys(perPhase).length > 0 ? perPhase : undefined,
+    // One that names no provider would quietly be another AI than was chosen.
+    wrapped: wrapped?.target === 'cloud' && !wrapped.cloudProvider ? undefined : wrapped,
   }
 }
 
@@ -202,77 +206,85 @@ function validateInput(input: unknown, cache: AvailabilityCache): ValidateResult
         received: raw.perPhase,
       })
     }
-    const perPhaseRaw = raw.perPhase as Record<string, unknown>
-    for (const k of PHASE_KEYS) {
-      const entry = perPhaseRaw[k]
-      if (entry === undefined || entry === null) continue
-      if (typeof entry !== 'object' || Array.isArray(entry)) {
+  }
+
+  const perPhaseRaw = (raw.perPhase ?? {}) as Record<string, unknown>
+  const entries = [...PHASE_KEYS.map((k) => [`perPhase.${k}`, perPhaseRaw[k]] as const), ['wrapped', raw.wrapped] as const]
+  for (const [field, entry] of entries) {
+    if (entry === undefined || entry === null) continue
+    if (typeof entry !== 'object' || Array.isArray(entry)) {
+      return fail({
+        error: `${field} must be an object`,
+        field,
+        received: entry,
+      })
+    }
+    const e = entry as Record<string, unknown>
+    if (e.target !== 'cloud' && e.target !== 'local') {
+      return fail({
+        error: `${field}.target must be 'cloud' or 'local' (got '${String(e.target)}')`,
+        field: `${field}.target`,
+        allowedValues: ALLOWED_TARGETS,
+        received: e.target,
+      })
+    }
+    if (e.target === 'cloud') {
+      if (e.cloudProvider !== undefined && e.cloudProvider !== null && !isCloudProvider(e.cloudProvider)) {
         return fail({
-          error: `perPhase.${k} must be an object`,
-          field: `perPhase.${k}`,
-          received: entry,
+          error: `Invalid ${field}.cloudProvider: '${String(e.cloudProvider)}'. Allowed: ${ALLOWED_PROVIDERS.join(', ')}.`,
+          field: `${field}.cloudProvider`,
+          allowedValues: ALLOWED_PROVIDERS,
+          received: e.cloudProvider,
         })
       }
-      const e = entry as Record<string, unknown>
-      if (e.target !== 'cloud' && e.target !== 'local') {
+      if (field === 'wrapped' && !e.cloudProvider) {
         return fail({
-          error: `perPhase.${k}.target must be 'cloud' or 'local' (got '${String(e.target)}')`,
-          field: `perPhase.${k}.target`,
-          allowedValues: ALLOWED_TARGETS,
-          received: e.target,
+          error: 'wrapped.cloudProvider is required: Campaign Wrapped names its own AI, or has none',
+          field: 'wrapped.cloudProvider',
+          allowedValues: ALLOWED_PROVIDERS,
         })
       }
-      if (e.target === 'cloud') {
-        if (e.cloudProvider !== undefined && e.cloudProvider !== null && !isCloudProvider(e.cloudProvider)) {
-          return fail({
-            error: `Invalid perPhase.${k}.cloudProvider: '${String(e.cloudProvider)}'. Allowed: ${ALLOWED_PROVIDERS.join(', ')}.`,
-            field: `perPhase.${k}.cloudProvider`,
-            allowedValues: ALLOWED_PROVIDERS,
-            received: e.cloudProvider,
-          })
-        }
-        if (e.geminiTier !== undefined && e.geminiTier !== null && !isGeminiTier(e.geminiTier)) {
-          return fail({
-            error: `Invalid perPhase.${k}.geminiTier: '${String(e.geminiTier)}'. Allowed: paid, free, auto.`,
-            field: `perPhase.${k}.geminiTier`,
-            allowedValues: ALLOWED_TIERS,
-            received: e.geminiTier,
-          })
-        }
-        if (typeof e.modelId === 'string' && e.modelId.length > 0) {
-          // Resolve effective provider: explicit perPhase.cloudProvider
-          // overrides; otherwise inherit lastSelectedProvider from the
-          // top-level doc.
-          const effectiveProvider: LegacyCloudProvider | null = isCloudProvider(e.cloudProvider)
-            ? e.cloudProvider
-            : isCloudProvider(raw.lastSelectedProvider)
-              ? raw.lastSelectedProvider
-              : null
-          // Same inheritance for the tier — it decides which key slot's probe
-          // result speaks for this phase.
-          const effectiveTier: GeminiTier | undefined = isGeminiTier(e.geminiTier)
-            ? e.geminiTier
-            : isGeminiTier(raw.geminiTier)
-              ? raw.geminiTier
-              : undefined
-          if (effectiveProvider) {
-            const verdict = acceptModel(effectiveProvider, effectiveTier, e.modelId, cache)
-            if (!verdict.ok) {
-              warnings.push(
-                warningFor(`perPhase.${k}.modelId`, effectiveProvider, e.modelId, verdict),
-              )
-            }
+      if (e.geminiTier !== undefined && e.geminiTier !== null && !isGeminiTier(e.geminiTier)) {
+        return fail({
+          error: `Invalid ${field}.geminiTier: '${String(e.geminiTier)}'. Allowed: paid, free, auto.`,
+          field: `${field}.geminiTier`,
+          allowedValues: ALLOWED_TIERS,
+          received: e.geminiTier,
+        })
+      }
+      if (typeof e.modelId === 'string' && e.modelId.length > 0) {
+        // Resolve effective provider: explicit perPhase.cloudProvider
+        // overrides; otherwise inherit lastSelectedProvider from the
+        // top-level doc.
+        const effectiveProvider: LegacyCloudProvider | null = isCloudProvider(e.cloudProvider)
+          ? e.cloudProvider
+          : isCloudProvider(raw.lastSelectedProvider)
+            ? raw.lastSelectedProvider
+            : null
+        // Same inheritance for the tier — it decides which key slot's probe
+        // result speaks for this phase.
+        const effectiveTier: GeminiTier | undefined = isGeminiTier(e.geminiTier)
+          ? e.geminiTier
+          : isGeminiTier(raw.geminiTier)
+            ? raw.geminiTier
+            : undefined
+        if (effectiveProvider) {
+          const verdict = acceptModel(effectiveProvider, effectiveTier, e.modelId, cache)
+          if (!verdict.ok) {
+            warnings.push(
+              warningFor(`${field}.modelId`, effectiveProvider, e.modelId, verdict),
+            )
           }
         }
-      } else {
-        // target === 'local'
-        if (typeof e.modelId !== 'string' || e.modelId.length === 0) {
-          return fail({
-            error: `perPhase.${k}.modelId is required when target is 'local'`,
-            field: `perPhase.${k}.modelId`,
-            received: e.modelId,
-          })
-        }
+      }
+    } else {
+      // target === 'local'
+      if (typeof e.modelId !== 'string' || e.modelId.length === 0) {
+        return fail({
+          error: `${field}.modelId is required when target is 'local'`,
+          field: `${field}.modelId`,
+          received: e.modelId,
+        })
       }
     }
   }
@@ -286,7 +298,8 @@ function validateInput(input: unknown, cache: AvailabilityCache): ValidateResult
 // otherwise drop the unrecognised entries and silently reset those phases.
 const store = createDocumentStore<RoutingDocument>({
   file: routingFile,
-  seed: () => SEED,
+  savedAs: 'routing',
+  seed: () => DEFAULT_ROUTING,
   sanitize,
   migrate: (existing) => {
     const { doc, notices } = migrateRouting(existing)
@@ -340,7 +353,7 @@ export function routingRouter(): Router {
     } catch (err) {
       console.error('[api/routing PUT] failed:', err)
       slog('routing', { event: 'putRouting_error', error: (err as Error).message })
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 

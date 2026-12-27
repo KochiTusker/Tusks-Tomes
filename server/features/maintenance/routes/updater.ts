@@ -31,6 +31,7 @@ import {
   type UpdaterRemote,
 } from './settings.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
 const REPO_ROOT = repoRoot()
 const IS_WIN = platform() === 'win32'
@@ -172,6 +173,14 @@ async function getFetchTime(remote: UpdaterRemote): Promise<string | undefined> 
   return undefined
 }
 
+/** npm versions write package-lock.json in slightly different ways, so setup
+ *  alone can leave it changed. With package.json untouched, that change is
+ *  npm's and holds nobody's work: the update scripts put the file back just
+ *  before they pull, and it must not block the update. */
+function onlyNpmRewroteTheLockfile(changedLines: string[]): boolean {
+  return changedLines.length === 1 && changedLines[0] === 'M package-lock.json'
+}
+
 async function computeStatus(remote: UpdaterRemote): Promise<UpdaterStatus> {
   const installedViaGit = await isGitCheckout()
   if (!installedViaGit) {
@@ -191,11 +200,12 @@ async function computeStatus(remote: UpdaterRemote): Promise<UpdaterStatus> {
   const branch = branchRes.code === 0 ? branchRes.stdout : null
   // Tracked files only; see the safety rails at the top of the file.
   const statusRes = await runGit(['status', '--porcelain', '--untracked-files=no'])
-  const dirtyLines = statusRes.stdout
+  const changedLines = statusRes.stdout
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
     .slice(0, 50)
+  const dirtyLines = onlyNpmRewroteTheLockfile(changedLines) ? [] : changedLines
   const clean = dirtyLines.length === 0
 
   const head = await commitFor('HEAD')
@@ -385,7 +395,7 @@ export function updaterRouter(): Router {
     } catch (err) {
       applyInFlight = false
       console.error('[api/updater/apply] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 

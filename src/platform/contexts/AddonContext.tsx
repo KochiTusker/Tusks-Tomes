@@ -1,4 +1,4 @@
-import { apiJson } from '@/platform/apiClient'
+import { apiJson } from '@shared/engine/platform/apiClient'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 
 export type AddonEntry = {
@@ -14,6 +14,8 @@ export type AddonEntry = {
   configEnabled: boolean
   /** Routes are mounted in the current server process. Source of truth for UI. */
   loaded: boolean
+  /** Uninstall can work here; false on a read-only install built into an image. */
+  removable?: boolean
 }
 
 type AddonContextValue = {
@@ -40,7 +42,7 @@ export function AddonProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const { addons: list } = await apiJson<{ addons: AddonEntry[] }>('/api/addons', { errorMode: 'http' })
+      const { addons: list } = await apiJson<{ addons: AddonEntry[] }>('/api/addons', { errorMode: 'json' })
       setAddons(list)
     } catch {
       // Non-fatal — defaults to no add-ons enabled

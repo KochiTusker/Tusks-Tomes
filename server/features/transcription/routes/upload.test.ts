@@ -135,7 +135,7 @@ describe('POST /:id/append-multitrack — gateById before multer (Phase 1.3 regr
 })
 
 describe('uploadGate — actual-bytes accounting (Phase 6.2 regression test)', () => {
-  it('503 when Content-Length declares a value above the system cap (fast-fail)', async () => {
+  it('413 when Content-Length declares a value above the system cap (fast-fail)', async () => {
     // 17 GB Content-Length advertised but no body sent. The gate should
     // refuse before multer streams a single byte. We keep this fast-fail
     // shape so an obviously-oversized request is rejected without ever
@@ -164,7 +164,7 @@ describe('uploadGate — actual-bytes accounting (Phase 6.2 regression test)', (
         req.on('error', reject)
         req.end()
       })
-      expect(status).toBe(503)
+      expect(status).toBe(413)
     })
   })
 
@@ -228,6 +228,64 @@ describe('uploadGate — actual-bytes accounting (Phase 6.2 regression test)', (
       // (the extractor tried to run on bogus content). What matters:
       // it's NOT 503.
       expect(res.status).not.toBe(503)
+    })
+  })
+})
+
+describe('POST /upload-multitrack — unreadable audio returns 4xx JSON', () => {
+  it('answers 400 JSON naming the file and leaves no session on disk', async () => {
+    const boundary = 'b-broken-wav'
+    const body = Buffer.from(
+      `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="files"; filename="broken.wav"\r\n` +
+        `Content-Type: audio/wav\r\n\r\n` +
+        `plain text masquerading as wav\r\n--${boundary}--\r\n`,
+    )
+    const before = await fs.readdir(sessionsTmpDir!)
+    await withRouter('/api/sessions', uploadRouter(), async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/upload-multitrack`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+        },
+        body: new Uint8Array(body),
+      })
+      expect(res.status).toBe(400)
+      const json = (await res.json()) as { error?: string }
+      expect(json.error).toMatch(/broken\.wav.*not audio Tomes can read/i)
+    })
+    const after = await fs.readdir(sessionsTmpDir!)
+    expect(after).toEqual(before)
+  })
+
+  it('answers 400 JSON when appending an unreadable file to an existing session', async () => {
+    const { initManifest } = await import('../services/sessions/sessionManifest.js')
+    const sessionId = 'append-broken-wav-test'
+    await initManifest({
+      sessionId,
+      guildId: '',
+      voiceChannelId: '',
+      voiceChannelName: 'Existing',
+      startedAt: new Date().toISOString(),
+    })
+    const boundary = 'b-append-broken-wav'
+    const body = Buffer.from(
+      `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="files"; filename="bad-append.wav"\r\n` +
+        `Content-Type: audio/wav\r\n\r\n` +
+        `not audio either\r\n--${boundary}--\r\n`,
+    )
+    await withRouter('/api/sessions', uploadRouter(), async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/${sessionId}/append-multitrack`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+        },
+        body: new Uint8Array(body),
+      })
+      expect(res.status).toBe(400)
+      const json = (await res.json()) as { error?: string }
+      expect(json.error).toMatch(/bad-append\.wav.*not audio Tomes can read/i)
     })
   })
 })

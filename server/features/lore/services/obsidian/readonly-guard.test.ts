@@ -25,11 +25,9 @@ const WRITE_CALLS = [
 ]
 
 describe('Obsidian vault-facing modules are strictly read-only', () => {
-  // vaultClaudeMd.ts ASSEMBLES the navigation guide (pure read); the actual
-  // write lives in vaultTools.ts (writeVaultClaudeMd), so this module must stay
-  // write-free too. vaultStructure.ts is the scan both it and the vault map
-  // pass read the vault through.
-  for (const file of ['vaultAdapter.ts', 'vaultKb.ts', 'vaultClaudeMd.ts', 'vaultStructure.ts']) {
+  // Tomes writes nothing into the Input folder. vaultStructure.ts is the scan
+  // the vault map pass reads the vault through.
+  for (const file of ['vaultAdapter.ts', 'vaultKb.ts', 'vaultStructure.ts']) {
     it(`${file} contains no filesystem write calls`, async () => {
       const src = await fs.readFile(path.join(__dirname, file), 'utf8')
       // Strip line comments so a doc-comment mentioning "writeFile" can't trip it.

@@ -32,7 +32,7 @@ export const PHASE_BRIEF: Record<Phase, { what: string; wants: string }> = {
     wants: 'A sense of humour and an ear for an exchange. Cheap — output is tiny.',
   },
   phase6: {
-    what: 'Condenses the finished chronicle into a recap.',
+    what: 'Retells the finished chronicle in fewer words, and writes the quick recap.',
     wants: 'Same prose judgement as Chronicle, over a shorter output.',
   },
 }
@@ -54,13 +54,19 @@ function money(usd: number | null | undefined): string {
   return `$${usd.toFixed(2)}`
 }
 
+/** What a row says that is no phase of a chronicle. */
+export type RowWords = Record<'title' | 'what' | 'wants' | 'own' | 'inherited' | 'cost' | 'reset', string>
+
 export function PhaseRoutingRow(props: {
   phase: Phase
+  words?: RowWords
   /** The model actually in effect, whether inherited or overridden. */
   effectiveModelId: string
   effectiveProviderLabel: string
   /** Known facts about the effective model, when it is one we can identify. */
   effective?: Pick<PhaseOption, 'grade' | 'cost' | 'gradeNote'>
+  /** The model in effect is one this step cannot run on. */
+  unusable?: boolean
   /** True when this phase carries an explicit override rather than inheriting. */
   overridden: boolean
   open: boolean
@@ -68,7 +74,8 @@ export function PhaseRoutingRow(props: {
   onReset: () => void
   children?: React.ReactNode
 }) {
-  const brief = PHASE_BRIEF[props.phase]
+  const { words } = props
+  const brief = words ?? PHASE_BRIEF[props.phase]
   const grade = props.effective?.grade ?? 'untested'
 
   return (
@@ -76,14 +83,14 @@ export function PhaseRoutingRow(props: {
       <div className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-medium">{PHASE_LABELS[props.phase]}</span>
+            <span className="text-sm font-medium">{words?.title ?? PHASE_LABELS[props.phase]}</span>
             {props.overridden ? (
               <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-400">
-                Overridden
+                {words?.own ?? 'Overridden'}
               </span>
             ) : (
               <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                Inherited
+                {words?.inherited ?? 'Inherited'}
               </span>
             )}
           </div>
@@ -115,9 +122,14 @@ export function PhaseRoutingRow(props: {
             </span>
             <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
           </button>
+          {props.unusable && (
+            <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs">
+              This model can’t write text for this step. Choose another.
+            </p>
+          )}
           <div className="flex items-center justify-between px-1">
             <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-              {money(props.effective?.cost)} this phase
+              {words?.cost ?? `${money(props.effective?.cost)} this phase`}
             </span>
             {props.overridden && (
               <button
@@ -126,7 +138,7 @@ export function PhaseRoutingRow(props: {
                 className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
               >
                 <RotateCcw className="h-3 w-3" />
-                Reset
+                {words?.reset ?? 'Reset'}
               </button>
             )}
           </div>

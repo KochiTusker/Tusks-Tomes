@@ -32,6 +32,49 @@ describe('scanVaultStructure', () => {
     await fs.rm(vault, { recursive: true, force: true })
   })
 
+  it('describes the small folders of a big vault with the one they are in', async () => {
+    const big = await fs.mkdtemp(path.join(os.tmpdir(), 'obs-big-'))
+    try {
+      for (let top = 1; top <= 10; top++) {
+        for (let sub = 1; sub <= 18; sub++) {
+          const dir = path.join(big, `Region ${top}`, `Place ${sub}`)
+          await fs.mkdir(dir, { recursive: true })
+          for (let n = 0; n < (sub <= 2 ? 3 : 1); n++) await fs.writeFile(path.join(dir, `Note ${n}.md`), '## Looks\n')
+        }
+      }
+      const { folders, noteCount } = await scanVaultStructure(big)
+      expect(folders.length).toBeLessThanOrEqual(40)
+      // Every note is counted once, and the biggest folders keep a row of their own.
+      expect(folders.reduce((n, f) => n + f.noteCount, 0)).toBe(noteCount)
+      for (let top = 1; top <= 10; top++) expect(folders.map((f) => f.path)).toEqual(expect.arrayContaining([`Region ${top}`, `Region ${top}/Place 1`, `Region ${top}/Place 2`]))
+    } finally {
+      await fs.rm(big, { recursive: true, force: true })
+    }
+  })
+
+  it('asks for a new map when a big vault gets a folder, not a note', async () => {
+    const big = await fs.mkdtemp(path.join(os.tmpdir(), 'obs-big-'))
+    const put = async (rel: string) => {
+      await fs.mkdir(path.dirname(path.join(big, rel)), { recursive: true })
+      await fs.writeFile(path.join(big, rel), '## Looks\n')
+    }
+    try {
+      for (let i = 0; i < 60; i++) for (let n = 0; n <= (i < 38 ? 1 : 0); n++) await put(`World/Place ${i}/Note ${n}.md`)
+      const first = await scanVaultStructure(big)
+      expect(first.folders.find((f) => f.path === 'World')).toMatchObject({ joined: 21 })
+      // Now this small folder has a row of its own, and another has not.
+      for (let n = 1; n < 5; n++) await put(`World/Place 40/Note ${n}.md`)
+      const second = await scanVaultStructure(big)
+      expect(second.folders.map((f) => f.path)).not.toEqual(first.folders.map((f) => f.path))
+      expect(vaultStructureFingerprint(second)).toBe(vaultStructureFingerprint(first))
+      expect(vaultStructureFingerprint(second, ['Secrets'])).not.toBe(vaultStructureFingerprint(first))
+      await put('World/Place 60/Note 0.md')
+      expect(vaultStructureFingerprint(await scanVaultStructure(big))).not.toBe(vaultStructureFingerprint(first))
+    } finally {
+      await fs.rm(big, { recursive: true, force: true })
+    }
+  })
+
   it('reports folders two levels deep, with titles and common headings', async () => {
     const s = await scanVaultStructure(vault)
     expect(s.noteCount).toBe(5)
@@ -71,7 +114,7 @@ describe('scanVaultStructure', () => {
     const withType = vaultStructureFingerprint(await scanVaultStructure(vault))
     expect(withType).not.toBe(before)
     await fs.mkdir(path.join(vault, '03 - Locations'))
-    await fs.writeFile(path.join(vault, '03 - Locations', 'Caminus.md'), 'x')
+    await fs.writeFile(path.join(vault, '03 - Locations', 'Tarnwick.md'), 'x')
     expect(vaultStructureFingerprint(await scanVaultStructure(vault))).not.toBe(withType)
   })
 })

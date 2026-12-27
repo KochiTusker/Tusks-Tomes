@@ -13,8 +13,8 @@
 // K.2.1 fix commit.
 
 import { describe, expect, it } from 'vitest'
-import { computePacingDelay } from './providerPacing'
-import type { GenerateRequest } from './providers/llm'
+import { computePacingDelay } from '@shared/engine/providers/providerPacing'
+import type { GenerateRequest } from '@shared/engine/providers/providers/llm'
 
 function makeReq(overrides: Partial<GenerateRequest> = {}): GenerateRequest {
   return {

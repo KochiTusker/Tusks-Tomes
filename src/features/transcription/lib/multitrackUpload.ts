@@ -3,6 +3,7 @@
 // multipart form data and need different error/progress plumbing.
 
 import type { ExtractResult } from '@shared/contracts/multitrackUpload'
+import { refusal } from '@shared/engine/platform/apiClient'
 
 export type { ExtractResult }
 
@@ -133,8 +134,7 @@ export async function startMultitrackTranscription(sessionId: string): Promise<v
     method: 'POST',
   })
   if (!res.ok) {
-    const body = await res.text().catch(() => '')
-    throw new Error(`Start failed: HTTP ${res.status}. ${body.slice(0, 200)}`)
+    throw await refusal(res, (body) => `Start failed: HTTP ${res.status}. ${body.slice(0, 200)}`)
   }
 }
 
@@ -153,8 +153,7 @@ export async function cancelMultitrackUpload(sessionId: string): Promise<void> {
 export async function deleteSessionAudio(sessionId: string): Promise<{ bytesFreed: number }> {
   const res = await fetch(`/api/sessions/${sessionId}/audio`, { method: 'DELETE' })
   if (!res.ok) {
-    const body = await res.text().catch(() => '')
-    throw new Error(`Audio delete failed: HTTP ${res.status}. ${body.slice(0, 200)}`)
+    throw await refusal(res, (body) => `Audio delete failed: HTTP ${res.status}. ${body.slice(0, 200)}`)
   }
   return (await res.json()) as { bytesFreed: number }
 }

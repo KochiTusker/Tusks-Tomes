@@ -1,9 +1,11 @@
 // React-side client for /api/sessions (uploaded multitrack session list
-// + transcribe). Kept separate from src/features/routing/lib/sessions.ts (pipeline
+// + transcribe). Kept separate from shared/engine/routing/sessions.ts (pipeline
 // session resolution) to avoid name collisions — these are persisted
 // on-disk recordings (typically Craig multitrack zips).
 
-import { apiJson } from '@/platform/apiClient'
+import type { SessionFiles } from '@shared/contracts/multitrackUpload'
+import type { LaughterAnswer } from '@shared/contracts/laughter'
+import { apiJson, refusal } from '@shared/engine/platform/apiClient'
 
 export type Utterance = {
   utteranceId: string
@@ -19,18 +21,21 @@ export type Participant = {
   utterances: Utterance[]
 }
 
-export type SessionManifest = {
+export type SessionManifest = Partial<SessionFiles> & {
   version: 1
   sessionId: string
   guildId: string
   voiceChannelId: string
   voiceChannelName: string
   startedAt: string
+  /** When the recording says it was made; absent when it does not. */
+  recorded?: { from: string; to?: string }
   endedAt: string | null
   participants: Participant[]
   processing: {
     transcribedAt: string | null
     sbvPath: string | null
+    errors?: string[]
   }
 }
 
@@ -91,7 +96,7 @@ export async function deleteSession(id: string): Promise<void> {
 export async function startTranscribe(id: string): Promise<TranscribeProgress> {
   const res = await fetch(`/api/sessions/${id}/transcribe`, { method: 'POST' })
   if (!res.ok && res.status !== 202) {
-    throw new Error(`POST /api/sessions/${id}/transcribe failed: HTTP ${res.status}`)
+    throw await refusal(res, () => `POST /api/sessions/${id}/transcribe failed: HTTP ${res.status}`)
   }
   return (await res.json()) as TranscribeProgress
 }
@@ -101,8 +106,28 @@ export async function getTranscribeStatus(id: string): Promise<TranscribeProgres
   // 204 (idle — no active job) is the current contract; 404 stays
   // recognised for older servers / legacy clients during rollouts.
   if (res.status === 204 || res.status === 404) return null
-  if (!res.ok) throw new Error(`GET status failed: HTTP ${res.status}`)
+  if (!res.ok) throw await refusal(res, () => `GET status failed: HTTP ${res.status}`)
   return (await res.json()) as TranscribeProgress
+}
+
+export function originalDownloadUrl(id: string, filename: string): string {
+  return `/api/sessions/${id}/original/${encodeURIComponent(filename)}`
+}
+
+export function trackDownloadUrl(id: string, participant: string, filename: string): string {
+  return `/api/sessions/${id}/audio/${encodeURIComponent(participant)}/${encodeURIComponent(filename)}`
+}
+
+/** Delete the kept recording zips; the tracks and the transcript stay. */
+export async function deleteOriginals(id: string): Promise<{ bytesFreed: number }> {
+  return apiJson(`/api/sessions/${id}/original`, { method: 'DELETE', errorMode: 'json' })
+}
+
+/** The laughs found in a session, and whether they are still being looked for. */
+export async function getSessionLaughter(id: string): Promise<LaughterAnswer> {
+  const res = await fetch(`/api/sessions/${id}/laughter`)
+  if (!res.ok) throw await refusal(res, () => `GET /api/sessions/${id}/laughter failed: HTTP ${res.status}`)
+  return (await res.json()) as LaughterAnswer
 }
 
 export function sbvDownloadUrl(id: string): string {
@@ -110,11 +135,12 @@ export function sbvDownloadUrl(id: string): string {
 }
 
 /** The transcript as handed to the chronicle: the session's SBV with a
- *  `[loud]` tag on cues a player said well above their own normal level.
+ *  `[loud]` tag on cues a player said well above their own normal level, and
+ *  a `[table laughed]` tag where listening for laughter found shared laughs.
  *  Measured on the server the first time, then cached. */
 export async function sbvForChronicle(id: string): Promise<string> {
   const res = await fetch(`${sbvDownloadUrl(id)}?tag=loud`)
-  if (!res.ok) throw new Error(`SBV not available (HTTP ${res.status})`)
+  if (!res.ok) throw await refusal(res, () => `SBV not available (HTTP ${res.status})`)
   return await res.text()
 }
 

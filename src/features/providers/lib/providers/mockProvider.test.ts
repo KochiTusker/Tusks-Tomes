@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MockProvider, mockResponse } from './mockProvider'
-import type { GenerateRequest, ProviderEvent } from './llm'
+import type { GenerateRequest, ProviderEvent } from '@shared/engine/providers/providers/llm'
 
 // Sanity tests for the test utility itself. Keeps the contract pinned so
 // downstream tests can rely on the documented behaviour.

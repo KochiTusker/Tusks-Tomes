@@ -7,8 +7,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STORAGE_QUOTA_EVENT, safeSetRaw } from '../../../platform/lib/storage'
-import { getGuardrails, setGuardrails, DEFAULT_GUARDRAILS } from './guardrails'
-import { getFailsafeTarget, setFailsafeTarget, FAILSAFE_TARGETS } from './claudeFailsafe'
+import { getGuardrails, setGuardrails, DEFAULT_GUARDRAILS } from '@shared/engine/guardrails/guardrails'
+import { getFailsafeTarget, setFailsafeTarget, FAILSAFE_TARGETS } from '@shared/engine/guardrails/claudeFailsafe'
 
 function quotaError(): DOMException {
   return new DOMException('quota', 'QuotaExceededError')

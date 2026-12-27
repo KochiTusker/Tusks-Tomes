@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 import { LS_REFINEMENT } from '@/features/providers'
 import { useLocalStorage } from '../../../platform/hooks/useLocalStorage'
 import {
@@ -13,10 +13,14 @@ import {
   type PipelineStatus,
   type RefinementState,
   type RefusalRecord,
-} from '@/features/pipeline/lib/types'
+} from '@shared/engine/pipeline/types'
+import type { FallbackRecord } from '@shared/engine/pipeline/refusalDetection'
+import type { Played } from '@shared/contracts/playedSession'
+import { stillWaiting, takeTranscript, waitingOpened, waitsBeside } from '../lib/refinementRun'
+import { runChanges } from '@shared/engine/pipeline/runState'
 
 export function useRefinementState() {
-  const [rawState, setState] = useLocalStorage<RefinementState>(
+  const [rawState, setStored] = useLocalStorage<RefinementState>(
     LS_REFINEMENT,
     initialRefinementState
   )
@@ -32,6 +36,22 @@ export function useRefinementState() {
     outputSelection: { ...DEFAULT_OUTPUT_SELECTION, ...(rawState.outputSelection ?? {}) },
   }
 
+  // The state as of the last action, for code that runs between two draws: a
+  // step can fail in the same instant the one before it finished, and what is
+  // saved then must include that finish. Each draw brings in changes made
+  // elsewhere (another tab, a transcript handed over).
+  const stateRef = useRef(state)
+  useLayoutEffect(() => {
+    stateRef.current = state
+  })
+  const setState = useCallback(
+    (next: RefinementState | ((prev: RefinementState) => RefinementState)) => {
+      stateRef.current = typeof next === 'function' ? next(stateRef.current) : next
+      setStored(next)
+    },
+    [setStored],
+  )
+
   const patch = useCallback(
     (p: Partial<RefinementState>) => {
       setState((prev) => ({
@@ -43,14 +63,41 @@ export function useRefinementState() {
     [setState]
   )
 
-  const reset = useCallback(() => {
-    setState({
+  const cleared = useCallback(
+    (prev: RefinementState): RefinementState => ({
       ...initialRefinementState,
-      campaign: state.campaign,
-      sessionNumber: state.sessionNumber,
+      campaign: prev.campaign,
+      sessionNumber: prev.sessionNumber,
       updatedAt: new Date().toISOString(),
-    })
-  }, [setState, state.campaign, state.sessionNumber])
+    }),
+    [],
+  )
+  /** For a run that starts afresh. A transcript that waits goes on waiting. */
+  const reset = useCallback(
+    () => setState((prev) => ({ ...cleared(prev), ...stillWaiting(prev) })),
+    [cleared, setState],
+  )
+  /** For the user moving on: the transcript that waits is next. */
+  const clearPage = useCallback(
+    () => setState((prev) => ({ ...cleared(prev), ...waitingOpened(prev) })),
+    [cleared, setState],
+  )
+
+  /** Whether this page may open the transcript that waits: it was sent over
+   *  here, or was waiting when the page loaded. A second tab hears of it too,
+   *  but not of the edit it is waiting for. */
+  const opensWaiting = useRef(!!rawState.waitingTranscript)
+  /** Put the transcript that waits in the finished chronicle's place. Once it
+   *  has moved there is nothing to do, so a second call clears nothing. */
+  const openWaiting = useCallback(
+    () =>
+      setState((prev) =>
+        opensWaiting.current && prev.waitingTranscript
+          ? { ...cleared(prev), ...waitingOpened(prev) }
+          : prev,
+      ),
+    [cleared, setState],
+  )
 
   const setCampaign = useCallback(
     (campaign: string) => patch({ campaign }),
@@ -61,6 +108,13 @@ export function useRefinementState() {
     [patch]
   )
 
+  /** The run goes by these from now on, whatever is typed on the page. */
+  const setIdentity = useCallback(
+    ({ campaign, sessionNumber }: { campaign: string; sessionNumber: number }) =>
+      patch({ campaign, sessionNumber, ownIdentity: true }),
+    [patch]
+  )
+
   const setStatus = useCallback(
     (status: PipelineStatus) => patch({ status }),
     [patch]
@@ -68,28 +122,13 @@ export function useRefinementState() {
 
   const startPhase = useCallback(
     (phase: PhaseId, totalChunks: number, startChunkIndex = 0) =>
-      patch({
-        status: phase,
-        currentPhase: phase,
-        // On a fresh run startChunkIndex is 0 (default arg). On resume
-        // it's the absolute chunk index the pipeline is about to begin
-        // processing — primes the UI counter so the user doesn't see
-        // "chunk 1/N" while the loop is actually working on chunk 22.
-        currentChunkIndex: startChunkIndex,
-        totalChunks,
-        countdownMs: 0,
-        lastError: undefined,
-      }),
+      patch(runChanges.startPhase(phase, totalChunks, startChunkIndex)),
     [patch]
   )
 
   const onChunkDone = useCallback(
     (index: number, partialOutput: string) =>
-      patch({
-        currentChunkIndex: index + 1,
-        partialOutput,
-        countdownMs: 0,
-      }),
+      patch(runChanges.chunkDone(index, partialOutput)),
     [patch]
   )
 
@@ -99,21 +138,11 @@ export function useRefinementState() {
   )
 
   const completePhase1 = useCallback(
-    (groundedTranscript: string) =>
-      patch({ groundedTranscript, partialOutput: '', countdownMs: 0 }),
+    (groundedTranscript: string) => patch(runChanges.completePhase1(groundedTranscript)),
     [patch]
   )
-  /** The audit's questions, and the grounded transcript with the audit's
-   *  clear-cut fixes applied (unchanged when it made none). */
   const completePhase2 = useCallback(
-    ({ questions: dmQuestions, groundedTranscript }: { questions: DMQuestion[]; groundedTranscript: string }) =>
-      patch({
-        dmQuestions,
-        groundedTranscript,
-        status: 'awaiting_dm',
-        partialOutput: '',
-        countdownMs: 0,
-      }),
+    (audit: Parameters<typeof runChanges.completePhase2>[0]) => patch(runChanges.completePhase2(audit)),
     [patch]
   )
   const setDMAnswers = useCallback(
@@ -128,35 +157,18 @@ export function useRefinementState() {
     [patch]
   )
   const completePhase3 = useCallback(
-    (chronicle: string) => patch({ chronicle, partialOutput: '', countdownMs: 0 }),
+    (chronicle: string) => patch(runChanges.completePhase3(chronicle)),
     [patch]
   )
-  // Phase 4 + 6 used to flip status='done' themselves — but with selectable
-  // outputs, ANY of completePhase{3,4,6} could be the terminal action AND
-  // the run might finish without one of them. Single owner of the
-  // status='done' transition: `markRunComplete()`, called from the
-  // dispatcher after all selected phases finish.
   const completePhase4 = useCallback(
-    (extras: ExtrasOutput) => patch({ extras, partialOutput: '', countdownMs: 0 }),
+    (extras: ExtrasOutput) => patch(runChanges.completePhase4(extras)),
     [patch]
   )
   const completePhase6 = useCallback(
-    (condensed: CondenseOutput) => patch({ condensed, partialOutput: '', countdownMs: 0 }),
+    (condensed: CondenseOutput) => patch(runChanges.completePhase6(condensed)),
     [patch]
   )
-  /** End-of-run transition. Sets status='done', clears currentPhase, leaves
-   *  the populated outputs alone. Replaces the previous double-purpose
-   *  completePhase{4,6} actions that flipped done as a side effect. */
-  const markRunComplete = useCallback(
-    () =>
-      patch({
-        status: 'done',
-        currentPhase: null,
-        partialOutput: '',
-        countdownMs: 0,
-      }),
-    [patch]
-  )
+  const markRunComplete = useCallback(() => patch(runChanges.markRunComplete()), [patch])
   const setOutputSelection = useCallback(
     (outputSelection: OutputSelection) => patch({ outputSelection }),
     [patch]
@@ -171,22 +183,50 @@ export function useRefinementState() {
     [patch]
   )
 
-  /** Replace the persisted refusal manifest (unrepaired Claude Code refusals).
+  /** Remember the file an auto-save wrote for `chronicle`. An answer that comes
+   *  once another run has taken the page says nothing about that run's file. */
+  const setSavedFile = useCallback(
+    (savedFile: string, chronicle: string, savedFileMark?: string) =>
+      setState((prev) => (prev.chronicle === chronicle ? { ...prev, savedFile, savedFileMark } : prev)),
+    [setState]
+  )
+
+  /** Replace the persisted refusal manifest (the parts an AI refused).
    *  Used after a repair flips entries to repaired. */
   const setRefusals = useCallback(
     (refusals: RefusalRecord[]) => patch({ refusals }),
     [patch]
   )
-  /** Append one refusal via a functional update — race-free when several
-   *  refusals fire back-to-back during a run, and (unlike a replace) preserves
-   *  a resumed run's prior refusals. */
-  const appendRefusal = useCallback(
-    (rec: RefusalRecord) =>
-      setState((prev) => ({
-        ...prev,
-        refusals: [...(prev.refusals ?? []), rec],
-        updatedAt: new Date().toISOString(),
-      })),
+  /** Change the manifest via a functional update: race-free when several
+   *  refusals come back to back during a run. */
+  const changeRefusals = useCallback(
+    (change: (known: RefusalRecord[]) => RefusalRecord[]) =>
+      setState((prev) => {
+        const known = prev.refusals ?? []
+        const refusals = change(known)
+        if (refusals.length === known.length) return prev
+        return { ...prev, refusals, updatedAt: new Date().toISOString() }
+      }),
+    [setState]
+  )
+
+  /** The parts another AI wrote after a refusal, and an edit made to one. */
+  const setFallbacks = useCallback(
+    (change: (before: FallbackRecord[]) => FallbackRecord[]) =>
+      setState((prev) => {
+        const fallbacks = change(prev.fallbacks ?? [])
+        if (fallbacks.length === 0 && !prev.fallbacks?.length) return prev
+        return { ...prev, fallbacks, updatedAt: new Date().toISOString() }
+      }),
+    [setState]
+  )
+
+  const setMissingLines = useCallback(
+    (change: (known: number | undefined) => number | undefined) =>
+      setState((prev) => {
+        const missingLines = change(prev.missingLines)
+        return missingLines === prev.missingLines ? prev : { ...prev, missingLines }
+      }),
     [setState]
   )
 
@@ -196,23 +236,58 @@ export function useRefinementState() {
   )
 
   const setRawTranscript = useCallback(
-    (rawTranscript: string) => patch({ rawTranscript }),
+    // Text from anywhere but a recording may be another session, so it does
+    // not keep what was said about the one before.
+    (rawTranscript: string, about: Pick<RefinementState, 'played' | 'skipWrapped'> = {}) =>
+      patch({ rawTranscript, played: about.played, skipWrapped: about.skipWrapped }),
     [patch]
   )
 
-  /** Replace the entire state with a snapshot (used when resuming a
-   *  paused run from an on-disk checkpoint). */
+  /** The user's answer. A run under way keeps what it began with. */
+  const setPlayed = useCallback((played: Played) => patch({ played }), [patch])
+
+  /** Whether this session is left out of Campaign Wrapped. */
+  const setSkipWrapped = useCallback((skip: boolean) => patch({ skipWrapped: skip || undefined }), [patch])
+
+  /** A run begins from this. It keeps the date whatever is loaded meanwhile. */
+  const startFrom = useCallback(
+    (rawTranscript: string, played?: Played) => patch({ rawTranscript, played, runPlayed: played }),
+    [patch]
+  )
+
+  /** Take a transcript sent over from another page. */
+  const loadTranscript = useCallback(
+    (text: string, played?: Played) => {
+      opensWaiting.current = true
+      setState((prev) => takeTranscript(prev, text, played))
+    },
+    [setState],
+  )
+
+  /** Replace the entire state with a snapshot (a paused run being resumed, or
+   *  a finished reforge). */
   const hydrate = useCallback(
-    (next: RefinementState) => setState({ ...next, updatedAt: new Date().toISOString() }),
+    (next: RefinementState) => {
+      opensWaiting.current = true
+      setState((prev) => ({ ...next, ...waitsBeside(prev, next), updatedAt: new Date().toISOString() }))
+    },
     [setState]
   )
 
   return {
     state,
+    stateRef,
     actions: {
       setCampaign,
       setSessionNumber,
       setRawTranscript,
+      setPlayed,
+      setSkipWrapped,
+      startFrom,
+      loadTranscript,
+      clearPage,
+      openWaiting,
+      setIdentity,
       setStatus,
       startPhase,
       onChunkDone,
@@ -228,8 +303,11 @@ export function useRefinementState() {
       setOutputSelection,
       setFunnyMoments,
       setSavedChronicleId,
+      setSavedFile,
       setRefusals,
-      appendRefusal,
+      changeRefusals,
+      setFallbacks,
+      setMissingLines,
       setError,
       reset,
       hydrate,

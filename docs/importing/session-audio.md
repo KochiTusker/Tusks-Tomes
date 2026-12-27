@@ -1,5 +1,7 @@
 # Import session audio
 
+<sub>Last edited 25 December 2026. Last checked for Tomes 3.0.0</sub>
+
 Start with a recording of your game — a Discord multitrack, a Zoom export, a
 phone on the table — and end with a narrative account of the session written in
 your world's own vocabulary. This page follows that one journey end to end: what
@@ -18,10 +20,10 @@ is the mechanical version of this page.
 | | |
 |---|---|
 | **You start with** | An audio recording of one session |
-| **You end with** | A narrative chronicle, a condensed version, catch-up bullets, quotes, jests and combat highlights |
+| **You end with** | A narrative chronicle, a condensed version, an optional quick recap, quotes, jests and combat highlights |
 | **Time** | Transcription first (roughly half an hour for three hours of audio on a mid-range NVIDIA GPU), then the pipeline, all unattended |
 | **Cost** | [Your own API credit, by routing](../models/costs.md), or $0 extra on a subscription CLI |
-| **Uploaded anywhere?** | The audio never leaves your machine. Only text reaches a model: the transcript and the lore each phase uses, going to the cloud model or subscription CLI you routed to. Local models can take the mechanical phases |
+| **Uploaded anywhere?** | The audio never leaves your machine unless you choose cloud transcription (below). Otherwise only text reaches a model: the transcript and the lore each phase uses, going to the cloud model or subscription CLI you routed to. Local models can take the mechanical phases |
 
 ---
 
@@ -47,9 +49,20 @@ more than bitrate does.
 ## Stage 2 — Transcribe it, on your own machine
 
 [Audio Transcription](../extras/audio-transcription.md) installs a local Whisper
-sidecar. Drop the recording — or the whole Craig zip — onto the upload panel on the
-**Sessions** tab and it transcribes each track separately, then interleaves them into one
-timestamped transcript with speakers already attached.
+sidecar (built in if you use Docker). Drop the recording — or the whole Craig zip, which also tells Tomes when the session was played — onto the upload panel on the
+**Add a session** page, press **Save Part 1**, then **All audio uploaded — start transcription**. It transcribes each track separately, then interleaves them into one
+timestamped transcript with speakers already attached. When it finishes, press
+**Use this transcript** to move it into the transcript box further down,
+where Tomes asks when the session was played if the recording doesn't say. One upload
+holds up to 16 GB, and a single zip may be all of it.
+
+**Your zip is kept as you uploaded it**, beside the tracks unpacked from it. To
+get it back, press its name after **Original upload** in **Library → Recordings**. You
+can transcribe it again later or use the audio for something else. **Delete audio
+(keep transcript)** leaves the zip alone. To free its space too, press **Delete
+original**. Loose audio files have no separate original: the tracks are those
+files, unchanged. If the disk has no room for the zip, Tomes still imports the
+tracks and tells you the zip was not kept.
 
 **This is the stage that wants an NVIDIA GPU**, and the word is doing real work.
 The engine underneath is `faster-whisper`, whose backend implements exactly two
@@ -70,8 +83,13 @@ Either way it runs unattended. If "several hours" is not acceptable, the
 [YouTube route](youtube-captions.md) does the transcribing on
 Google's hardware instead of yours and needs no GPU, no Python and nothing installed.
 
-Nothing is uploaded at this stage under any configuration. Whisper runs as a
-local process against a local file.
+With the local engine nothing is uploaded at this stage: Whisper runs as a
+local process against a local file. Without an NVIDIA card you can instead
+choose [paid cloud transcription](../extras/audio-transcription.md) through
+OpenRouter in **Settings → Add-ons**, under
+**Where it runs and how fast**. It is off unless you choose it, and
+it sends the speech in your recording off your computer. If a track fails,
+Tomes says whose it is, and **Try the missing track again** does only that one.
 
 ---
 
@@ -90,13 +108,12 @@ not better.
 
 So Phase 1 corrects the transcript *before* any narrative is written. Markers such as `[Music]` and `[Laughter]` are stripped first, then your glossary and a general D&D dictionary swap names, and only then does a model resolve the rest against your lore.
 
-![A transcript has two lines, "We reach hollow mirror" after a Music marker and "then Hollow Mear gate" after a Laughter marker. Before any model runs, with no AI and no cost, the markers are stripped and names are swapped using your glossary. Then a model pass, Phase 1, reads your lore, from the Tome of Lore or a vault, and corrects the names, so both misheard spellings become Hollowmere in the grounded transcript. The Audit, Phase 2, turns whatever it cannot settle into questions for you.](../assets/diagrams/how-names-get-corrected.svg)
+![A transcript has two lines, "We reach hollow mirror" after a Music marker and "then Hollow Mear gate" after a Laughter marker. Before any model runs, with no AI and no cost, the markers are stripped and names are swapped using your glossary. Then a model pass, Phase 1, reads your lore, from a folder of notes or a vault, and corrects the names, so both misheard spellings become Hollowmere in the grounded transcript. The Audit, Phase 2, turns whatever it cannot settle into questions for you.](../assets/diagrams/how-names-get-corrected.svg)
 
-Your lore can come from either of two places. The **Tome of Lore** tab holds
-documents and a glossary you maintain in-app. The
-[Obsidian Vault lore](../extras/obsidian-vault.md) instead reads an existing
-vault, read-only, and grounds against that — which in head-to-head testing
-grounded names more reliably, mostly because a vault someone actually maintains
+Your lore comes from the [Input folder](../extras/obsidian-vault.md) you choose
+under **Campaign**, where you also keep a glossary. It can be a plain folder of
+documents or an existing Obsidian vault, and Tomes only reads it. In head-to-head testing
+a vault grounded names more reliably, mostly because a vault someone actually maintains
 is richer than a glossary they had to remember to fill in.
 
 A large library is not expensive. Up to roughly 100,000 words of lore made no
@@ -114,7 +131,7 @@ Phase 3 turns the grounded transcript into continuous narrative. Phase 4 pulls
 the quotes, jests and combat highlights out as structured lists. Phase 5
 optionally condenses the chronicle to whatever length you set with a slider.
 
-A three-hour session lands at roughly 16,000–18,000 words in full. At the
+A three-hour session lands at roughly 15,000 to 20,000 words in full. At the
 default condense setting it comes back nearer 3,000.
 
 Everything is editable before you export, and every output is optional. Export
@@ -128,7 +145,7 @@ Continuous prose in a consistent voice, not minutes with bullet points. Player
 dialogue is kept where it carries the scene; the DM's narration comes back as
 narration rather than as quoted lines attributed to a person called "the Dungeon
 Master". [What it does](../about/features.md) covers each of the five outputs, and the
-project's home page carries sample extracts from a real session.
+project's home page carries invented samples of each.
 
 ---
 

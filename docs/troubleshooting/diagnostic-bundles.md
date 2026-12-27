@@ -1,21 +1,26 @@
-# Diagnostic bundles
+# What to send when a run fails (diagnostic bundles)
+
+<sub>Last edited 24 December 2026. Last checked for Tomes 3.0.0</sub>
 
 A single structured markdown file at `.diagnose/latest.md` that Claude Code
 reads with one Read call to get full diagnostic context for a Tusk's Tomes
-bug. Auto-built on every pipeline error; manual button in
-Settings → Maintenance → Diagnostics for proactive snapshots.
+bug. Press **Build bundle now** in **Settings → Updates and advanced →
+Diagnostics** to make one. When a run is written by the page itself (**Keep runs going when the page closes** turned off), one is also made by
+itself on every error.
 
 ## The user flow
 
 ![A pipeline error, which makes at most one bundle per 30 seconds, or the Build bundle now button, which skips the wait, starts a bundle. Each has its own arrow into a dashed box for your machine. There the last 80 events from the browser and server pass through a redactor that replaces keys, prompts and transcripts with [REDACTED]. The server then writes one file, .diagnose/latest.md, holding the state, matched errors, routing and git state; the newest 10 are kept. Another device on your network is refused. You hand the file to Claude Code by typing @.diagnose/latest.md what's wrong?](../assets/diagrams/diagnostic-bundles.svg)
 
-The auto toast reads *"Diagnosis ready — paste @.diagnose/latest.md into Claude Code (N soft-errors matched)."* The button shows its own toast, "Bundle written to .diagnose/latest.md", with the same instruction. In Claude Code, type:
+The message after an error reads *"Diagnosis ready — paste @.diagnose/latest.md into Claude Code (N soft-errors matched)."* The button shows its own toast, "Bundle written to .diagnose/latest.md", with the same instruction. In Claude Code, type:
 
 ```
 @.diagnose/latest.md what's wrong?
 ```
 
 Claude reads one file with everything it needs. No follow-up "send me your routing.json" round-trips.
+
+In the Docker version, the Diagnostics card shows where the `.diagnose` folder is on your own computer; use the path it gives you. If you started Tomes with the pasted line, each bundle has a **Save** link there instead. (With the scripts, `Support-Tomes` also collects the log.)
 
 ## What's in a bundle
 
@@ -66,13 +71,14 @@ echoes new matches, and the toast surfaces them automatically.
 
 ## Auto-trigger behaviour
 
-- Fires from the Chronicle tab's pipeline error handler (`usePipelineErrorHandler`) on any non-`AbortError`.
+- Only for a run written by the page itself. A run that goes on without the page builds none: press **Build bundle now**.
+- Fires from the **Add a session** page's pipeline error handler (`usePipelineErrorHandler`) on any non-`AbortError`.
 - 30-second debounce in the client wrapper (`src/features/maintenance/lib/diagnose.ts`) so a
   rapid-fire failure produces one bundle, not twelve.
 - Backup rotation: the most recent 10 timestamped bundles
   (`diagnose-<ISO>.md`) survive; older ones are pruned. `latest.md` is
   always the latest copy.
-- Explicit "Build bundle now" button in Settings → Maintenance → Diagnostics bypasses
+- Explicit "Build bundle now" button in Settings → Updates and advanced → Diagnostics bypasses
   the debounce (`force: true`).
 
 ## DevTools shortcuts
@@ -98,7 +104,9 @@ fetch('/api/diagnose/recent').then((r) => r.json()).then(console.log)
 - Bundle path: `.diagnose/latest.md` (in repo root, gitignored).
 - Sanitization: client-side `sanitizeForForwarding()` in `verboseLog.ts`
   redacts `apiKey`, `userPrompt`, `cacheablePrefix`, `rawTranscript`,
-  `groundedTranscript`, `systemPrompt`, and the generic `key` and `prompt` fields at the forwarder boundary.
+  `groundedTranscript`, `systemPrompt`, the text a phase has written so far (`partial`,
+  `transcriptExcerpt`, `refusedText`, `replacementText`), and the generic `key` and
+  `prompt` fields at the forwarder boundary.
   The bundle inherits those redactions.
 - Key references: 6-char SHA-256 fingerprints only — same convention
   used by the RateLimitDialog + DiagnosticsCard.

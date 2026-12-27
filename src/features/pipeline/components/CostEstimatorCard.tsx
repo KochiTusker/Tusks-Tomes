@@ -13,8 +13,8 @@ import {
   type LiveRateResolver,
   getOpenRouterCatalogue,
 } from '@/features/providers'
-import { emitSwitchTab } from '@/platform/lib/appEvents'
-import { openPageSection } from '@/platform/components/PageSection'
+import { secondLooksAt } from '@shared/engine/pipeline/runEstimate'
+import { openSettings } from '@/platform/components/PageSection'
 import type { CloudProvider } from '@/features/providers'
 
 type PresetKey = 'cheapest' | 'balanced' | 'bestQuality'
@@ -42,7 +42,7 @@ const GEMINI_PRESETS: PresetDef[] = [
     label: 'Balanced',
     blurb: 'Quality Budget — Paid Pro for grounding/audit/chronicle/condense, Paid Flash for extras.',
     tradeOffs:
-      'About 3× Cheapest. Close to All-Pro in cost (Phase 3 chronicle dominates either way) but saves on the extras-extraction call. Sharper grounding, fewer noisy audit questions, longer condense. Recommended for most sessions.',
+      'Dearer than Cheapest. Close to All-Pro in cost (Phase 3 chronicle dominates either way) but saves on the extras-extraction call. Sharper grounding, fewer noisy audit questions, longer condense. Recommended for most sessions.',
     recommended: GEMINI_QUALITY_BUDGET_RECOMMENDED,
   },
   {
@@ -64,7 +64,7 @@ const GEMINI_PRESETS: PresetDef[] = [
  *  current transcript + KB sizes for the ACTIVE provider. Clicking a
  *  preset row applies its routing to the server. */
 export function CostEstimatorCard(props: {
-  transcriptChars: number
+  transcript: string
   kbChars: number
   activePresetKey?: PresetKey | null
 }) {
@@ -91,7 +91,7 @@ export function CostEstimatorCard(props: {
   const providerArticle = 'a'
 
   const estimates = useMemo(() => {
-    if (props.transcriptChars === 0) return null
+    if (props.transcript.length === 0) return null
     return presets.map((preset) => {
       const routing: Record<string, PhaseRouting> = {}
       // These are GEMINI recipes (the heading says so) — price them as
@@ -111,22 +111,22 @@ export function CostEstimatorCard(props: {
       const cost = estimateRunCost({
         liveRates,
         routing,
-        transcriptChars: props.transcriptChars,
+        transcriptChars: props.transcript.length,
         kbChars: props.kbChars,
+        secondLooks: secondLooksAt(props.transcript),
       })
       return { preset, cost }
     })
-  }, [props.transcriptChars, props.kbChars, presets, liveRates])
+  }, [props.transcript, props.kbChars, presets, liveRates])
 
   /** The estimator is read-only. A component named for estimating that
    *  silently rewired the pipeline from the Chronicle tab was the trap;
    *  changing the plan happens where plans live, in Settings. */
   function goToPlans() {
-    emitSwitchTab('settings')
-    requestAnimationFrame(() => openPageSection('providers'))
+    openSettings('providers')
   }
 
-  if (props.transcriptChars === 0) {
+  if (props.transcript.length === 0) {
     return (
       <div className="rounded-md border border-border bg-card/40 p-4">
         <h3 className="flex items-center gap-2 font-display text-sm uppercase tracking-wider">
@@ -147,7 +147,7 @@ export function CostEstimatorCard(props: {
         Cost estimator — pick {providerArticle} {providerLabel} routing preset
       </h3>
       <p className="mt-1 text-xs text-muted-foreground">
-        Estimates for this transcript ({Math.round(props.transcriptChars / 1000)} KB) +
+        Estimates for this transcript ({Math.round(props.transcript.length / 1000)} KB) +
         lore ({Math.round(props.kbChars / 1000)} KB). A heuristic for comparing plans; once a
         run starts, what it really spends is shown from the providers' own figures.
       </p>

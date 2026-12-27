@@ -5,7 +5,18 @@
 // the page instead of the file, so it is rewritten here to the absolute
 // /docs/assets/... path the server serves (server/features/help/routes/docsAssets.ts).
 
+import { resolvePath } from '@/platform/desk'
+
 const ASSETS = '/docs/assets/'
+
+const ON_GITHUB = 'https://github.com/KochiTusker/Tusks-Tomes/blob/main/'
+
+/** Where a link in the doc at `docPath` leads when Help doesn't hold the file:
+ *  a file of the project is on GitHub, and anything else is as written. */
+export function docFileUrl(docPath: string, link: string): string {
+  const file = resolvePath(docPath, link)
+  return file === null ? link : ON_GITHUB + file
+}
 
 /**
  * Resolve an image `src` found in the doc at `docPath` (repo-relative, e.g.
@@ -14,18 +25,6 @@ const ASSETS = '/docs/assets/'
  * anything this does not understand behaves exactly as it did before.
  */
 export function resolveDocAsset(docPath: string, src: string): string {
-  if (!src || /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('/') || src.startsWith('#')) return src
-  const dir = docPath.replace(/\\/g, '/').split('/').slice(0, -1)
-  const parts = [...dir]
-  for (const seg of src.split(/[?#]/)[0].split('/')) {
-    if (seg === '' || seg === '.') continue
-    if (seg === '..') {
-      if (parts.length === 0) return src
-      parts.pop()
-    } else {
-      parts.push(seg)
-    }
-  }
-  const resolved = `/${parts.join('/')}`
+  const resolved = `/${resolvePath(docPath, src) ?? ''}`
   return resolved.startsWith(ASSETS) ? resolved : src
 }

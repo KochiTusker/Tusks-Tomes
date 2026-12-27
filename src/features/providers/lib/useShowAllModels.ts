@@ -7,7 +7,7 @@
 // catalogue browser sits directly below the routing rows it governs.
 
 import { useCallback, useEffect, useState } from 'react'
-import { LS_SHOW_ALL_MODELS } from './constants'
+import { LS_SHOW_ALL_MODELS } from '@shared/engine/providers/constants'
 import { safeGet, safeSet } from '../../../platform/lib/storage'
 
 export const SHOW_ALL_MODELS_EVENT = 'sbts:show-all-models'

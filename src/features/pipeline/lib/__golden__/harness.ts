@@ -20,11 +20,14 @@
 // responses derived purely from the request text. The fixture text uses
 // non-name placeholder tokens only (see buildGoldenTranscript).
 //
-// The two vi.mock() calls cannot live here (they must be hoisted inside each
+// The vi.mock() calls cannot live here (they must be hoisted inside each
 // test file); the factories below are what those calls delegate to.
 
 import { createHash } from 'node:crypto'
 import { vi } from 'vitest'
+import { buildLoreCards } from '@shared/contracts/loreCards'
+import { WHERE_WE_ARE_MARKER } from '@shared/contracts/sessionLedger'
+import { campaignKey, chooseLedgerSeed, type SavedLedger } from '@shared/contracts/savedLedgers'
 
 // ───────────────────────────── small utilities ─────────────────────────────
 
@@ -253,6 +256,19 @@ export class Recorder {
   hooks: Hook[] = []
   cacheStore = new Map<string, string>()
   cacheCounter = 0
+  /** Off for the goldens. The pipeline benchmark sets it so each stand-in
+   *  reply takes model-like time on the fake clock (engineering/bench/). */
+  latencyMs: ((ctx: GoldenCtx, text: string) => number) | null = null
+  /** Off for the goldens. When on, the OpenRouter and Codex stand-ins report
+   *  the part of a prompt that repeats the start of an earlier prompt in the
+   *  run as cached, as those services' automatic prefix caches do (from
+   *  1,024 tokens). Claude Code caches only its system prompt: a call sent
+   *  in one piece reports none, and one that sends `system` (the "Cache the
+   *  lore on Claude Code" setting) reports it as cached when an earlier call
+   *  this run sent the very same system text of at least 1,024 tokens. */
+  modelPrefixCache = false
+  seenPrompts: string[] = []
+  seenSystems = new Set<string>()
 
   push(entry: Record<string, unknown>): void {
     this.requests.push({ seq: this.seq++, segment: this.segment, ...entry })
@@ -287,6 +303,7 @@ function classify(full: string): GoldenPhase {
   )
     return 'phase2'
   if (full.includes('Notebook-LM-style narrative chronicle')) return 'phase3'
+  if (full.includes('preparing a ledger for the chronicler')) return 'phase3'
   if (full.includes('extracting standout moments from one chunk')) return 'phase4'
   if (full.includes('condensing a D&D session chronicle')) return 'phase6'
   if (full.includes('PRIOR CHRONICLE TAIL') && full.includes('TRANSCRIPT CHUNK')) return 'phase3'
@@ -355,18 +372,35 @@ function respond(rec: Recorder, ctx: GoldenCtx): string {
       return applyTokenFixes(chunk)
     }
     case 'phase2': {
+      // "Keep a session ledger" (G5) asks for listener's questions too: one
+      // about each of the first two lore names in the grounded chunk.
+      const listeners = ctx.user.includes('"listener":')
+        ? [...new Set(extractBetween(ctx.user, /# GROUNDED \(corrected\) TRANSCRIPT CHUNK\n/, '\n\n# WHEN TO ASK').match(/\b(?:NPC|Place|Item)-[A-Z][a-z]+\b/g) ?? [])]
+            .slice(0, 2)
+            .map((n) => ({ listener: `Who or what is ${n}?`, about: n }))
+        : []
       // Deterministic: about two chunks in three raise one question.
-      if (parseInt(h.slice(0, 2), 16) % 3 === 0) return '[]'
+      if (parseInt(h.slice(0, 2), 16) % 3 === 0) return JSON.stringify(listeners)
       return JSON.stringify([
         {
           id: `q-${idx + 1}-1`,
           question: `Which weapon did PC-Alpha actually draw in passage ${h}?`,
           context: 'The raw line and the grounded line disagree about Item-Epsilon.',
         },
+        ...listeners,
       ])
     }
     case 'phase3':
-      return proseFor(h, idx + 1)
+      // "Carry the ledger" (G7): the starter call restates the catch-up
+      // points, after a line of chatter the parser must skip.
+      if (ctx.user.includes('preparing a ledger for the chronicler')) {
+        const points = ctx.user.split('# CATCH-UP POINTS\n')[1] ?? ''
+        return `Here is the ledger:\n${points.split('\n').filter((l) => l.startsWith('- ')).map((l) => `${l} (as of last session)`).join('\n')}`
+      }
+      // The ledger asks for a "where we are" note after the prose.
+      return ctx.user.includes(WHERE_WE_ARE_MARKER)
+        ? `${proseFor(h, idx + 1)}\n${WHERE_WE_ARE_MARKER}\nThe party is at Place-Delta, passage ${h.slice(0, 6)}.\nNPC-Gamma still holds the gate.`
+        : proseFor(h, idx + 1)
     case 'phase4':
       return JSON.stringify({
         jests: [`Passage ${h}: PC-Beta forgot the rope again.`],
@@ -403,6 +437,41 @@ function respond(rec: Recorder, ctx: GoldenCtx): string {
   }
 }
 
+/** Wait the stand-in model's reply time on the fake clock, when the run
+ *  asked for one. */
+async function standInLatency(rec: Recorder, ctx: GoldenCtx, text: string): Promise<void> {
+  const ms = rec.latencyMs?.(ctx, text) ?? 0
+  if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/** Tokens a prefix cache would serve for `prompt`: the longest start it
+ *  shares with an earlier prompt this run, when that is at least 1,024
+ *  tokens. Zero unless the run asked for the model. */
+function prefixCachedTokens(rec: Recorder, prompt: string): number {
+  if (!rec.modelPrefixCache) return 0
+  let best = 0
+  for (const prev of rec.seenPrompts) {
+    const max = Math.min(prev.length, prompt.length)
+    let i = 0
+    while (i < max && prev.charCodeAt(i) === prompt.charCodeAt(i)) i++
+    if (i > best) best = i
+  }
+  rec.seenPrompts.push(prompt)
+  const tokens = Math.floor(best / 4)
+  return tokens >= 1024 ? tokens : 0
+}
+
+/** Tokens Claude Code's cache would serve for `system`: all of it when an
+ *  earlier call this run sent the same text and it is at least 1,024 tokens,
+ *  otherwise none (the first call writes the cache). */
+function systemCachedTokens(rec: Recorder, system: string): number {
+  if (!rec.modelPrefixCache || !system) return 0
+  const tokens = Math.ceil(system.length / 4)
+  const seen = rec.seenSystems.has(system)
+  rec.seenSystems.add(system)
+  return seen && tokens >= 1024 ? tokens : 0
+}
+
 function buildCtx(
   via: GoldenVia,
   model: string,
@@ -415,7 +484,30 @@ function buildCtx(
   return { via, phase, model, system: [system, prefix].filter(Boolean).join('\n\n'), user, full, chunk: chunkOf(phase, user) }
 }
 
-function label(ctx: GoldenCtx): string {
+/** The stand-in's reply to a request read off the wire rather than from a
+ *  fake SDK (the server-parity tests in ./wire.ts). Same brain, same
+ *  answers: the run proceeds exactly as it does against the fakes. */
+export function standInReply(
+  via: GoldenVia,
+  model: string,
+  system: string,
+  prefix: string,
+  user: string,
+): { ctx: GoldenCtx; text: string } {
+  const ctx = buildCtx(via, model, system, prefix, user)
+  return { ctx, text: respond(getRec(), ctx) }
+}
+
+/** The replay key of a real call recorded by the browser comparison
+ *  (docker/qa/ui/tests/47-chronicle-comparison.spec.mjs): its system prompt
+ *  and prompt, read the way the stand-in reads a request. */
+export function replayKey(system: string, prompt: string): string {
+  return label(buildCtx('claudeCode', '', system, '', prompt))
+}
+
+/** The key a reply is filed under: "phase3 1/2", or the phase alone for a
+ *  call with no chunk number (extras, condense). */
+export function label(ctx: GoldenCtx): string {
   return ctx.chunk ? `${ctx.phase} ${ctx.chunk.index + 1}/${ctx.chunk.total}` : ctx.phase
 }
 
@@ -435,6 +527,7 @@ export class FakeGoogleGenAI {
       const prefix = cached ? rec.cacheStore.get(cached) ?? '' : ''
       const ctx = buildCtx('gemini', String(params.model), '', prefix, String(params.contents))
       const text = respond(rec, ctx)
+      if (rec.latencyMs) await standInLatency(rec, ctx, text)
       rec.push({
         label: label(ctx),
         via: 'gemini.models.generateContent',
@@ -511,6 +604,7 @@ export class FakeOpenAI {
           const user = typeof userMsg?.content === 'string' ? userMsg.content : ''
           const ctx = buildCtx('openrouter', String(body.model), sysText, '', user)
           const text = respond(rec, ctx)
+          if (rec.latencyMs) await standInLatency(rec, ctx, text)
           rec.push({
             label: label(ctx),
             via: 'openai.chat.completions.create',
@@ -528,7 +622,7 @@ export class FakeOpenAI {
                 prompt_tokens: prompt,
                 completion_tokens: completion,
                 cost: Number(((prompt + completion) / 1_000_000).toFixed(6)),
-                prompt_tokens_details: { cached_tokens: 0 },
+                prompt_tokens_details: { cached_tokens: Math.min(prefixCachedTokens(rec, ctx.full), prompt) },
               },
             },
             response: { headers: new Headers() },
@@ -545,6 +639,15 @@ export function openaiMockFactory() {
   return { default: FakeOpenAI, OpenAI: FakeOpenAI }
 }
 
+// ───────────────────────────── the prompts' example names ───────────────────
+
+/** Factory for `vi.mock('@shared/engine/pipeline/exampleNames', ...)`. A
+ *  recording made with these tokens stays comparable whatever names the prompts
+ *  give as examples. Every test file that compares against a recording needs it. */
+export const exampleNamesMockFactory = () => ({
+  EXAMPLE_NAMES: { fighter: 'PC-Eta', scout: 'PC-Zeta', title: 'Foe-Theta', monster: 'NPC-Iota' },
+})
+
 // ───────────────────────────── fixtures + fetch ────────────────────────────
 
 export const GOLDEN_NOW = new Date('2030-01-01T00:00:00.000Z')
@@ -556,10 +659,18 @@ export interface Fixtures {
   settings: any
   glossary: any
   speakers: any
+  /** Saved recordings, whose tracks carry Discord names. */
+  recordings: any[]
   personas: any
   aliasIndex: any | null
   catalogue: any
   runs: Map<string, any>
+  /** Saved chunk replies by request key ("Skip unchanged chunks"). */
+  chunkReplies: Map<string, string>
+  /** "Carry the ledger to the next session" (G7): saved ledgers by
+   *  "campaign key|session", and the library's condensed chronicles. */
+  sessionLedgers: Map<string, SavedLedger>
+  library: Array<{ campaign: string; sessionNumber: number; condensed: unknown }>
 }
 
 export const PERSONA_FIXTURE = {
@@ -633,13 +744,19 @@ export function defaultFixtures(): Fixtures {
       retrieveVaultKb: false,
       perPhaseThinking: {},
       devTestMode: { enabled: false, maxChars: 24000 },
+      // One at a time, so the calls are recorded in one order.
+      parallelPrep: false,
     },
     glossary: { version: 1, safeReplacements: [], contextualHints: [] },
     speakers: { version: 1, speakers: [] },
+    recordings: [],
     personas: { selectedId: null, personas: [] },
     aliasIndex: null,
     catalogue: { fetchedAt: null, models: [], providerPolicies: [] },
     runs: new Map(),
+    chunkReplies: new Map(),
+    sessionLedgers: new Map(),
+    library: [],
   }
 }
 
@@ -740,8 +857,14 @@ function makeFetch(rec: Recorder, fx: Fixtures) {
     // ── generate proxies: record the full wire request ──
     if (method === 'POST' && (path === '/api/claude-code/generate' || path === '/api/codex/generate')) {
       const via: GoldenVia = path.includes('claude-code') ? 'claudeCode' : 'codex'
-      const ctx = buildCtx(via, String(body.model), '', '', String(body.prompt))
+      // Claude Code may send the stable part as `system`. The model reads it
+      // first, then a blank line, then the prompt: the stand-in answers that
+      // one piece, so its reply is the same whichever way the words arrive.
+      const system = typeof body.system === 'string' ? body.system : ''
+      const prompt = system ? `${system}\n\n${String(body.prompt)}` : String(body.prompt)
+      const ctx = buildCtx(via, String(body.model), '', '', prompt)
       const text = respond(rec, ctx)
+      if (rec.latencyMs) await standInLatency(rec, ctx, text)
       rec.push({
         label: label(ctx),
         via: `fetch POST ${path}`,
@@ -750,9 +873,12 @@ function makeFetch(rec: Recorder, fx: Fixtures) {
         requestOptions: { hasSignal: !!init?.signal },
         responseText: fp(text),
       })
+      const inputTokens = Math.ceil(ctx.full.length / 4)
+      const cached =
+        via === 'codex' ? Math.min(prefixCachedTokens(rec, ctx.full), inputTokens) : systemCachedTokens(rec, system)
       return jsonRes({
         text,
-        usage: { inputTokens: Math.ceil(ctx.full.length / 4), outputTokens: Math.ceil(text.length / 4) },
+        usage: { inputTokens, ...(cached > 0 ? { cachedInputTokens: cached } : {}), outputTokens: Math.ceil(text.length / 4) },
       })
     }
     if (method === 'POST' && path === '/api/local/generate') {
@@ -763,6 +889,7 @@ function makeFetch(rec: Recorder, fx: Fixtures) {
           : String(inner.messages?.[0]?.content ?? '')
       const ctx = buildCtx('local', String(inner.model), '', '', prompt)
       const text = respond(rec, ctx)
+      if (rec.latencyMs) await standInLatency(rec, ctx, text)
       rec.push({
         label: label(ctx),
         via: `fetch POST ${path}`,
@@ -771,9 +898,16 @@ function makeFetch(rec: Recorder, fx: Fixtures) {
         requestOptions: { hasSignal: !!init?.signal },
         responseText: fp(text),
       })
+      // Token counts as each runner reports them (about four characters a
+      // token), so usage recorded from a local call is not all zeros.
+      const promptTokens = Math.ceil(prompt.length / 4)
+      const outTokens = Math.ceil(text.length / 4)
       return typeof inner.prompt === 'string'
-        ? jsonRes({ response: text })
-        : jsonRes({ choices: [{ message: { content: text } }] })
+        ? jsonRes({ response: text, prompt_eval_count: promptTokens, eval_count: outTokens })
+        : jsonRes({
+            choices: [{ message: { content: text } }],
+            usage: { prompt_tokens: promptTokens, completion_tokens: outTokens },
+          })
     }
 
     // ── everything else: count it, and record mutating calls ──
@@ -781,6 +915,7 @@ function makeFetch(rec: Recorder, fx: Fixtures) {
     rec.fetchCounts[key] = (rec.fetchCounts[key] ?? 0) + 1
 
     if (path === '/api/provider-keys') return jsonRes(fx.keys)
+    if (path === '/api/providers') return jsonRes({ configured: Object.keys(fx.keys).filter((k) => fx.keys[k]), hasFallback: { gemini: true } })
     if (path === '/api/profiles' && method === 'GET') return jsonRes(fx.profiles)
     if (path === '/api/routing') {
       if (method === 'PUT') {
@@ -793,9 +928,16 @@ function makeFetch(rec: Recorder, fx: Fixtures) {
     if (path === '/api/settings') return jsonRes(fx.settings)
     if (path === '/api/glossary' && method === 'GET') return jsonRes(fx.glossary)
     if (path === '/api/speakers' && method === 'GET') return jsonRes(fx.speakers)
+    if (path === '/api/sessions' && method === 'GET') return jsonRes({ sessions: fx.recordings })
     if (path === '/api/personas' && method === 'GET') return jsonRes(fx.personas)
     if (path === '/api/lore/index') {
       return fx.aliasIndex ? jsonRes({ status: 'ok', index: fx.aliasIndex }) : jsonRes({ status: 'none' }, 404)
+    }
+    // "Send lore as cards" (G4): built from the fixture lore by the app's own
+    // builder, as the server builds it from a plain lore folder.
+    if (path === '/api/lore/cards') {
+      const notes = goldenKb().map((d) => ({ relPath: d.relPath, text: d.text }))
+      return jsonRes({ status: 'ok', cards: buildLoreCards({ notes, index: fx.aliasIndex, cardPerNote: false }) })
     }
     if (path === '/api/openrouter/models') return jsonRes(fx.catalogue)
     if (path === '/api/providers/availability') return jsonRes({})
@@ -815,6 +957,33 @@ function makeFetch(rec: Recorder, fx: Fixtures) {
         return jsonRes({ ok: true })
       }
       return fx.runs.has(id) ? jsonRes(fx.runs.get(id)) : jsonRes({ error: 'not found' }, 404)
+    }
+    const replyMatch = /^\/api\/chunk-replies\/([0-9a-f]{64})$/.exec(path)
+    if (replyMatch) {
+      if (method === 'PUT') {
+        fx.chunkReplies.set(replyMatch[1], body.text)
+        return jsonRes({ ok: true })
+      }
+      const saved = fx.chunkReplies.get(replyMatch[1])
+      return saved === undefined ? jsonRes({ error: 'not found' }, 404) : jsonRes({ text: saved })
+    }
+    // "Carry the ledger to the next session" (G7): the server's choice, by
+    // the same pure function.
+    if (path === '/api/session-ledgers/seed') {
+      const q = new URLSearchParams(url.split('?')[1] ?? '')
+      const key = campaignKey(q.get('campaign') ?? '')
+      return jsonRes(
+        chooseLedgerSeed({
+          sessionNumber: Number(q.get('session')),
+          saved: [...fx.sessionLedgers.values()].filter((l) => campaignKey(l.campaign) === key),
+          library: fx.library.filter((c) => campaignKey(c.campaign) === key),
+        }),
+      )
+    }
+    if (path === '/api/session-ledgers' && method === 'PUT') {
+      fx.sessionLedgers.set(`${campaignKey(body.campaign)}|${body.sessionNumber}`, { ...body, savedAt: 'golden' })
+      rec.writes.push({ segment: rec.segment, method, path, body })
+      return jsonRes({ ok: true })
     }
     if (path.startsWith('/api/diagnose') || path.startsWith('/api/diagnostics')) return jsonRes({ ok: true })
 
@@ -866,23 +1035,27 @@ async function loadModules() {
     devTruncate,
     wordCount,
     types,
+    runSequence,
+    routing,
   ] = await Promise.all([
-    import('../pipeline'),
-    import('../../../routing/lib/sessions'),
-    import('../runSettings'),
+    import('@shared/engine/pipeline/pipeline'),
+    import('@shared/engine/routing/sessions'),
+    import('@shared/engine/pipeline/runSettings'),
     import('../../../personas/lib/personas'),
-    import('../../../lore/lib/aliasIndexClient'),
-    import('../../../reforge/lib/reforge'),
+    import('@shared/engine/lore/aliasIndexClient'),
+    import('@shared/engine/pipeline/reforge'),
     import('../../../caption-repair/lib/sbvGround'),
     import('../../../caption-repair/lib/sbv'),
-    import('../../../providers/lib/providers'),
-    import('../buildCheckpoint'),
-    import('../resumeFlow'),
-    import('../runStorage'),
-    import('../runCheckpoint'),
-    import('../../../maintenance/lib/devTruncate'),
-    import('../../../../platform/lib/wordCount'),
-    import('../types'),
+    import('@shared/engine/providers/providers/index'),
+    import('@shared/engine/pipeline/buildCheckpoint'),
+    import('@shared/engine/pipeline/resumeFlow'),
+    import('@shared/engine/pipeline/runStorage'),
+    import('@shared/engine/pipeline/runCheckpoint'),
+    import('@shared/engine/pipeline/devTruncate'),
+    import('@shared/engine/platform/wordCount'),
+    import('@shared/engine/pipeline/types'),
+    import('@shared/engine/pipeline/runSequence'),
+    import('@shared/engine/routing/routing'),
   ])
   return {
     pipeline,
@@ -901,6 +1074,8 @@ async function loadModules() {
     devTruncate,
     wordCount,
     types,
+    runSequence,
+    routing,
   }
 }
 
@@ -912,6 +1087,8 @@ export interface World {
 
 export async function createWorld(opts: WorldOptions = {}): Promise<World> {
   vi.resetModules()
+  // The fresh registry has no run ports yet; the page's come first.
+  await import('../../../../platform/lib/pageRunPorts')
   const rec = new Recorder()
   globalThis.__goldenRec = rec
 
@@ -940,6 +1117,11 @@ export async function createWorld(opts: WorldOptions = {}): Promise<World> {
   }
 
   const mods = await loadModules()
+  // Requests are pinned in the order they go out, so one at a time unless a
+  // test's own settings say otherwise: this is for a phase or a Reforge run
+  // before any settings are read.
+  const { putInForce } = await import('@shared/engine/platform/settingsInForce')
+  putInForce({ parallelPrep: false })
   // The cloud SDKs load on demand (sdkLoader.ts). In the app they are
   // fetched while the page is still opening, long before a run; here the
   // run starts at once, and a module load inside drive() would let the fake
@@ -1065,19 +1247,7 @@ export interface RunConfig {
   kb?: ReturnType<typeof goldenKb>
 }
 
-const DEFAULT_OUTPUTS = { chronicle: true, extras: true, condensed: true, condensePercentage: 30 }
-
-/** Mirrors RefinementTool's persona resolution (the component's own helper is
- *  not exported). */
-function resolvePersonaTemplates(selected: any | null) {
-  const p = selected
-  if (!p) return { phase3: undefined, phase5: undefined, phase6: undefined }
-  return {
-    phase3: { cloud: p.prompts.phase3Cloud, local: p.prompts.phase3Local },
-    phase5: p.prompts.phase5Local,
-    phase6: { cloud: p.prompts.phase6Cloud, local: p.prompts.phase6Local },
-  }
-}
+export const DEFAULT_OUTPUTS = { chronicle: true, extras: true, condensed: true, condensePercentage: 30 }
 
 export interface RunResult {
   session: any
@@ -1149,8 +1319,8 @@ export async function runFullRun(world: World, cfg: RunConfig): Promise<RunResul
       dmAnswers[q.id] = `Golden answer ${i + 1} for ${q.id}.`
     })
 
-    const persona = personas.findSelectedPersona(await personas.getPersonas())
-    const templates = resolvePersonaTemplates(persona)
+    const { resolvePersonaTemplates } = await import('@shared/engine/personas/selectedPersona')
+    const templates = resolvePersonaTemplates(await personas.getPersonas())
     const aliasIndex = await aliasIndexClient.getAliasIndex()
 
     let chronicle = ''
@@ -1166,6 +1336,9 @@ export async function runFullRun(world: World, cfg: RunConfig): Promise<RunResul
         personaTemplates: templates.phase3,
         retrieveVaultKb: rs.retrieveVaultKb,
         aliasIndex,
+        sessionLedger: audit.sessionLedger,
+        campaign,
+        sessionNumber,
       })
       polished = await pipeline.runPhase5Polish({
         chronicle,

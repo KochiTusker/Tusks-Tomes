@@ -12,10 +12,10 @@ import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { wavHeader, slicePieces } from '../audio/slice.js'
 import { SAMPLE_RATE } from '../audio/levels.js'
-import { mapLimited, placeSegments, planTrack, transcribeInPieces } from './pieces.js'
+import { mapLimited, placeSegments, planTrack, sweepStalePieces, transcribeInPieces } from './pieces.js'
 import type { Segment } from './invoke.js'
 
 const hasFfmpeg = (() => {
@@ -164,6 +164,39 @@ describe.skipIf(!hasFfmpeg)('piece pathway through ffmpeg', () => {
     expect([...seen].sort((a, b) => a - b)).toEqual(seen)
   })
 
+  it('has doubted lines checked against the pieces, before those are removed', async () => {
+    // A stand-in for the Python, which hears no voice in the first piece.
+    const repo = path.join(dir, 'repo')
+    await fs.mkdir(path.join(repo, 'scripts', 'whisper'), { recursive: true })
+    await fs.writeFile(
+      path.join(repo, 'scripts', 'whisper', 'speech_check.py'),
+      `process.stdin.once('data', (d) => {
+         const { pieces } = JSON.parse(d)
+         const there = pieces.every((p) => require('node:fs').statSync(p.path).size > 44)
+         console.log(JSON.stringify(there ? { kind: 'result', speech: pieces.map((p, i) => p.spans.map(() => (i === 0 ? 0.05 : 0.9))) } : { kind: 'error' }))
+         process.exit(0)
+       })`,
+    )
+    vi.resetModules()
+    vi.doMock('../../../../platform/repoRoot.js', async (real) => ({ ...(await real<object>()), repoRoot: () => repo }))
+    vi.doMock('./bootstrap.js', async (real) => ({ ...(await real<object>()), pythonBin: () => process.execPath }))
+    try {
+      const { transcribeInPieces: run } = await import('./pieces.js')
+      const result = await run({ audio: track }, { model: 'x', device: 'x', concurrency: 2 }, async (piece) => {
+        const [segment] = await hearBursts(piece.file)
+        return { segments: [segment], doubted: [{ segment, startMs: segment.startMs, endMs: segment.endMs, noVoiceBelow: 0.5 }] }
+      })
+      const all = await transcribeInPieces({ audio: track }, { model: 'x', device: 'x', concurrency: 2 }, async (piece) => ({
+        segments: (await hearBursts(piece.file)).slice(0, 1),
+      }))
+      expect(result.segments.map((s) => s.startMs)).toEqual(all.segments.slice(1).map((s) => s.startMs))
+    } finally {
+      vi.doUnmock('../../../../platform/repoRoot.js')
+      vi.doUnmock('./bootstrap.js')
+      vi.resetModules()
+    }
+  })
+
   it('removes its temporary pieces even when the engine fails', async () => {
     const before = (await fs.readdir(os.tmpdir())).filter((n) => n.startsWith('tusks-pieces-')).length
     await expect(
@@ -173,6 +206,32 @@ describe.skipIf(!hasFfmpeg)('piece pathway through ffmpeg', () => {
     ).rejects.toThrow('engine down')
     const after = (await fs.readdir(os.tmpdir())).filter((n) => n.startsWith('tusks-pieces-')).length
     expect(after).toBe(before)
+  })
+})
+
+describe('sweepStalePieces', () => {
+  it('removes the pieces a stopped Tomes left, and nothing else', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'sweep-test-'))
+    const make = async (name: string) => {
+      await fs.mkdir(path.join(root, name))
+      await fs.writeFile(path.join(root, name, 'piece-1.wav'), 'x')
+    }
+    // No process can have this number, so its Tomes is gone.
+    await make('tusks-pieces-999999999-gone01')
+    // This process's own number at startup: an earlier run's, reused.
+    await make(`tusks-pieces-${process.pid}-reused`)
+    // Another running process, standing in for a second Tomes mid-run.
+    await make(`tusks-pieces-${process.ppid}-busy01`)
+    await make('tusks-tomes-uploads')
+    await fs.writeFile(path.join(root, 'tusks-pieces-999999999-file'), 'not a folder')
+    try {
+      await sweepStalePieces(root)
+      expect((await fs.readdir(root)).sort()).toEqual(
+        [`tusks-pieces-${process.ppid}-busy01`, 'tusks-pieces-999999999-file', 'tusks-tomes-uploads'].sort(),
+      )
+    } finally {
+      await fs.rm(root, { recursive: true, force: true })
+    }
   })
 })
 

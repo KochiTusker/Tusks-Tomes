@@ -2,7 +2,7 @@
 //
 // Maps an Obsidian vault's one-note-per-entity convention onto the same
 // AliasIndex shape the pipeline already consumes (shared/contracts/aliasIndex.ts),
-// so the downstream grounding code (src/features/lore/lib/aliasMatch.ts) is unchanged.
+// so the downstream grounding code (shared/engine/lore/aliasMatch.ts) is unchanged.
 //
 // Primary path: read `_system/entity-index.json` — a curated, typed,
 // alias-bearing entity list the vault maintains. Each entry already carries
@@ -25,8 +25,15 @@ import {
   type EntityRecord,
   type EntityType,
 } from '../../../../../shared/contracts/aliasIndex.js'
+import { EVERY, isWithin } from '../../../../../shared/contracts/folderChoices.js'
 import { excludedFolders, type VaultLayout } from '../../../../../shared/contracts/vaultLayout.js'
+import { CAMPAIGN_FOLDER_FILENAME } from '../../../../../shared/contracts/campaignFolder.js'
+import { isCampaignFolder } from '../../../../platform/campaignFolders.js'
 import { parseInlineList } from '../inlineList.js'
+import { frontmatterNicknames, nicknamesIn } from '../nicknames.js'
+import { sectionUnder } from '../../../../../shared/contracts/loreCards.js'
+import { NOT_LORE_MARKER_FILENAME } from '../../../../../shared/contracts/browserFolder.js'
+import { sharedJobs } from '../../../../platform/sharedJob.js'
 
 export const ENTITY_INDEX_RELPATH = '_system/entity-index.json'
 
@@ -116,9 +123,11 @@ function asStringArray(value: unknown): string[] {
 }
 
 /** Parse `_system/entity-index.json` into EntityRecords. Returns null when the
- *  file is missing or unparseable so the caller can fall back to a note walk. */
+ *  file is missing or unparseable so the caller can fall back to a note walk.
+ *  Entries whose note is in a folder of `excludeDirs` are left out with it. */
 export async function readEntityIndex(
   vaultPath: string,
+  excludeDirs: readonly string[] = [],
 ): Promise<{ records: EntityRecord[]; sourceFiles: string[] } | null> {
   const abs = path.join(vaultPath, ENTITY_INDEX_RELPATH)
   let raw: string
@@ -140,16 +149,29 @@ export async function readEntityIndex(
       : []
   if (entries.length === 0) return null
 
+  // An entry that doesn't say which note it is about is kept only when a note
+  // that is read goes by its name or an alias of it: it may be about one that
+  // isn't.
+  const read = new Set<string>()
+  const mustMatch = excludeDirs.some((dir) => !VAULT_EXCLUDE_DIRS.includes(dir)) && entries.some((entry) => !entry.path)
+  if (mustMatch) {
+    for await (const { relPath } of walkVaultNotes(vaultPath, excludeDirs)) read.add(path.posix.basename(relPath, path.posix.extname(relPath)).toLowerCase())
+  }
+
   const records: EntityRecord[] = []
   const sourceFiles = new Set<string>()
   for (const entry of entries) {
     const name = typeof entry.name === 'string' ? entry.name.trim() : ''
     if (!name) continue
+    const aliases = asStringArray(entry.aliases)
+    if (mustMatch && !entry.path && ![name, ...aliases].some((known) => read.has(known.toLowerCase()))) continue
     const file = typeof entry.path === 'string' ? entry.path : ''
+    const inVault = path.posix.normalize(file.replace(/\\/g, '/'))
+    if (excludeDirs.some((dir) => isWithin(inVault, dir))) continue
     records.push({
       name,
       type: mapObsidianType(typeof entry.type === 'string' ? entry.type : undefined),
-      aliases: asStringArray(entry.aliases),
+      aliases,
       affiliations: [],
       section: name,
       file,
@@ -157,6 +179,15 @@ export async function readEntityIndex(
     if (file) sourceFiles.add(file)
   }
   return { records, sourceFiles: [...sourceFiles] }
+}
+
+/** Resolve Obsidian wikilinks and callouts to readable plaintext.
+ *  `[[A|B]]` → `B`, `[[A]]` → `A`, `> [!note] ...` callout marker stripped. */
+export function resolveWikilinks(body: string): string {
+  return body
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, (_m, _target, alias) => alias.trim())
+    .replace(/\[\[([^\]]+)\]\]/g, (_m, target) => String(target).split('/').pop()!.trim())
+    .replace(/^>\s*\[![a-zA-Z]+\][-+]?\s*/gm, '> ')
 }
 
 const OBSIDIAN_FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/
@@ -210,14 +241,45 @@ function stripQuotes(s: string): string {
   return t
 }
 
+/** A note's nicknames: its `aka:` fields, then its title and text. */
+function noteNicknames(raw: string, nameStem: string): string[] {
+  const frontmatter = raw.match(OBSIDIAN_FRONTMATTER_RE)?.[1] ?? ''
+  const body = resolveWikilinks(raw.replace(OBSIDIAN_FRONTMATTER_RE, ''))
+  return [...frontmatterNicknames(frontmatter), ...nicknamesIn(nameStem, body)]
+}
+
+/** The entity index says where each entity's note is; its nicknames are only
+ *  written there. A note several entities share gives each only what its own
+ *  section says. Read-only, and never outside the vault. */
+async function addNicknames(vaultPath: string, records: EntityRecord[]): Promise<void> {
+  const inFile = new Map<string, number>()
+  for (const { file } of records) inFile.set(path.resolve(vaultPath, file), (inFile.get(path.resolve(vaultPath, file)) ?? 0) + 1)
+  for (const record of records) {
+    const abs = path.resolve(vaultPath, record.file)
+    const rel = path.relative(vaultPath, abs)
+    if (!rel.toLowerCase().endsWith('.md') || rel.startsWith('..') || path.isAbsolute(rel)) continue
+    try {
+      const raw = await fs.readFile(abs, 'utf8')
+      record.nicknames =
+        inFile.get(abs) === 1
+          ? noteNicknames(raw, record.name)
+          : nicknamesIn(record.name, sectionUnder(resolveWikilinks(raw.replace(OBSIDIAN_FRONTMATTER_RE, '')), record.name) ?? '')
+    } catch {
+      // The index may name a note that has since moved.
+    }
+  }
+}
+
 /** Recursively yield every `.md` note's vault-relative POSIX path, skipping
  *  the folders in `excludeDirs` (and everything beneath them, whatever role a
- *  sub-folder has) and any dot-directory. Read-only. */
+ *  sub-folder has), any folder marked not-lore, and any dot-directory.
+ *  Read-only. */
 export async function* walkVaultNotes(
   vaultPath: string,
   excludeDirs: readonly string[] = VAULT_EXCLUDE_DIRS,
   rel = '',
 ): AsyncGenerator<{ absPath: string; relPath: string }> {
+  if (excludeDirs.includes(EVERY)) return
   const dirAbs = path.join(vaultPath, rel)
   let entries: import('node:fs').Dirent[]
   try {
@@ -225,11 +287,16 @@ export async function* walkVaultNotes(
   } catch {
     return
   }
+  // A folder that says it is not lore (Tomes' own Transcripts/, when the Output
+  // folder is in or is the vault) is skipped; the chosen folder is always read.
+  if (rel && entries.some((e) => e.name === NOT_LORE_MARKER_FILENAME)) return
+  // Neither is a campaign's own folder: what is in it is only that one's.
+  if (rel && entries.some((e) => e.name === CAMPAIGN_FOLDER_FILENAME) && (await isCampaignFolder(dirAbs))) return
   for (const entry of entries) {
     const relChild = rel ? `${rel}/${entry.name}` : entry.name
     if (entry.isDirectory()) {
       if (entry.name.startsWith('.')) continue
-      if (excludeDirs.some((d) => relChild === d || relChild.startsWith(`${d}/`))) continue
+      if (excludeDirs.some((d) => isWithin(relChild, d))) continue
       yield* walkVaultNotes(vaultPath, excludeDirs, relChild)
     } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
       // Skip dotfiles (symmetry with the dot-directory skip above) and the
@@ -253,12 +320,13 @@ export type VaultIndexResult = {
 /** Build a canonical AliasIndex from an Obsidian vault. Prefers the curated
  *  `_system/entity-index.json`; falls back to walking note frontmatter.
  *  Pure read — never writes into the vault. */
-export async function buildObsidianAliasIndex(
+async function buildObsidianAliasIndexUncached(
   vaultPath: string,
   excludeDirs: readonly string[] = VAULT_EXCLUDE_DIRS,
 ): Promise<VaultIndexResult> {
-  const fromIndex = await readEntityIndex(vaultPath)
+  const fromIndex = await readEntityIndex(vaultPath, excludeDirs)
   if (fromIndex) {
+    await addNicknames(vaultPath, fromIndex.records)
     return {
       index: assembleIndex(fromIndex.records, {
         withFrontmatter: fromIndex.sourceFiles,
@@ -284,17 +352,19 @@ export async function buildObsidianAliasIndex(
     }
     const stem = path.basename(relPath, '.md')
     const parsed = parseObsidianNote(content, stem)
-    if (!parsed || (parsed.type === 'other' && parsed.aliases.length === 0 && !/^type:/m.test(content))) {
-      withoutFrontmatter.push(relPath)
-      continue
-    }
-    withFrontmatter.push(relPath)
+    const nicknames = noteNicknames(content, stem)
+    const declared = !!parsed && (parsed.type !== 'other' || parsed.aliases.length > 0 || /^type:/m.test(content))
+    if (declared) withFrontmatter.push(relPath)
+    else withoutFrontmatter.push(relPath)
+    if (!declared && nicknames.length === 0) continue
     records.push({
-      name: parsed.name,
-      type: parsed.type,
-      aliases: parsed.aliases,
+      name: stem,
+      type: parsed?.type ?? 'other',
+      aliases: parsed?.aliases ?? [],
+      nicknames,
+      ...(declared ? {} : { nicknameOnly: true }),
       affiliations: [],
-      section: parsed.name,
+      section: stem,
       file: relPath,
     })
   }
@@ -303,4 +373,14 @@ export async function buildObsidianAliasIndex(
     source: 'note-walk',
     notesScanned,
   }
+}
+
+/** buildObsidianAliasIndex, with one run per folder at a time: a second ask while it
+ *  reads the folder (another tab, a Refresh) shares that run. */
+const indexing = sharedJobs<VaultIndexResult>()
+export function buildObsidianAliasIndex(
+  vaultPath: string,
+  excludeDirs: readonly string[] = VAULT_EXCLUDE_DIRS,
+): Promise<VaultIndexResult> {
+  return indexing(JSON.stringify([vaultPath, excludeDirs]), () => buildObsidianAliasIndexUncached(vaultPath, excludeDirs))
 }

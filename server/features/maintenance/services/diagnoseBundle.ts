@@ -19,7 +19,7 @@
 import { spawn } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { routingFile, readJson } from '../../../platform/appData.js'
+import { routingFile, readJson, writeFileAtomic } from '../../../platform/appData.js'
 import { listFilesNewestFirst } from '../../../platform/listFiles.js'
 import { dumpRecent, type DiagnosticEntry } from './diagnosticsLog.js'
 import { readAvailabilityCache } from '../../providers/index.js'
@@ -395,15 +395,13 @@ export async function buildBundle(input: BuildBundleInput): Promise<BuildBundleR
     symbol,
   })
 
-  // Atomic write: write to .tmp, then rename. Same pattern as appData.writeJson.
+  // Atomic write via appData.writeFileAtomic.
   const isoStamp = new Date().toISOString().replace(/[:.]/g, '-')
   const bundlePath = path.join(diagnoseDir, `diagnose-${isoStamp}.md`)
   const latestPath = path.join(diagnoseDir, 'latest.md')
 
-  await fs.writeFile(bundlePath + '.tmp', markdown, 'utf8')
-  await fs.rename(bundlePath + '.tmp', bundlePath)
-  await fs.writeFile(latestPath + '.tmp', markdown, 'utf8')
-  await fs.rename(latestPath + '.tmp', latestPath)
+  await writeFileAtomic(bundlePath, markdown)
+  await writeFileAtomic(latestPath, markdown)
 
   // Prune old backups.
   await pruneBackups(diagnoseDir)

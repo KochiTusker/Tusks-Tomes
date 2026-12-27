@@ -7,7 +7,8 @@
 // utterance percentage.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { recordingMs } from './SessionsList'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('sonner', () => ({
@@ -46,15 +47,23 @@ vi.mock('@/features/transcription/lib/multitrackUpload', () => ({
 vi.mock('@/features/transcription/lib/sessionsClient', () => ({
   listSessions: vi.fn(),
   getTranscribeStatus: vi.fn(),
+  deleteOriginals: vi.fn(),
   deleteSession: vi.fn(),
+  originalDownloadUrl: (id: string, name: string) => `/api/sessions/${id}/original/${encodeURIComponent(name)}`,
   sbvForChronicle: vi.fn(),
   sbvDownloadUrl: (id: string) => `/api/sessions/${id}/sbv`,
   startTranscribe: vi.fn(),
+  trackDownloadUrl: (id: string, who: string, name: string) => `/api/sessions/${id}/audio/${who}/${encodeURIComponent(name)}`,
+  getSessionLaughter: vi.fn(async () => ({ state: 'off', report: null })),
 }))
 
+import { deleteSessionAudio } from '@/features/transcription/lib/multitrackUpload'
 import {
+  deleteOriginals,
   getTranscribeStatus,
   listSessions,
+  sbvForChronicle,
+  startTranscribe,
   type SessionManifest,
   type TranscribeProgress,
 } from '@/features/transcription/lib/sessionsClient'
@@ -203,6 +212,16 @@ describe('SessionsList — viewing a transcript from a row', () => {
     expect(within(empty).queryByRole('button', { name: /View transcript/ })).not.toBeInTheDocument()
   })
 
+  it('offers the speakers, not a transcript, before anything is turned into text', async () => {
+    vi.mocked(listSessions).mockResolvedValue([manifest({ sessionId: RUNNING_ID })])
+    vi.mocked(getTranscribeStatus).mockResolvedValue(null)
+    render(<SessionsList />)
+
+    expect(await screen.findByRole('button', { name: 'View speakers' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /transcript/i })).not.toBeInTheDocument()
+    expect(screen.getByText(/1 participant · 1 audio file/)).toBeInTheDocument()
+  })
+
   it('mounts LiveTranscript with that row\'s id, one row at a time', async () => {
     seed()
     const user = userEvent.setup()
@@ -225,7 +244,7 @@ describe('SessionsList — viewing a transcript from a row', () => {
     expect(screen.queryByTestId('live-transcript')).not.toBeInTheDocument()
   })
 
-  it('hands the transcript on with the session filename', async () => {
+  it('hands the transcript on with when it was played', async () => {
     seed()
     const user = userEvent.setup()
     const onSend = vi.fn()
@@ -236,8 +255,153 @@ describe('SessionsList — viewing a transcript from a row', () => {
     await user.click(within(running).getByRole('button', { name: /View transcript/ }))
     await user.click(within(running).getByRole('button', { name: 'Use this transcript' }))
 
-    // LiveTranscript hands over the body alone; the row supplies the same
-    // filename the "Send to Refinement" button would.
-    expect(onSend).toHaveBeenCalledWith('sbv body', `session-${RUNNING_ID.slice(0, 8)}.sbv`)
+    // LiveTranscript hands over the body alone; the row knows the recording.
+    expect(onSend).toHaveBeenCalledWith('sbv body', { playedMinutes: 1 })
+  })
+
+  it('Use this transcript says it is preparing and takes one press until the transcript arrives', async () => {
+    seed()
+    let release = (_sbv: string) => {}
+    vi.mocked(sbvForChronicle).mockReset().mockImplementation(
+      () => new Promise<string>((resolve) => { release = resolve }),
+    )
+    const user = userEvent.setup()
+    const onSend = vi.fn()
+    render(<SessionsList onSendToRefinement={onSend} />)
+    await screen.findByText(/Transcribing · 1h 12m/)
+    const processed = screen.getAllByRole('listitem')[1]
+    await user.click(within(processed).getByRole('button', { name: 'Use this transcript' }))
+    const busy = within(processed).getByRole('button', { name: /Preparing the transcript/ }) as HTMLButtonElement
+    expect(busy.disabled).toBe(true)
+    await user.click(busy)
+    expect(sbvForChronicle).toHaveBeenCalledTimes(1)
+    release('tagged body')
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith('tagged body', { playedMinutes: 1, transcribedOn: expect.any(String) }))
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect(await within(processed).findByRole('button', { name: 'Use this transcript' })).toBeInTheDocument()
+  })
+
+  it('Process takes one press while the start request is on its way', async () => {
+    vi.mocked(listSessions).mockResolvedValue([manifest({ sessionId: EMPTY_ID })])
+    vi.mocked(getTranscribeStatus).mockResolvedValue(null)
+    let release = () => {}
+    vi.mocked(startTranscribe).mockReset().mockImplementation(
+      () => new Promise((resolve) => { release = () => resolve(runningWithAudio) }),
+    )
+    const user = userEvent.setup()
+    render(<SessionsList />)
+    await user.click(await screen.findByRole('button', { name: 'Process' }))
+    const busy = screen.getByRole('button', { name: /Running…/ }) as HTMLButtonElement
+    expect(busy.disabled).toBe(true)
+    await user.click(busy)
+    expect(startTranscribe).toHaveBeenCalledTimes(1)
+    release()
+  })
+})
+
+describe('SessionsList — a track that failed', () => {
+  afterEach(() => cleanup())
+
+  it('says whose track is missing and offers it again, not the incomplete transcript', async () => {
+    const incomplete = manifest({
+      hasTracks: true,
+      sessionId: PROCESSED_ID,
+      processing: {
+        transcribedAt: '2026-01-02T00:00:00.000Z',
+        sbvPath: 'session.sbv',
+        errors: ['u_b2/u_t1: decode failed', 'note: moved to the CPU'],
+      },
+    })
+    incomplete.participants = [{ ...incomplete.participants[0], discordUserId: 'u_b2', discordDisplayName: 'pc-beta' }]
+    vi.mocked(listSessions).mockResolvedValue([incomplete])
+    vi.mocked(getTranscribeStatus).mockResolvedValue(null)
+    render(<SessionsList onSendToRefinement={vi.fn()} />)
+    expect(await screen.findByText(/pc-beta's track is missing from this transcript/)).toBeInTheDocument()
+    expect(screen.getByText('Not complete')).toBeInTheDocument()
+    expect(screen.queryByText('Processed')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Use this transcript' })).toBeNull()
+  })
+})
+
+describe('SessionsList — the original upload', () => {
+  const withZip = manifest({
+    sessionId: PROCESSED_ID,
+    originals: [{ filename: 'Session 1.zip', bytes: 2 * 1024 ** 3 }],
+    hasTracks: true,
+    processing: { transcribedAt: '2026-01-02T00:00:00.000Z', sbvPath: 'session.sbv' },
+  })
+  const ask = vi.fn(() => true)
+
+  beforeEach(() => {
+    ask.mockClear()
+    vi.stubGlobal('confirm', ask)
+    vi.mocked(deleteOriginals).mockResolvedValue({ bytesFreed: 2 * 1024 ** 3 })
+    vi.mocked(deleteSessionAudio).mockResolvedValue({ bytesFreed: 1 })
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it('downloads with one press and can be deleted on its own', async () => {
+    vi.mocked(listSessions).mockResolvedValue([withZip])
+    render(<SessionsList />)
+    const link = await screen.findByRole('link', { name: /Session 1\.zip \(2(\.\d+)? GB\)/ })
+    expect(link.getAttribute('href')).toBe(`/api/sessions/${PROCESSED_ID}/original/Session%201.zip`)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete original' }))
+    expect(ask).toHaveBeenCalledWith(expect.stringContaining('The audio tracks stay.'))
+    expect(deleteOriginals).toHaveBeenCalledWith(PROCESSED_ID)
+  })
+
+  it('offers the audio files themselves when no zip was kept', async () => {
+    const loose = manifest({ sessionId: PROCESSED_ID, hasTracks: true })
+    loose.participants[0].utterances = [{ ...loose.participants[0].utterances[0], filename: 'one 1.flac' }]
+    vi.mocked(listSessions).mockResolvedValue([loose])
+    const { unmount } = render(<SessionsList />)
+    const link = await screen.findByRole('link', { name: /one 1\.flac/, hidden: true })
+    expect(link.getAttribute('href')).toBe(`/api/sessions/${PROCESSED_ID}/audio/${loose.participants[0].discordUserId}/one%201.flac`)
+    unmount()
+    vi.mocked(listSessions).mockResolvedValue([{ ...loose, hasTracks: false }])
+    render(<SessionsList />)
+    await screen.findAllByRole('button')
+    expect(screen.queryByText('Save the recording')).toBeNull()
+  })
+
+  it('says when the original is the last copy', async () => {
+    vi.mocked(listSessions).mockResolvedValue([{ ...withZip, hasTracks: false }])
+    render(<SessionsList />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete original' }))
+    expect(ask).toHaveBeenCalledWith(expect.stringContaining('the last copy of this recording in Tomes'))
+  })
+
+  it('says before deleting the audio whether the original stays', async () => {
+    vi.mocked(listSessions).mockResolvedValue([withZip])
+    render(<SessionsList />)
+    await userEvent.click(await screen.findByRole('button', { name: /Delete audio/ }))
+    expect(ask).toHaveBeenCalledWith(expect.stringMatching(/Session 1\.zip\) stays.*not in it can't be recovered/))
+    cleanup()
+    vi.mocked(listSessions).mockResolvedValue([{ ...withZip, originals: undefined }])
+    render(<SessionsList />)
+    await userEvent.click(await screen.findByRole('button', { name: /Delete audio/ }))
+    expect(ask).toHaveBeenLastCalledWith(expect.stringContaining("can't be recovered"))
+    expect(screen.queryByText('Original upload:')).toBeNull()
+  })
+})
+
+describe('how long a recording is', () => {
+  const upload = (utterances: { startedAtMs: number; endedAtMs: number }[]) =>
+    ({
+      startedAt: '2030-01-01T10:00:00Z',
+      endedAt: '2030-01-01T11:53:00Z',
+      participants: [{ discordUserId: 'PC-Alpha', utterances }],
+    }) as unknown as SessionManifest
+
+  it('is read from its audio, not from when it was added', () => {
+    expect(recordingMs(upload([{ startedAtMs: 0, endedAtMs: 100_000 }, { startedAtMs: 100_000, endedAtMs: 180_000 }]))).toBe(180_000)
+  })
+
+  it('falls back to the times kept when there is no audio listed', () => {
+    expect(recordingMs(upload([]))).toBe(113 * 60_000)
   })
 })

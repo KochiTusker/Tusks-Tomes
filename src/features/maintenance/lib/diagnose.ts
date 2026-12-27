@@ -131,6 +131,8 @@ export function shouldAutoCheckpointOnError(args: {
   err: unknown
   currentPhase: string | null
   currentChunkIndex: number
+  /** An earlier phase finished, so even a phase's first chunk has work behind it. */
+  hasFinishedPhase?: boolean
 }): 'daily_quota' | 'error' | null {
   const e = args.err as Error & { isDailyQuotaExhaustion?: boolean }
   // Explicit user cancel — never auto-checkpoint.
@@ -141,15 +143,16 @@ export function shouldAutoCheckpointOnError(args: {
   // can hit on the very first chunk of a phase and that's still worth
   // a checkpoint (the run can resume from chunk 0 next day).
   if (e?.isDailyQuotaExhaustion === true) return 'daily_quota'
-  // General recovery: there's accumulated work worth saving.
-  // currentChunkIndex > 0 means at least one chunk completed; the
-  // partial accumulator (priorPartial / priorExtras / chronicle so
-  // far) is the load-bearing thing the checkpoint preserves.
-  if (args.currentPhase !== null && args.currentChunkIndex > 0) {
+  // The run's own spending limit: always a pause, even before the first chunk
+  // of a phase (the limit is often crossed by the last call of the one before).
+  if ((e as { isRunSpendCap?: boolean })?.isRunSpendCap === true) return 'error'
+  // General recovery: there's accumulated work worth saving, either
+  // chunks of this phase (the partial accumulator) or a phase before it.
+  if (args.currentPhase !== null && (args.currentChunkIndex > 0 || args.hasFinishedPhase)) {
     return 'error'
   }
-  // Pre-first-chunk failure — nothing to save. Fall through to the
-  // plain error toast.
+  // The run's very first chunk failed: nothing to save. Fall through to
+  // the plain error toast.
   return null
 }
 

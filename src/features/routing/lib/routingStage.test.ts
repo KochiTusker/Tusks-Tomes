@@ -4,8 +4,8 @@
 // guarantee it is gone, so the plan-apply path carries the guarantee now.
 
 import { describe, expect, it } from 'vitest'
-import { stageRoutingFromPreset, type PresetPrimary } from './routingStage'
-import type { RoutingDocument } from './routing'
+import { stageRoutingFromPreset, withWrappedNow, type PresetPrimary } from './routingStage'
+import type { RoutingDocument } from '@shared/engine/routing/routing'
 import {
   buildBalancedPerPhase,
   buildFreeSubscriptionPerPhase,
@@ -54,6 +54,21 @@ describe('stageRoutingFromPreset — the lastSelectedProvider invariant', () => 
       }
     })
   }
+
+  it("leaves Campaign Wrapped's own AI as it was chosen", () => {
+    const wrapped = { target: 'cloud', cloudProvider: 'claudeCode', modelId: 'opus' } as const
+    const current: RoutingDocument = { version: 3, lastSelectedProvider: 'gemini', wrapped }
+    expect(stageRoutingFromPreset(current, buildOpenRouterBestPerPhase(), { provider: 'openrouter' }).wrapped).toEqual(wrapped)
+  })
+
+  it('saves over a choice for Campaign Wrapped made elsewhere since only when it was changed here', () => {
+    const [plan, key] = [{ target: 'cloud', cloudProvider: 'claudeCode' }, { target: 'cloud', cloudProvider: 'openrouter' }] as const
+    const base: RoutingDocument = { version: 3, lastSelectedProvider: 'gemini' }
+    const elsewhere = { ...base, wrapped: plan }
+    expect(withWrappedNow({ ...base, geminiTier: 'free' }, base, elsewhere)).toEqual({ ...base, geminiTier: 'free', wrapped: plan })
+    expect(withWrappedNow({ ...base, wrapped: key }, base, elsewhere).wrapped).toEqual(key)
+    expect(withWrappedNow(base, elsewhere, elsewhere).wrapped).toBeUndefined()
+  })
 
   it('gemini primaries pin an explicit tier even from nothing', () => {
     const staged = stageRoutingFromPreset(null, buildGeminiMeasuredHybridPerPhase('gemini')!, {

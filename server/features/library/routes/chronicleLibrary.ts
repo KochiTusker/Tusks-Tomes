@@ -4,132 +4,62 @@
 // clears (the localStorage refinement_state is wiped on a new server boot).
 //
 // One {id}.json file per chronicle, under <lore>/.tomes/chronicle-library when a
-// Tusk's Lore folder exists and {dataDir}/chronicle-library otherwise (see
-// ../services/libraryLocation.ts). Each save also writes the cleaned transcript
-// as Markdown into <lore>/Transcripts/<campaign>/. The
+// Tusk's Lore folder exists and {dataDir}/chronicle-library otherwise, or in the
+// campaign's own folder (see ../services/savedChronicles.ts). Each save also writes the cleaned transcript
+// as Markdown into <lore>/Transcripts/<campaign>/, and the session as an
+// Obsidian note into <lore>/Obsidian notes/<campaign>/. The
 // store is deliberately dumb: it holds opaque chronicle/extras/condensed
 // payloads plus a little metadata for the library list. Separate from the
 // grounding Knowledge Base (chronicles are outputs, not canonical lore inputs)
 // AND from the singular /api/chronicle markdown export.
 
 import express, { type Router } from 'express'
-import { promises as fs } from 'node:fs'
-import path from 'node:path'
-import { randomBytes } from 'node:crypto'
-import { ensureDir, writeJson } from '../../../platform/appData.js'
-import { exportTranscript, resolveLibraryDir } from '../services/libraryLocation.js'
+import {
+  deleteChronicle,
+  inTurn,
+  makeId,
+  readLibrary,
+  readChronicle,
+  saveTranscriptFile,
+  sessionLengths,
+  summarize,
+  writeChronicle,
+  type SavedChronicle,
+} from '../services/savedChronicles.js'
+import { saveSessionNote, sessionNoteOf } from '../services/sessionNotes.js'
+import { findCampaign } from '../../../platform/campaigns.js'
 import { isValidChronicleId } from '../../../platform/validators.js'
 import { asyncRoute } from '../../../platform/asyncRoute.js'
-
-/** Persisted record. extras/condensed are opaque (the server doesn't need
- *  their shape — see src/types for ExtrasOutput / CondenseOutput). */
-export type SavedChronicle = {
-  id: string
-  createdAt: string
-  campaign: string
-  sessionNumber: number
-  provider?: string
-  chronicle: string
-  extras?: unknown
-  condensed?: unknown
-  groundedTranscript?: string
-  /** Unrepaired Claude Code refusals (opaque to the server — shape in
-   *  src/lib/refusalDetection RefusalRecord). Carried so the Review & Repair
-   *  panel works from the library. */
-  refusals?: unknown
-  /** DM audit questions + answers snapshots (opaque) so a library-launched
-   *  Phase 2/3 repair has the per-chunk prompt context. */
-  dmQuestions?: unknown
-  dmAnswers?: unknown
-}
-
-/** Summary returned by the list endpoint — no heavy content. */
-export type ChronicleSummary = {
-  id: string
-  createdAt: string
-  campaign: string
-  sessionNumber: number
-  provider?: string
-  wordCount: number
-  hasExtras: boolean
-  hasCondensed: boolean
-  /** Whether the Phase 1 output survived with this record. It is what makes a
-   *  later extras/condense reforge possible from the richer transcript source
-   *  rather than re-extracting from the prose, so the list has to say whether
-   *  it is there — a reforge that silently degrades is worse than one the UI
-   *  refuses up front. */
-  hasGroundedTranscript: boolean
-  /** A record can exist with a transcript but no prose (an interrupted run).
-   *  Distinguished from wordCount 0, which cannot tell empty from absent. */
-  hasChronicle: boolean
-}
-
-function makeId(): string {
-  // ISO date (colon-free) + random suffix. Sorts roughly chronologically and
-  // is collision-resistant. Date/randomBytes are fine here (not a workflow).
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-  return `${stamp}-${randomBytes(3).toString('hex')}`
-}
-
-function countWords(s: string): number {
-  const t = s.trim()
-  return t ? t.split(/\s+/).length : 0
-}
-
-async function fileFor(id: string): Promise<string> {
-  return path.join(await resolveLibraryDir(), `${id}.json`)
-}
-
-async function readOne(id: string): Promise<SavedChronicle | null> {
-  try {
-    const buf = await fs.readFile(await fileFor(id), 'utf8')
-    return JSON.parse(buf) as SavedChronicle
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw err
-  }
-}
-
-function summarize(c: SavedChronicle): ChronicleSummary {
-  return {
-    id: c.id,
-    createdAt: c.createdAt,
-    campaign: c.campaign,
-    sessionNumber: c.sessionNumber,
-    provider: c.provider,
-    wordCount: countWords(c.chronicle || ''),
-    hasExtras: c.extras != null,
-    hasCondensed: c.condensed != null,
-    hasGroundedTranscript: !!c.groundedTranscript?.trim(),
-    hasChronicle: !!c.chronicle?.trim(),
-  }
-}
+import type { ChronicleSummary } from '../../../../shared/contracts/chronicleLibrary.js'
+import { foundAround, readSearch } from '../services/findInChronicle.js'
+import { readPlayed } from '../../../../shared/contracts/playedSession.js'
+import { faultReply } from '../../../platform/diskFault.js'
 
 export function chronicleLibraryRouter(): Router {
   const router = express.Router()
 
-  // List — summaries only, newest first.
-  router.get('/', asyncRoute('api/chronicles GET', async (_req, res) => {
-    const dir = await resolveLibraryDir()
-    let names: string[]
-    try {
-      names = await fs.readdir(dir)
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return res.json({ chronicles: [] })
-      throw err
-    }
+  // List — summaries only, newest first. `partial` while some can't be read now.
+  router.get('/', asyncRoute('api/chronicles GET', async (req, res) => {
+    const search = readSearch(req.query.find)
     const out: ChronicleSummary[] = []
-    for (const name of names) {
-      if (!name.endsWith('.json')) continue
-      try {
-        const buf = await fs.readFile(path.join(dir, name), 'utf8')
-        out.push(summarize(JSON.parse(buf) as SavedChronicle))
-      } catch {
-        // Skip a corrupt/partial file rather than failing the whole list.
+    const { chronicles, whole } = await readLibrary()
+    for (const c of chronicles) {
+      const found = search && foundAround(c, search)
+      if (search) {
+        // Long transcripts take a while: let others be answered in between,
+        // and stop once nobody is waiting for this any more.
+        await new Promise((next) => setImmediate(next))
+        if (res.destroyed) return
       }
+      if (!search || found !== null) out.push({ ...summarize(c), ...(found && { found }) })
     }
     out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
-    res.json({ chronicles: out })
+    res.json({ chronicles: out, ...(whole ? {} : { partial: true }) })
+  }))
+
+  // How long the newest chronicles came out, for estimating the next one.
+  router.get('/lengths', asyncRoute('api/chronicles GET lengths', async (_req, res) => {
+    res.json({ lengths: await sessionLengths() })
   }))
 
   // Full record.
@@ -137,14 +67,24 @@ export function chronicleLibraryRouter(): Router {
     const id = req.params.id
     if (!isValidChronicleId(id)) return res.status(400).json({ error: 'invalid id' })
     try {
-      const rec = await readOne(id)
+      const rec = await readChronicle(id)
       if (!rec) return res.status(404).json({ error: 'not found' })
       res.json(rec)
     } catch (err) {
       console.error('[api/chronicles GET :id] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
+
+  // The session as an Obsidian note, the same as the one kept beside it.
+  // `whole=1` puts the full chronicle in place of its short version.
+  router.get('/:id/note', asyncRoute('api/chronicles GET note', async (req, res) => {
+    const id = String(req.params.id)
+    if (!isValidChronicleId(id)) return void res.status(400).json({ error: 'invalid id' })
+    const rec = await readChronicle(id)
+    if (!rec) return void res.status(404).json({ error: 'not found' })
+    res.json(await sessionNoteOf(rec, req.query.whole === '1'))
+  }))
 
   // Save a finished run. Returns the persisted record (with id + createdAt).
   router.post('/', async (req, res) => {
@@ -152,10 +92,11 @@ export function chronicleLibraryRouter(): Router {
     if (typeof body.chronicle !== 'string' || !body.chronicle.trim()) {
       return res.status(400).json({ error: 'chronicle (non-empty string) is required' })
     }
-    const rec: SavedChronicle = {
+    const given: SavedChronicle = {
       id: makeId(),
       createdAt: new Date().toISOString(),
       campaign: typeof body.campaign === 'string' ? body.campaign : '',
+      campaignId: typeof body.campaignId === 'string' ? body.campaignId : undefined,
       sessionNumber: typeof body.sessionNumber === 'number' ? body.sessionNumber : 0,
       provider: typeof body.provider === 'string' ? body.provider : undefined,
       chronicle: body.chronicle,
@@ -163,47 +104,76 @@ export function chronicleLibraryRouter(): Router {
       condensed: body.condensed ?? undefined,
       groundedTranscript:
         typeof body.groundedTranscript === 'string' ? body.groundedTranscript : undefined,
+      originalTranscript:
+        typeof body.originalTranscript === 'string' ? body.originalTranscript : undefined,
       refusals: body.refusals ?? undefined,
       dmQuestions: body.dmQuestions ?? undefined,
       dmAnswers: body.dmAnswers ?? undefined,
+      ...readPlayed(body),
+      savedFile: typeof body.savedFile === 'string' ? body.savedFile : undefined,
+      savedFileMark: typeof body.savedFileMark === 'string' ? body.savedFileMark : undefined,
     }
     try {
-      await ensureDir(await resolveLibraryDir())
-      await writeJson(await fileFor(rec.id), rec)
-      await exportTranscript(rec)
+      const rec = await writeChronicle(given)
+      await saveTranscriptFile(rec)
+      // Reading a large vault for the links takes a while, and somebody is waiting.
+      void saveSessionNote(rec)
       res.status(201).json(rec)
     } catch (err) {
       console.error('[api/chronicles POST] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 
   // Update an existing record — used when extras / condensed are generated
-  // after the initial save. Merges provided fields; missing fields untouched.
+  // after the initial save, or the run is filed under another name. Merges
+  // provided fields; missing fields untouched.
   router.put('/:id', async (req, res) => {
     const id = req.params.id
     if (!isValidChronicleId(id)) return res.status(400).json({ error: 'invalid id' })
     try {
-      const existing = await readOne(id)
-      if (!existing) return res.status(404).json({ error: 'not found' })
       const body = (req.body ?? {}) as Partial<SavedChronicle>
-      const merged: SavedChronicle = {
-        ...existing,
-        chronicle: typeof body.chronicle === 'string' && body.chronicle.trim() ? body.chronicle : existing.chronicle,
-        extras: body.extras !== undefined ? body.extras : existing.extras,
-        condensed: body.condensed !== undefined ? body.condensed : existing.condensed,
-        groundedTranscript:
-          typeof body.groundedTranscript === 'string' ? body.groundedTranscript : existing.groundedTranscript,
-        refusals: body.refusals !== undefined ? body.refusals : existing.refusals,
-        dmQuestions: body.dmQuestions !== undefined ? body.dmQuestions : existing.dmQuestions,
-        dmAnswers: body.dmAnswers !== undefined ? body.dmAnswers : existing.dmAnswers,
-      }
-      await writeJson(await fileFor(id), merged)
-      if (typeof body.groundedTranscript === 'string') await exportTranscript(merged)
+      const saved = await inTurn(async () => {
+        const existing = await readChronicle(id)
+        if (!existing) return null
+        const refiled = typeof body.campaign === 'string' && body.campaign.trim() !== ''
+        const [from, to] = refiled ? [await findCampaign(existing), await findCampaign({ campaign: body.campaign })] : [null, null]
+        const changed: SavedChronicle = {
+          ...existing,
+          campaign: refiled ? body.campaign! : existing.campaign,
+          // A new name is looked up by that name, not by the old id.
+          campaignId: refiled ? undefined : existing.campaignId,
+          // As after a move: a transcript there may be another session's. A name
+          // no campaign has yet makes one when the chronicle is saved.
+          movedFrom:
+            refiled && from && to?.id !== from.id
+              ? [...(existing.movedFrom ?? []), { campaign: existing.campaign, sessionNumber: existing.sessionNumber }]
+              : existing.movedFrom,
+          sessionNumber: typeof body.sessionNumber === 'number' ? body.sessionNumber : existing.sessionNumber,
+          chronicle: typeof body.chronicle === 'string' && body.chronicle.trim() ? body.chronicle : existing.chronicle,
+          extras: body.extras !== undefined ? body.extras : existing.extras,
+          condensed: body.condensed !== undefined ? body.condensed : existing.condensed,
+          groundedTranscript:
+            typeof body.groundedTranscript === 'string' ? body.groundedTranscript : existing.groundedTranscript,
+          originalTranscript:
+            typeof body.originalTranscript === 'string' ? body.originalTranscript : existing.originalTranscript,
+          refusals: body.refusals !== undefined ? body.refusals : existing.refusals,
+          dmQuestions: body.dmQuestions !== undefined ? body.dmQuestions : existing.dmQuestions,
+          dmAnswers: body.dmAnswers !== undefined ? body.dmAnswers : existing.dmAnswers,
+          ...readPlayed(body),
+          savedFile: typeof body.savedFile === 'string' ? body.savedFile : existing.savedFile,
+          savedFileMark: typeof body.savedFileMark === 'string' ? body.savedFileMark : existing.savedFileMark,
+        }
+        return { before: existing, merged: await writeChronicle(changed) }
+      })
+      if (!saved) return res.status(404).json({ error: 'not found' })
+      const { before, merged } = saved
+      if (typeof body.groundedTranscript === 'string' || before.transcriptOwed) await saveTranscriptFile(merged, before)
+      void saveSessionNote(merged, before)
       res.json(merged)
     } catch (err) {
       console.error('[api/chronicles PUT] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 
@@ -211,11 +181,11 @@ export function chronicleLibraryRouter(): Router {
     const id = req.params.id
     if (!isValidChronicleId(id)) return res.status(400).json({ error: 'invalid id' })
     try {
-      await fs.rm(await fileFor(id), { force: true })
+      await deleteChronicle(id)
       res.json({ ok: true })
     } catch (err) {
       console.error('[api/chronicles DELETE] failed:', err)
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json(faultReply(err))
     }
   })
 

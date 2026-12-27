@@ -3,7 +3,7 @@
 // on-disk shape (`personas.json`) lives between them: the client validates for
 // editor UX, the server validates for API safety, and both use the same rules.
 //
-// Bard is *not* a Persona — it lives in `src/features/pipeline/lib/prompts.ts` as the locked
+// Bard is *not* a Persona — it lives in `shared/engine/pipeline/prompts.ts` as the locked
 // default that ships with the core install. Only add-on personas (preset
 // clones + user-authored) inhabit this type.
 

@@ -1,6 +1,6 @@
 // CRUD for {configDir}/personas.json. Backs the personas-addon Settings UI
 // and the Chronicle-tab dropdown. The locked bard prompts (the default)
-// live in `src/features/pipeline/lib/prompts.ts` and never enter this JSON — `selectedId:
+// live in `shared/engine/pipeline/prompts.ts` and never enter this JSON — `selectedId:
 // null` means "use bard".
 //
 // AI persona generation runs on the client (the active provider lives in

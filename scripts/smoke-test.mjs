@@ -121,7 +121,7 @@ async function failoverReadiness(keys) {
     return lines.join('\n')
   }
   // Fingerprint distinctness — using the same hash strategy as
-  // server/features/providers/routes/modelProbe.ts (SHA-256, 6-char prefix).
+  // server/features/providers/services/availabilityCache.ts (SHA-256, 6-char prefix).
   const { createHash } = await import('node:crypto')
   const paidFp = createHash('sha256').update(paidKey).digest('hex').slice(0, 6)
   const freeFp = createHash('sha256').update(freeKey).digest('hex').slice(0, 6)
@@ -221,7 +221,7 @@ console.log(`Failed        : ${summaryFailed.length ? summaryFailed.join(', ') :
 console.log(`Not configured: ${summaryNotConfigured.length ? summaryNotConfigured.join(', ') : '(none)'}`)
 if (summaryFailed.length) {
   console.log(
-    '\nNext step: re-check the failed providers in Settings → API Keys (open http://127.0.0.1:5173/).',
+    '\nNext step: re-check the failed providers in Settings → AI and models (open http://127.0.0.1:5173/).',
   )
   console.log(
     'If a key looks correct but the test still fails, copy the failure message and search the README troubleshooting section.',
@@ -229,7 +229,7 @@ if (summaryFailed.length) {
 }
 if (!summaryOk.length && !summaryFailed.length) {
   console.log(
-    '\nNo providers configured yet. Open http://127.0.0.1:5173/ → Settings → API Keys and paste at least one key.',
+    '\nNo providers configured yet. Open http://127.0.0.1:5173/ → Settings → AI and models and paste at least one key.',
   )
 }
 

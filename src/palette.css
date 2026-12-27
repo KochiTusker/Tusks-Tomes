@@ -1,0 +1,211 @@
+/* Tomes' half of the Desk look: its colours, and how today's cards wear them.
+   The layout is in src/platform/desk/, a copy of the one in Tusk's Vault.
+   src/platform/lib/palette.test.ts checks that every pair of these that meets
+   on the page can be read. */
+
+/* Help wears them in both looks. */
+.desk-help,
+:root[data-look="desk"] {
+  --desk-bg: #110d20;
+  --desk-panel: #1d1734;
+  --desk-raise: #2a2249;
+  --desk-line: #4a3f73;
+  --desk-edge: #8577b8;
+  --desk-ink: #f3eff9;
+  --desk-mute: #b9b0d2;
+  --desk-accent: #b794ff;
+  --desk-on-accent: #1a0f38;
+  --desk-focus: #ffd38a;
+  --desk-bad: #ffaaa0;
+  --desk-good: #7fe0a8;
+  --desk-warn: #ffcb6b;
+}
+.tale-sheet[data-shade="dark"],
+.desk-paper[data-shade="dark"] {
+  --desk-bg: #17132a;
+  --desk-ink: #ddd6ea;
+}
+.tale-sheet[data-shade="light"],
+.desk-paper[data-shade="light"] {
+  --desk-bg: #f6f3fc;
+  --desk-panel: #ffffff;
+  --desk-raise: #e6dff5;
+  --desk-line: #c9bde4;
+  --desk-edge: #7a6a9e;
+  --desk-ink: #221742;
+  --desk-mute: #5a4d7c;
+  --desk-accent: #5b36b0;
+  --desk-on-accent: #ffffff;
+  --desk-focus: #c04a00;
+  --desk-bad: #a8231a;
+  --desk-good: #17653a;
+  --desk-warn: #7a4a00;
+}
+
+/* The names Tomes' components take their colours from (src/index.css). Said
+   again on the reading page, so whatever is drawn there follows its shade. */
+:root[data-look="desk"],
+.tale-sheet,
+.desk-paper {
+  --background: var(--desk-bg);
+  --foreground: var(--desk-ink);
+  --card: var(--desk-panel);
+  --card-foreground: var(--desk-ink);
+  --popover: var(--desk-panel);
+  --popover-foreground: var(--desk-ink);
+  --primary: var(--desk-accent);
+  --primary-foreground: var(--desk-on-accent);
+  --secondary: var(--desk-raise);
+  --secondary-foreground: var(--desk-ink);
+  --muted: var(--desk-raise);
+  --muted-foreground: var(--desk-mute);
+  --accent: var(--desk-raise);
+  --accent-foreground: var(--desk-ink);
+  --border: var(--desk-line);
+  --input: var(--desk-edge);
+  --ring: var(--desk-focus);
+  --destructive: var(--desk-bad);
+  --destructive-foreground: var(--desk-bg);
+  --arcane: var(--desk-accent);
+}
+
+/* Nothing smaller than 14 pixels. Today's cards ask for these by name. */
+:root[data-look="desk"] {
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5;
+}
+
+/* Today's cards, laid flat on the page. Most of it is outside a layer, so it
+   wins over the classes the cards carry for today's look. */
+:root[data-look="desk"] body {
+  background-image: none;
+}
+@layer components {
+  :root[data-look="desk"] .arcane-card {
+    background: var(--card);
+    border-color: var(--border);
+    box-shadow: none;
+  }
+}
+@media (max-width: 760px) {
+  /* A card's button goes under its title, not beside it. */
+  :root[data-look="desk"] .arcane-card > .flex-row {
+    flex-direction: column;
+  }
+  :root[data-look="desk"] .arcane-card :is(.justify-between, .flex:has(> button + button)) {
+    flex-wrap: wrap;
+  }
+  /* A long path or file name breaks rather than widening the page. */
+  :root[data-look="desk"] .arcane-card :is(p, li, dd, code) {
+    overflow-wrap: anywhere;
+  }
+}
+:root[data-look="desk"] :is(.text-\[10px\], .text-\[11px\]) {
+  font-size: 0.8125rem;
+}
+:root[data-look="desk"] input:is([type="checkbox"], [type="radio"]):not(.sr-only, .desk-choice input, [role="switch"]) {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  accent-color: var(--desk-accent);
+}
+:root[data-look="desk"] button[data-slot="primary-cta"]::after {
+  content: none;
+}
+/* Headings on cards: plain and in sentence case. The display face is for the
+   page's own title, for reading and for the cards of a Wrapped. */
+:root[data-look="desk"] :is(.desk-page, [role="dialog"]) :is(h2, h3, h4, .font-display):not(.desk-title, .desk-tale *, .wrapped-card *) {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+:root[data-look="desk"] .desk-page summary.font-display {
+  font-size: 1.125rem;
+}
+/* Standing still, the lights would bunch in a corner. */
+.desk-frame[data-motion="off"] .wisp-veil {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="desk"] .wisp-veil {
+    display: none;
+  }
+}
+
+/* A guide's sections and callouts, whose colours are for a dark page. */
+.desk-paper details.docs-section,
+.desk-paper details.docs-section[open] {
+  background: var(--desk-panel);
+  border-color: var(--desk-line);
+  box-shadow: none;
+}
+.desk-paper[data-shade="light"] .docs-alert {
+  color: var(--desk-ink);
+}
+.desk-paper[data-shade="light"] .docs-alert :is(.docs-alert-label, strong, b, em, i, code, a) {
+  color: color-mix(in oklab, var(--docs-alert-hue) 45%, var(--desk-ink));
+}
+.desk-paper[data-shade="light"] ::selection {
+  background: var(--desk-line);
+  color: var(--desk-ink);
+}
+
+/* An empty upload card over a chronicle being written or read is only in the
+   way. Hidden and not removed: it follows an upload while it is mounted. */
+[data-desk-session]:has([data-in-hand]) [data-upload="none"],
+[data-desk-session]:not(:has([data-upload="none"])) [data-add-recording] {
+  display: none;
+}
+
+/* The boxes name the session being added. Over a chronicle that has its own
+   name they would only seem to change it. */
+[data-desk-session]:has([data-in-hand]):not(:has([data-upload]:not([data-upload="none"]))) [data-session-name] {
+  display: none;
+}
+
+/* A chronicle just finished, read in the reading page's colours without taking
+   the whole page: what else can be done with it stands around it. */
+.tale-sheet {
+  padding: 18px 24px 40px;
+  border: 1px solid var(--desk-line);
+  border-radius: 10px;
+  background: var(--desk-bg);
+  color: var(--desk-ink);
+}
+.tale-sheet[data-shade="light"] {
+  color-scheme: light;
+}
+@media (max-width: 760px) {
+  .tale-sheet {
+    padding: 14px 14px 28px;
+  }
+}
+
+/* A saved session is read in the guides' type. What is worked with above and
+   between the text (buttons, forms, lists of dice) keeps the app's own. */
+.desk-tale .tale-prose p {
+  white-space: pre-line;
+}
+.desk-tale .tale-tabs {
+  margin-top: 28px;
+}
+.desk-tale :is(.desk-tabs, .desk-choice, .desk-button) {
+  font-family: var(--font-sans);
+}
+.desk-tale .tale-aside {
+  font: 1rem/1.5 var(--font-sans);
+}
+.desk-tale .tale-aside :is(h2, h3, h4, p, ul, ol, li, a, strong, blockquote, code, table, th, td):not([class*="desk-"]) {
+  all: revert-layer;
+}
+.desk-tale .tale-aside :is(h2, h3, h4):not([class*="desk-"], #_) {
+  font: 600 1.125rem/1.4 var(--font-sans);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.desk-tale .desk-choice {
+  width: fit-content;
+}
